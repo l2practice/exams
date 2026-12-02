@@ -409,9 +409,11 @@ function renderScan() {
       <td class="${e.khoa ? "bad" : ""}">${sel(i, "khoa", khoaList().map((k) => [k, `K${k}`]), r.khoa)}</td>
       <td class="${e.nganh ? "bad" : ""}">${sel(i, "nganh", NGANH.map((n) => [n, n]), r.nganh)}</td>
       <td><input type="text" data-scan="${i}" data-f="mon" value="${esc(r.mon)}" placeholder="Môn thi"></td>
-      <td class="small">${esc(r.time || "")}</td></tr>`;
+      <td class="small">${esc([r.time, r.note].filter(Boolean).join(" · "))}</td></tr>`;
   }).join("");
-  $("scanPreview").innerHTML = `<div class="tbl-wrap"><table class="list scan"><thead><tr><th></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const noKhoa = scanRows.filter((r) => !khoaList().includes(Number(r.khoa))).length;
+  $("scanPreview").innerHTML = (noKhoa > 1 ? `<div class="toolbar"><label for="bulkKhoa" style="margin:0">Gán khoá cho mọi dòng chưa có khoá (${noKhoa} dòng):</label>
+    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="okmsg" id="scanSum"></div>
     <div class="two"><button type="button" id="btnScanClear">Bỏ kết quả</button><button type="button" class="primary" id="btnScanAdd">Thêm</button></div>`;
   updateScanSummary();
@@ -456,6 +458,7 @@ export function manageChange(e) {
   const t = e.target;
   if (t.id === "slotDot") { refreshAddList(); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
+  if (t.id === "bulkKhoa" && t.value) { scanRows.forEach((r) => { if (!khoaList().includes(Number(r.khoa))) { r.khoa = t.value; r.on = rowOk(r); } }); renderScan(); return true; }
   if (t.id === "impFile") { const f = t.files && t.files[0]; t.value = ""; if (f) runImport(f); return true; }
   if (t.id === "scanCam" || t.id === "scanFile") { const f = t.files && t.files[0]; t.value = ""; if (f) runScan(f); return true; }
   if (t.dataset && t.dataset.scan !== undefined) { editScan(t); return true; }

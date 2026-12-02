@@ -1040,6 +1040,8 @@ function normalizeScanRows(rows, cfg) {
 /** Bảng lịch thi (mảng 2 chiều từ Excel / Google Sheet) -> các dòng như kết quả quét AI. Hàm thuần. Trả null nếu không thấy dòng tiêu đề có cột "Ngày". */
 function tableToRows(table, cfg) {
   const norm = (v) => String(v == null ? '' : v).normalize('NFC').trim();
+  const wide = wideTableToRows(table, cfg, norm);
+  if (wide) return wide;
   const hi = table.findIndex((r) => (r || []).some((c) => /ngày/i.test(norm(c))));
   if (hi < 0) return null;
   const col = (re) => table[hi].findIndex((c) => re.test(norm(c)));
@@ -1055,6 +1057,29 @@ function tableToRows(table, cfg) {
       nganh: /SPA|sư phạm/i.test(ngSrc) ? 'SPA' : /NNA|ngôn ngữ/i.test(ngSrc) ? 'NNA' : '', mon };
   }).filter((r) => r.date).slice(0, 300);
   return normalizeScanRows(raw, cfg).map((n, i) => (raw[i].ca ? Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca }) : n));
+}
+
+/** Bảng ngang theo mẫu phân công của trường: một hàng ngày (dd/mm, ô gộp), hàng dưới là ca; năm lấy theo năm học (tháng 8–12 là năm đầu). */
+function wideTableToRows(table, cfg, norm) {
+  const dm = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/;
+  const di = table.findIndex((r) => (r || []).filter((c) => dm.test(norm(c))).length >= 3);
+  if (di < 0) return null;
+  const caRow = table.slice(di + 1, di + 4).find((r) => (r || []).some((c) => /^ca/i.test(norm(c)))) || table[di + 1] || [];
+  const y = String(cfg.namHoc || '').split('-').map(Number);
+  const text = table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');
+  const nganh = /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
+  const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ/i.test(norm(c))));
+  let cur = null;
+  const raw = [];
+  table[di].forEach((c, j) => {
+    const m = norm(c).match(dm);
+    if (m) cur = m;                                                            // ô ngày gộp: các cột sau dùng ngày của ô đầu
+    const ca = Number(norm(caRow[j]));
+    if (!cur || ![1, 2, 3, 4].includes(ca)) return;
+    const mo = Number(cur[2]), yr = cur[3] || (mo >= 8 ? y[0] : y[1]);
+    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', note: need && norm(need[j]) ? `Khoa cần ${norm(need[j])} CBCT` : '' });
+  });
+  return normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, note: raw[i].note }));
 }
 
 /** Nhập lịch thi từ file Excel (trình duyệt đọc rồi gửi bảng lên) hoặc link Google Sheet (Apps Script mở bằng tài khoản chủ script). Không tự lưu gì. */
