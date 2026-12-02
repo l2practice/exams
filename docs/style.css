@@ -443,3 +443,6 @@ table.sheet th.name b{display:block}
 table.sheet tr.other th.name,table.sheet tr.other td{color:var(--ink-3);background:var(--soft)}
 table.sheet tr.other th.name{font-weight:400}
 table.sheet tr.other .x{opacity:.6}
+#dotAct{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dl{display:flex;align-items:center;gap:8px;margin:0;font-weight:600}
+.dl input{min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;font:inherit}

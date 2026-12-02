@@ -438,14 +438,20 @@ function setDotStatus(req) {
   if (!email) return { ok: false, error: 'auth' };
   if (!readTeachers().some((t) => t.email === email && (t.admin || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
   const ma = String(req.dotId || ''), status = String(req.status || '');
-  if (!['MO', 'DONG'].includes(status)) return { ok: false, error: 'status' };
+  const dl = req.deadline ? new Date(req.deadline) : null;                     // hạn chót đăng ký (tuỳ chọn)
+  if (status && !['MO', 'DONG'].includes(status)) return { ok: false, error: 'status' };
+  if (dl && (isNaN(dl) || dl.getTime() <= Date.now())) return { ok: false, error: 'deadline_past' };
+  if (!status && !dl) return { ok: false, error: 'status' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const dots = readDots(), i = dots.findIndex((d) => d.ma === ma);
     if (i < 0) return { ok: false, error: 'dot' };
-    if (status === 'MO' && dots[i].hanChot && dots[i].hanChot.getTime() <= Date.now()) return { ok: false, error: 'deadline' };
-    SpreadsheetApp.getActive().getSheetByName(SH.DOT).getRange(dots[i].order + 1, 4).setValue(status);
-    fsCommit([{ path: 'dots/' + ma, data: { status, open: status === 'MO' } }]);
+    const end = dl || dots[i].hanChot;
+    if (status === 'MO' && end && end.getTime() <= Date.now()) return { ok: false, error: 'deadline' };
+    const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), data = {};
+    if (status) { sh.getRange(dots[i].order + 1, 4).setValue(status); Object.assign(data, { status, open: status === 'MO' }); }
+    if (dl) { sh.getRange(dots[i].order + 1, 5).setValue(dl); data.deadline = dl; }
+    fsCommit([{ path: 'dots/' + ma, data }]);
     return { ok: true, status };
   } finally { lock.releaseLock(); }
 }

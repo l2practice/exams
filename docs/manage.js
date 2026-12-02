@@ -391,6 +391,22 @@ async function runImport(src) {
   }
 }
 
+// Hạn chót mặc định của đợt tạo trên web là 1 năm: coi như "chưa đặt"
+const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms || ms - Date.now() > 300 * 864e5) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
+const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>`;
+
+async function saveDeadline(dotId) {
+  const v = $("dotDeadline").value;
+  if (!v) return toast("Chọn ngày giờ hạn chót trước.");
+  const when = new Date(v);
+  if (when <= new Date()) return toast("Hạn chót phải ở tương lai.");
+  try {
+    const j = await post("dotStatus", { dotId, deadline: when.toISOString() });
+    if (!j.ok) throw new Error(j.error);
+    toast("Đã lưu hạn chót: " + when.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric", year: "numeric" }));
+  } catch (e) { toast(({ deadline_past: "Hạn chót phải ở tương lai.", forbidden: "Chỉ quản lý được đặt hạn chót.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa lưu được hạn chót. Thử lại."); }
+}
+
 async function setDotStatus(dotId, status) {
   const d = S.dots.find((x) => x.id === dotId); if (!d) return;
   const open = status === "MO";
@@ -400,7 +416,7 @@ async function setDotStatus(dotId, status) {
     const j = await post("dotStatus", { dotId, status });
     if (!j.ok) throw new Error(j.error);
     toast(open ? "Đã mở đăng ký." : "Đã đóng đăng ký.");
-  } catch (e) { toast(({ deadline: "Hạn chót của đợt (tab Dot) đã qua. Sửa hạn chót rồi mở lại.", forbidden: "Chỉ quản lý được mở / đóng đợt.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa đổi được trạng thái đợt. Thử lại."); }
+  } catch (e) { toast(({ deadline: "Hạn chót đăng ký đã qua. Đặt hạn chót mới rồi mở lại.", forbidden: "Chỉ quản lý được mở / đóng đợt.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa đổi được trạng thái đợt. Thử lại."); }
 }
 
 function renderScan() {
@@ -477,7 +493,7 @@ export function refreshAddList() {
   const box = $("addList"); if (!box) return;
   const cur = S.dots.find((d) => d.id === $("slotDot")?.value);
   for (const o of $("slotDot").options) { const d = S.dots.find((x) => x.id === o.value); if (d) o.textContent = `${d.name} (${STATUS_LABEL[statusOf(d)]})`; }   // trạng thái đổi realtime
-  $("dotAct").innerHTML = !cur ? "" : statusOf(cur) === "MO" ? `<button class="danger" data-dotst="DONG">Đóng đăng ký</button>` : `<button class="primary" data-dotst="MO">Mở đăng ký cho giảng viên</button>`;
+  if (!$("dotAct").contains(document.activeElement)) $("dotAct").innerHTML = !cur ? "" : deadlineHtml(cur) + (statusOf(cur) === "MO" ? `<button class="danger" data-dotst="DONG">Đóng đăng ký</button>` : `<button class="primary" data-dotst="MO">Mở đăng ký cho giảng viên</button>`);
   if (document.activeElement && box.contains(document.activeElement)) return;
   const dotId = $("slotDot")?.value, tos = manageTos();
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
@@ -593,6 +609,7 @@ export function manageClick(e) {
   }
   if (e.target.closest("#btnAiKeyDel")) { try { localStorage.removeItem(AI_KEY); } catch { /* bỏ qua */ } showAiKey(false); return true; }
   if (e.target.closest("#btnImpUrl")) { const u = $("impUrl").value.trim(); if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) runImport(u); else $("scanErr").textContent = "Dán link Google Sheet (bắt đầu bằng https://docs.google.com/spreadsheets/)."; return true; }
+  if (e.target.closest("[data-dotdl]")) { saveDeadline($("slotDot").value); return true; }
   if (e.target.closest("[data-dotst]")) { setDotStatus($("slotDot").value, e.target.closest("[data-dotst]").dataset.dotst); return true; }
   if (e.target.closest("#btnAddOther")) { const b = $("otherBox"); b.hidden = !b.hidden; if (!b.hidden) $("addDonVi").focus(); else $("addDonVi").value = ""; return true; }
   let el;

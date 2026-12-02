@@ -314,7 +314,7 @@ function gridFor(d, mine, pass) {
   const myCells = slots.map((s) => {
     if (who.has(s.id + "|" + S.me.email)) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
     const why = reason(s, cnts);
-    return why ? `<td class="na" title="${esc(why)}"><span class="cell na">–</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
+    return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
   const others = S.roster.filter((r) => r.email !== S.me.email).map((r) =>
     `<tr class="other"><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => `<td>${who.has(s.id + "|" + r.email) ? '<span class="x">X</span>' : ""}</td>`).join("")}<td class="sum">${perUser[r.email] || 0}</td></tr>`).join("");
