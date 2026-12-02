@@ -36,7 +36,7 @@ Trên điện thoại thanh bên thành **thanh tab cố định ở đáy** (t�
 
 ## 3. Cài đặt từng bước
 
-### Bước 1 – Firebase (project `dnu-exams`)
+### Bước 1 – Firebase (project `exam-registration-2dbda`, tài khoản edragoncloude@gmail.com)
 1. **Firestore Database → Rules**: xoá hết, dán toàn bộ `firestore.rules` → **Publish**. (Luật đã đổi nên bắt buộc dán lại.)
 2. **Authentication → Sign-in method → Email/Password** phải đang **Enabled**.
 3. *Authentication → Settings → Authorized domains* có `l2practice.github.io`.
@@ -47,7 +47,7 @@ Repo *Settings → Pages → Deploy from a branch → `main` → `/docs` → Sav
 ### Bước 3 – Apps Script (mở từ chính Google Sheet: *Extensions → Apps Script*)
 1. Chỉ giữ **2 file**: `Code.gs` và `appsscript.json`. Xoá `Dialog.gs`/`Dialog.html` nếu còn.
 2. Dán đè `apps-script/Code.gs` vào `Code.gs`; `appsscript.json` giữ như trong repo. Bấm **Save**.
-3. *Project Settings → Google Cloud Platform (GCP) Project* phải là project number `261864613847` (đã làm).
+3. *Project Settings → Google Cloud Platform (GCP) Project* phải là project number `627604192037` (project `exam-registration-2dbda`). Tài khoản chạy script phải có quyền Owner/Editor trong IAM của project này.
 4. **Deploy → Manage deployments** → bút chì cạnh deployment đang có → *Version: New version* → **Deploy**. Kiểm tra:
    - *Execute as:* **Me** (`duongthanhtu.dnu@gmail.com`)
    - *Who has access:* **Anyone**
@@ -56,7 +56,7 @@ Repo *Settings → Pages → Deploy from a branch → `main` → `/docs` → Sav
 
 ### Bước 4 – Google Sheet
 1. Tải lại sheet → **Gác thi → Tạo / cập nhật các tab cố định** (cấp quyền nếu được hỏi). Lệnh này cập nhật tiêu đề cột và danh sách chọn, không xoá dữ liệu.
-2. Tab **`CauHinh`**: `FIREBASE_PROJECT_ID` = `dnu-exams`; `webUrl` = `https://l2practice.github.io/exams/`; kiểm tra `namHoc`, `khoaHopLe`.
+2. Tab **`CauHinh`**: `FIREBASE_PROJECT_ID` = `exam-registration-2dbda`; `FIREBASE_API_KEY` = `AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM`; `webUrl` = `https://l2practice.github.io/exams/`; kiểm tra `namHoc`, `khoaHopLe`.
 3. Tab **`GiaoVien`** (từ dòng 2): A Email · B Họ tên · C Tổ (1/2/3) · D Số ca đã gác trước khi dùng app · E Vai trò (`tt1`/`tt2`/`tt3`/`x`/trống). Email phải đúng từng chữ, vì đó là tên đăng nhập.
 4. **Gác thi → 0. Tạo đợt thi mới** (mã vd `HK1-2627`, tên vd `HỌC KỲ 1`). Điền **Hạn chót đăng ký** ở tab `Dot`, cột E.
 

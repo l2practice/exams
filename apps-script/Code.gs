@@ -53,7 +53,7 @@ function setupSheets() {
   if (cfg.getLastRow() < 2) {
     const rows = [
       ['Khoá', 'Giá trị', 'Giải thích'],
-      ['FIREBASE_PROJECT_ID', '', 'Project ID của Firebase'],
+      ['FIREBASE_PROJECT_ID', 'exam-registration-2dbda', 'Project ID của Firebase'],
       ['namHoc', '2026-2027', 'Năm học: số ca được cộng dồn trong năm học này, qua mọi đợt'],
       ['toiThieu', '20', 'Số ca tối thiểu/năm học'],
       ['coSo', 'cơ sở 1', 'Địa điểm coi thi (in trên mẫu và trong mail)'],
@@ -75,7 +75,7 @@ function setupSheets() {
 
   const have = new Set(cfg.getRange(1, 1, Math.max(cfg.getLastRow(), 1), 1).getValues().map((r) => String(r[0]).trim()));
   [['geminiModel', 'gemini-2.5-flash', 'Model Gemini dùng để quét lịch thi từ ảnh (khoá API dán ở Script Properties: GEMINI_API_KEY)'],
-   ['FIREBASE_API_KEY', 'AIzaSyBt_oW_FZrV06TbBOrGH--4x4gG2oVxkJQ', 'Khoá Web của Firebase (công khai) để kiểm tra người gọi chức năng quét']]
+   ['FIREBASE_API_KEY', 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM', 'Khoá Web của Firebase (công khai) để kiểm tra người gọi chức năng quét']]
     .filter((r) => !have.has(r[0])).forEach((r) => cfg.appendRow(r));
 
   const gv = get(SH.GV);
@@ -105,7 +105,7 @@ function getCfg() {
   o.nhacTruocGio = Number(o.nhacTruocGio || 18);
   o.namHoc = String(o.namHoc);
   o.geminiModel = String(o.geminiModel || 'gemini-2.5-flash');          // đổi trong CauHinh nếu Google đã ngừng model này
-  o.FIREBASE_API_KEY = String(o.FIREBASE_API_KEY || 'AIzaSyBt_oW_FZrV06TbBOrGH--4x4gG2oVxkJQ'); // khoá Web của Firebase (công khai), dùng để kiểm tra phiên đăng nhập
+  o.FIREBASE_API_KEY = String(o.FIREBASE_API_KEY || 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM'); // khoá Web của Firebase (công khai), dùng để kiểm tra phiên đăng nhập
   o.ca = {};
   [1, 2, 3, 4].forEach((c) => (o.ca[c] = { start: hhmm(o[`ca${c}_batDau`]) || CA_DEFAULT[c][0], arrive: hhmm(o[`ca${c}_coMat`]) || CA_DEFAULT[c][1] }));
   return o;
