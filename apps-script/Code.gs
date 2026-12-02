@@ -219,7 +219,8 @@ function idtFetch(path, body) {
 function ensureAccounts(teachers) {
   const cfg = getCfg(), pid = cfg.FIREBASE_PROJECT_ID;
   const props = PropertiesService.getScriptProperties();
-  const done = new Set(JSON.parse(props.getProperty('acctDone') || '[]'));
+  const key = 'acctDone:' + pid;   // theo từng project: đổi project Firebase thì tài khoản phải tạo lại
+  const done = new Set(JSON.parse(props.getProperty(key) || '[]'));
   const out = { created: 0, existing: 0, failed: [], createdEmails: [] };
   teachers.filter((t) => !done.has(t.email)).forEach((t) => {
     const r = idtFetch('accounts:signUp', { email: t.email, password: defaultPassword(), emailVerified: true, displayName: t.name, targetProjectId: pid });
@@ -237,7 +238,7 @@ function ensureAccounts(teachers) {
       out.existing++; done.add(t.email);
     } else out.failed.push(`${t.email}: ${msg}`);
   });
-  props.setProperty('acctDone', JSON.stringify(Array.from(done)));
+  props.setProperty(key, JSON.stringify(Array.from(done)));
   return out;
 }
 function menuAccounts() {

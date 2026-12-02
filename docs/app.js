@@ -1,7 +1,7 @@
 // Đăng nhập, nạp dữ liệu realtime, khung ứng dụng (thanh bên, tiêu đề) và điều hướng giữa các trang.
 import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
-  updatePassword, signOut, onAuthStateChanged,
+  updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
@@ -70,6 +70,17 @@ $("loginForm").onsubmit = async (e) => {
     if ($("remember").checked) store.set(EMAIL_KEY, email); else store.del(EMAIL_KEY);
     $("pw").value = "";
   } catch (err) { $("loading").hidden = true; store.del(LOGIN_AT); $("loginErr").textContent = authMsg(err.code); }
+};
+
+$("btnGoogle").onclick = async () => {
+  $("loginErr").textContent = ""; $("loginInfo").textContent = "";
+  store.set(LOGIN_AT, String(Date.now()));
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (err) {
+    store.del(LOGIN_AT);
+    if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(err.code))
+      $("loginErr").textContent = err.code === "auth/popup-blocked" ? "Trình duyệt chặn cửa sổ đăng nhập Google. Hãy cho phép cửa sổ bật lên rồi thử lại." : authMsg(err.code);
+  }
 };
 
 /** Quên mật khẩu: Apps Script đặt mật khẩu mới rồi gửi mail từ tài khoản của khoa (không lộ email nào có trong danh sách). */
