@@ -208,8 +208,19 @@ onAuthStateChanged(auth, async (u) => {
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
   show("loading");
   const email = u.email.toLowerCase();
-  const [t, c] = await Promise.all([getDoc(doc(db, "teachers", email)), getDoc(doc(db, "config", "main"))]);   // tải song song cho nhanh
-  if (!t.exists()) { $("deniedEmail").textContent = email; return show("denied"); }
+  let t, c;
+  try {
+    t = await getDoc(doc(db, "teachers", email));        // phải đọc hồ sơ trước: không có hồ sơ thì luật Firestore chặn đọc config
+    if (!t.exists()) { $("deniedEmail").textContent = email; return show("denied"); }
+    c = await getDoc(doc(db, "config", "main"));
+  } catch (err) {                                          // không để vòng "Đang tải" quay mãi
+    await signOut(auth).catch(() => {});
+    show("login");
+    $("loginErr").textContent = err.code === "permission-denied"
+      ? `Tài khoản ${email} chưa được cấp quyền đọc dữ liệu. Báo quản trị viên kiểm tra tab GiaoVien rồi chạy "Đồng bộ lên Firebase".`
+      : "Không tải được dữ liệu. Kiểm tra mạng rồi đăng nhập lại. (" + (err.code || err.message) + ")";
+    return;
+  }
   S.me = { email, ...t.data() };
   S.cfg = c.exists() ? c.data() : { minCa: 20 };
 
