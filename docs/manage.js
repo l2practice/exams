@@ -5,7 +5,7 @@ import { scriptUrl } from "./firebase-config.js";
 import { icon } from "./icons.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
-  statusOf, canEditCa, STATUS_LABEL, needOf, slotId, slotWho, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
+  statusOf, canEditCa, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
 } from "./core.js";
 
 const dmy = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
@@ -29,7 +29,7 @@ function detailHtml(p, cols) {
   const today = todayIso();
   const rows = p.list.map((r) => {
     const s = findSlot(r.slotId), ci = caInfo(r.ca);
-    return `<tr><td>${esc(fmtLong(r.date))}</td><td>Ca ${r.ca} · ${ci.start} <span class="small">(có mặt ${ci.arrive})</span></td><td>${s ? "K" + esc(s.khoa) : "—"}</td><td>${s ? esc(isOther(s) ? s.donVi : s.nganh) : "—"}</td>
+    return `<tr><td>${esc(fmtLong(r.date))}</td><td>Ca ${r.ca} · ${ci.start} <span class="small">(có mặt ${ci.arrive})</span></td><td>${s ? esc(khoaTxt(s)) : "—"}</td><td>${s ? esc(nganhTxt(s)) : "—"}</td>
       <td>${esc(s?.mon || "")}</td><td>${esc(dotName(r.dotId))}</td><td><span class="pill ${r.date < today ? "ok" : "warn"}">${r.date < today ? "Đã gác" : "Sắp tới"}</span></td></tr>`;
   }).join("");
   return `<tr class="gv-detail"><td colspan="${cols}"><div class="detail">
@@ -247,11 +247,14 @@ function plan(f) {
   const combos = [];
   if (f.donVi) {
     if (!otherCode(f.donVi)) throw new Error("Tên khoa cần có chữ cái hoặc chữ số.");
-    if (!days.length || !f.cas.length || !f.khoas.length) throw new Error("Chọn ít nhất 1 ngày, 1 ca và 1 khoá (khoá của sinh viên khoa đó thi).");
+    if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
+    if (!f.khoas.length) f.khoas = [0];
     for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) combos.push({ date, ca, khoa, nganh: otherCode(f.donVi), donVi: f.donVi, mon: f.mon });
     return planCombos(f.dotId, combos, f.need);
   }
-  if (!days.length || !f.cas.length || !f.khoas.length || !f.nganhs.length) throw new Error("Chọn ít nhất 1 ngày, 1 ca, 1 khoá, 1 ngành.");
+  if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
+  if (!f.khoas.length) f.khoas = [0];            // bỏ trống = thi chung các khoá
+  if (!f.nganhs.length) f.nganhs = ["CHUNG"];    // bỏ trống = chung các ngành
   for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) for (const nganh of f.nganhs) combos.push({ date, ca, khoa, nganh, mon: f.mon });
   return planCombos(f.dotId, combos, f.need);
 }
@@ -297,7 +300,7 @@ const aiKey = () => { try { return localStorage.getItem(AI_KEY) || ""; } catch {
 function showAiKey(has) { $("aiKeyBox").hidden = has; $("aiKeyOk").hidden = !has; $("scanPick").hidden = !has; if (!has) $("aiKeyIn").focus(); }                                           // các dòng AI đọc được; tổ trưởng sửa trực tiếp ở bản xem trước
 
 const isoOk = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return !!m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3]; };
-const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), khoa: !khoaList().includes(Number(r.khoa)), nganh: !NGANH.includes(r.nganh) });
+const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), khoa: !!r.khoa && !khoaList().includes(Number(r.khoa)), nganh: !!r.nganh && !NGANH.includes(r.nganh) });   // khoá / ngành trống = thi chung
 const rowOk = (r) => !Object.values(rowErr(r)).some(Boolean);
 
 const SCAN_ERR = {
@@ -399,21 +402,21 @@ async function setDotStatus(dotId, status) {
 }
 
 function renderScan() {
-  const sel = (i, f, opts, cur) => `<select data-scan="${i}" data-f="${f}"><option value="">?</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const sel = (i, f, opts, cur, blank = "?") => `<select data-scan="${i}" data-f="${f}"><option value="">${blank}</option>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   const rows = scanRows.map((r, i) => {
     const e = rowErr(r);
     return `<tr data-row="${i}" class="${r.on ? "" : "off"}">
       <td><input type="checkbox" data-scan="${i}" data-f="on" ${r.on ? "checked" : ""} aria-label="Thêm dòng ${i + 1}"></td>
       <td class="${e.date ? "bad" : ""}"><input type="date" data-scan="${i}" data-f="date" value="${esc(r.date)}"></td>
       <td class="${e.ca ? "bad" : ""}">${sel(i, "ca", [1, 2, 3, 4].map((c) => [c, `Ca ${c} · ${caInfo(c).start}`]), r.ca)}</td>
-      <td class="${e.khoa ? "bad" : ""}">${sel(i, "khoa", khoaList().map((k) => [k, `K${k}`]), r.khoa)}</td>
-      <td class="${e.nganh ? "bad" : ""}">${sel(i, "nganh", NGANH.map((n) => [n, n]), r.nganh)}</td>
+      <td class="${e.khoa ? "bad" : ""}">${sel(i, "khoa", khoaList().map((k) => [k, `K${k}`]), r.khoa, "Các khoá")}</td>
+      <td class="${e.nganh ? "bad" : ""}">${sel(i, "nganh", NGANH.map((n) => [n, n]), r.nganh, "Chung")}</td>
       <td><input type="text" data-scan="${i}" data-f="mon" value="${esc(r.mon)}" placeholder="Môn thi"></td>
       <td class="small">${esc([r.time, r.note].filter(Boolean).join(" · "))}</td></tr>`;
   }).join("");
-  const noKhoa = scanRows.filter((r) => !khoaList().includes(Number(r.khoa))).length;
-  $("scanPreview").innerHTML = (noKhoa > 1 ? `<div class="toolbar"><label for="bulkKhoa" style="margin:0">Gán khoá cho mọi dòng chưa có khoá (${noKhoa} dòng):</label>
-    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
+  const noKhoa = scanRows.filter((r) => !Number(r.khoa)).length;
+  $("scanPreview").innerHTML = (noKhoa > 1 ? `<div class="toolbar"><label for="bulkKhoa" style="margin:0">Gán khoá cho ${noKhoa} dòng đang để trống (trống = thi chung các khoá):</label>
+    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="okmsg" id="scanSum"></div>
     <div class="two"><button type="button" id="btnScanClear">Bỏ kết quả</button><button type="button" class="primary" id="btnScanAdd">Thêm</button></div>`;
   updateScanSummary();
@@ -443,7 +446,7 @@ async function applyScan() {
   $("scanErr").textContent = "";
   const rows = scanRows.filter((r) => r.on && rowOk(r));
   let p;
-  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa), nganh: r.nganh, mon: (r.mon || "").trim() })), readNeed()); }
+  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", mon: (r.mon || "").trim() })), readNeed()); }
   catch (e) { $("scanErr").textContent = e.message; return; }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Không có gì để thêm: " + summary(p); return; }
   const need = readNeed();
@@ -458,7 +461,8 @@ export function manageChange(e) {
   const t = e.target;
   if (t.id === "slotDot") { refreshAddList(); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
-  if (t.id === "bulkKhoa" && t.value) { scanRows.forEach((r) => { if (!khoaList().includes(Number(r.khoa))) { r.khoa = t.value; r.on = rowOk(r); } }); renderScan(); return true; }
+  if (t.id === "scanAll") { scanRows.forEach((r) => (r.on = t.checked)); renderScan(); return true; }
+  if (t.id === "bulkKhoa" && t.value) { scanRows.forEach((r) => { if (!Number(r.khoa)) r.khoa = t.value; }); renderScan(); return true; }
   if (t.id === "impFile") { const f = t.files && t.files[0]; t.value = ""; if (f) runImport(f); return true; }
   if (t.id === "scanCam" || t.id === "scanFile") { const f = t.files && t.files[0]; t.value = ""; if (f) runScan(f); return true; }
   if (t.dataset && t.dataset.scan !== undefined) { editScan(t); return true; }

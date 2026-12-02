@@ -1,7 +1,7 @@
 // Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử gác thi.
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
-  statusOf, isRegOpen, roleLabel, slotWho, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
+  statusOf, isRegOpen, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
 import { scriptUrl } from "./firebase-config.js";
@@ -156,7 +156,7 @@ export function registerHtml() {
   }
   const all = dots.flatMap((d) => visibleSlots(d.id));
   const khoas = [...new Set(all.map((s) => s.khoa))].sort((a, b) => a - b);
-  const nganhLabel = new Map(all.map((s) => [s.nganh, isOther(s) ? s.donVi : s.nganh]));
+  const nganhLabel = new Map(all.map((s) => [s.nganh, nganhTxt(s)]));
   const nganhs = [...nganhLabel.keys()].sort();
   const cnts = allCounts(), mine = myIds();
   const shownDots = dots.filter((d) => S.fDot === "all" || d.id === S.fDot);
@@ -169,7 +169,7 @@ export function registerHtml() {
       <div class="seg">${[["list", "Danh sách"], ["matrix", "Bảng theo đợt"], ["grid", "Bảng giảng viên"]].map(([v, l]) => `<button class="${S.regView === v ? "on" : ""}" data-rv="${v}">${l}</button>`).join("")}</div>
       <span class="grow"></span>
       ${selHtml("dot", "Đợt", [["all", "Tất cả đợt"], ...dots.map((d) => [d.id, d.name])], S.fDot)}
-      ${selHtml("khoa", "Khoá", [["all", "Tất cả khoá"], ...khoas.map((k) => [k, `Khoá ${k}` + (khoaNam(k) ? ` (năm ${khoaNam(k)})` : "")])], S.fKhoa)}
+      ${selHtml("khoa", "Khoá", [["all", "Tất cả khoá"], ...khoas.map((k) => [k, Number(k) ? `Khoá ${k}` + (khoaNam(k) ? ` (năm ${khoaNam(k)})` : "") : "Các khoá (thi chung)"])], S.fKhoa)}
       ${selHtml("nganh", "Ngành", [["all", "Tất cả ngành"], ...nganhs.map((n) => [n, nganhLabel.get(n)])], S.fNganh)}
     </div>`;
   const crossTeamNote = `<p class="small">Bạn có thể đăng ký ca của tổ khác khi còn chỗ. Hệ thống ưu tiên xếp bạn vào chỉ tiêu tổ ${esc(TO_SHORT[S.me.to])} trước.</p>`;
@@ -196,7 +196,7 @@ function listRows(items, cnts, mine) {
         : why === "Đã đủ" ? `<span class="pill ok">Đã đủ người</span>` : `<span class="pill">${esc(why)}</span>`;
       return `<div class="rrow ${s.id === S.pick ? "picked" : ""}" data-pick="${esc(s.id)}">
         <div class="c-date rr-date">${esc(dayLabel(s.date))}</div>
-        <div class="c-ca">Ca ${s.ca} · ${ci.start}</div><div class="c-k">K${esc(s.khoa)}</div><div class="c-n">${esc(isOther(s) ? s.donVi : s.nganh)}</div>
+        <div class="c-ca">Ca ${s.ca} · ${ci.start}</div><div class="c-k">${esc(khoaTxt(s))}</div><div class="c-n">${esc(nganhTxt(s))}</div>
         <div class="c-sum small">Ca ${s.ca} · ${ci.start} · ${esc(slotWho(s))} · đã ĐK ${st.taken}/${st.need}</div>
         <div class="c-meta">${esc(s.mon || "—")}${multi ? ` <span class="crowmeta">· ${esc(dotName(s.dotId))}</span>` : ""}${st.k !== "mine" && sameDay(s) ? ` <span class="pill warn">⚠ Cùng ngày</span>` : ""}</div>
         <div class="c-cnt">${st.need ? `${st.taken} / ${st.need}` : "—"}</div>
@@ -251,7 +251,7 @@ function timelineCard(p, mine) {
 function dayCard(all, p, cnts, mine) {
   const day = all.filter((s) => s.date === p.date).sort(slotKey);
   const cell = (s, t) => { const n = needOf(s, t); if (!n) return `<span class="cellx na">–</span>`; const c = cnts[s.dotId]?.[s.id]?.["t" + t] || 0; return `<span class="cellx ${c >= n ? "full" : c > 0 ? "part" : "zero"}">${c}/${n}</span>`; };
-  const rows = day.map((s) => `<tr class="${s.id === p.id ? "sel" : ""}"><th>Ca ${s.ca}</th><td>K${esc(s.khoa)}</td><td>${esc(isOther(s) ? s.donVi : s.nganh)}</td><td>${cell(s, 1)}</td><td>${cell(s, 2)}</td><td>${cell(s, 3)}</td></tr>`).join("");
+  const rows = day.map((s) => `<tr class="${s.id === p.id ? "sel" : ""}"><th>Ca ${s.ca}</th><td>${esc(khoaTxt(s))}</td><td>${esc(nganhTxt(s))}</td><td>${cell(s, 1)}</td><td>${cell(s, 2)}</td><td>${cell(s, 3)}</td></tr>`).join("");
   const mineToday = S.myYear.filter((r) => r.date === p.date).sort((a, b) => a.ca - b.ca);
   const names = (S.regsBy[p.dotId] || []).filter((r) => r.slotId === p.id);
   const why = mine.has(p.id) ? null : reason(p, cnts);
@@ -307,7 +307,7 @@ function gridFor(d, mine, pass) {
   for (const s of slots) { const last = days.at(-1); if (last && last.date === s.date) last.n++; else days.push({ date: s.date, n: 1 }); }
   const rowDate = days.map((g) => `<th colspan="${g.n}" class="date"><b>${esc(dowOf(g.date))}</b><br>${dmOf(g.date)}</th>`).join("");
   const rowCa = slots.map((s) => `<th>Ca ${s.ca}<br><small>${caInfo(s.ca).start}</small></th>`).join("");
-  const rowKn = slots.map((s) => `<th title="${esc(s.mon || "")}">K${esc(s.khoa)}<br><small>${esc(isOther(s) ? s.donVi : s.nganh)}</small></th>`).join("");
+  const rowKn = slots.map((s) => `<th title="${esc(s.mon || "")}">${esc(khoaTxt(s))}<br><small>${esc(nganhTxt(s))}</small></th>`).join("");
   const rowLeft = slots.map((s) => { const need = totalNeed(s), taken = totalTaken(regs, s.id), left = need - taken; return `<th class="${!need ? "na" : left > 0 ? "okc" : "bad"}">${!need ? "–" : `${taken}/${need}`}</th>`; }).join("");
   const meRow = S.roster.find((r) => r.email === S.me.email) || { name: S.me.name, to: S.me.to };
   const myCells = slots.map((s) => {

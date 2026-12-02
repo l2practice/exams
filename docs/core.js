@@ -55,7 +55,10 @@ export const otherCode = (name) => {
   return slug ? "KHAC" + slug.slice(0, 6) + h.toString(36).toUpperCase().padStart(6, "0").slice(-6) : "";
 };
 /** "K12 · SPA" hoặc "K14 · Khoa Kinh tế" */
-export const slotWho = (s) => (!s ? "" : isOther(s) ? `K${s.khoa} · ${s.donVi || "—"}` : `K${s.khoa} · ${s.nganh}`);
+// Ca thi chung nhiều khoá: khoa = 0; chung các ngành: nganh = "CHUNG"
+export const khoaTxt = (s) => (Number(s.khoa) ? `K${s.khoa}` : "Các khoá");
+export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganh === "CHUNG" ? "Chung" : s.nganh);
+export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}`);
 export const slotId = (dot, iso, ca, khoa, nganh) => `${dot}-${iso.replace(/-/g, "")}-c${ca}-k${khoa}-${nganh}`;
 export const visibleSlots = (dotId) => (S.slotsBy[dotId] || []).filter((s) => totalNeed(s) > 0);
 export const findSlot = (id) => Object.values(S.slotsBy).flat().find((s) => s.id === id);

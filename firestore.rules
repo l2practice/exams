@@ -72,7 +72,7 @@ service cloud.firestore {
         && request.resource.data.ca in [1, 2, 3, 4]
         && request.resource.data.khoa is int
         && (
-          (request.resource.data.nganh in ['SPA', 'NNA'])
+          (request.resource.data.nganh in ['SPA', 'NNA', 'CHUNG'])   // CHUNG = thi chung các ngành; khoa = 0 = thi chung các khoá
           // Ca thi của khoa khác: khoa = 0, nganh = KHAC<TÊN VIẾT LIỀN>, donVi = tên hiển thị
           || (request.resource.data.nganh.matches('^KHAC[A-Z0-9]{1,12}$')
               && request.resource.data.donVi is string && request.resource.data.donVi.size() > 0 && request.resource.data.donVi.size() <= 60)
