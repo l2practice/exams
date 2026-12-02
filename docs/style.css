@@ -438,3 +438,8 @@ table.wk tbody td{height:84px}
 .or-line{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--ink-3);font-size:.85rem}
 .or-line::before,.or-line::after{content:"";flex:1;height:1px;background:var(--line)}
 .google-btn{background:#fff;border:1.5px solid var(--line);color:var(--ink)}
+table.sheet .you{display:inline-block;margin:0 0 2px;padding:1px 8px;border-radius:999px;background:var(--p);color:#fff;font-size:.7rem;font-weight:700;letter-spacing:.02em}
+table.sheet th.name b{display:block}
+table.sheet tr.other th.name,table.sheet tr.other td{color:var(--ink-3);background:var(--soft)}
+table.sheet tr.other th.name{font-weight:400}
+table.sheet tr.other .x{opacity:.6}

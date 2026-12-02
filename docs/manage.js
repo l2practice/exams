@@ -207,7 +207,7 @@ const takenOf = (dotId, id, t) => (S.regsBy[dotId] || []).filter((r) => r.slotId
 function planCombos(dotId, combos, need) {
   const tos = manageTos();
   if (tos.some((t) => !Number.isInteger(need[t]) || need[t] < 0 || need[t] > 20)) throw new Error("Số giảng viên cần phải là số nguyên từ 0 đến 20.");
-  if (tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
+  if (combos.some((c) => !(c.need > 0)) && tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
   const dot = S.dots.find((d) => d.id === dotId);
   if (!dot || !canEditCa(dot)) throw new Error("Đợt này không còn cho thêm ca.");
   const pastDays = [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // chung cho nhập tay và quét AI
@@ -215,20 +215,22 @@ function planCombos(dotId, combos, need) {
   const have = new Map((S.slotsBy[dotId] || []).map((s) => [s.id, s]));
   const creates = [], updates = [], seen = new Set();
   let same = 0, blocked = 0;
+  const tgt = tos.length === 1 ? tos[0] : (tos.includes(S.me.to) ? S.me.to : tos[0]);   // số theo từng ca (từ file) ghi vào tổ của người nhập
   for (const c of combos) {
     const id = slotId(dotId, c.date, c.ca, c.khoa, c.nganh);
+    const nd = c.need > 0 ? Object.fromEntries(tos.map((t) => [t, t === tgt ? c.need : 0])) : need;
     if (seen.has(id)) continue;                           // quét ảnh có thể ra trùng dòng
     seen.add(id);
     const ex = have.get(id);
     if (!ex) {
       const n = { t1: 0, t2: 0, t3: 0 };
-      tos.forEach((t) => (n["t" + t] = need[t]));
+      tos.forEach((t) => (n["t" + t] = nd[t]));
       creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "" });
       continue;
     }
     const upd = {};
     for (const t of tos) {                               // ca đã có (do tổ khác tạo): chỉ cập nhật phần của tổ mình
-      const v = need[t];
+      const v = nd[t];
       if (!v || v === needOf(ex, t)) continue;
       if (v < takenOf(dotId, id, t)) { blocked++; continue; }
       upd["need.t" + t] = v;
@@ -300,7 +302,7 @@ const aiKey = () => { try { return localStorage.getItem(AI_KEY) || ""; } catch {
 function showAiKey(has) { $("aiKeyBox").hidden = has; $("aiKeyOk").hidden = !has; $("scanPick").hidden = !has; if (!has) $("aiKeyIn").focus(); }                                           // các dòng AI đọc được; tổ trưởng sửa trực tiếp ở bản xem trước
 
 const isoOk = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return !!m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3]; };
-const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), khoa: !!r.khoa && !khoaList().includes(Number(r.khoa)), nganh: !!r.nganh && !NGANH.includes(r.nganh) });   // khoá / ngành trống = thi chung
+const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), khoa: !!r.khoa && !khoaList().includes(Number(r.khoa)), nganh: !!r.nganh && !NGANH.includes(r.nganh), need: r.need !== "" && r.need != null && !(Number.isInteger(Number(r.need)) && r.need >= 1 && r.need <= 20) });   // khoá / ngành trống = thi chung
 const rowOk = (r) => !Object.values(rowErr(r)).some(Boolean);
 
 const SCAN_ERR = {
@@ -411,12 +413,13 @@ function renderScan() {
       <td class="${e.ca ? "bad" : ""}">${sel(i, "ca", [1, 2, 3, 4].map((c) => [c, `Ca ${c} · ${caInfo(c).start}`]), r.ca)}</td>
       <td class="${e.khoa ? "bad" : ""}">${sel(i, "khoa", khoaList().map((k) => [k, `K${k}`]), r.khoa, "Các khoá")}</td>
       <td class="${e.nganh ? "bad" : ""}">${sel(i, "nganh", NGANH.map((n) => [n, n]), r.nganh, "Chung")}</td>
+      <td class="${e.need ? "bad" : ""}"><input class="num" type="number" min="1" max="20" data-scan="${i}" data-f="need" value="${esc(r.need ?? "")}" placeholder="${esc(String(readNeed()[manageTos()[0]] || ""))}" aria-label="Số GV cần"></td>
       <td><input type="text" data-scan="${i}" data-f="mon" value="${esc(r.mon)}" placeholder="Môn thi"></td>
       <td class="small">${esc([r.time, r.note].filter(Boolean).join(" · "))}</td></tr>`;
   }).join("");
   const noKhoa = scanRows.filter((r) => !Number(r.khoa)).length;
   $("scanPreview").innerHTML = (noKhoa > 1 ? `<div class="toolbar"><label for="bulkKhoa" style="margin:0">Gán khoá cho ${noKhoa} dòng đang để trống (trống = thi chung các khoá):</label>
-    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Số GV cần</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="okmsg" id="scanSum"></div>
     <div class="two"><button type="button" id="btnScanClear">Bỏ kết quả</button><button type="button" class="primary" id="btnScanAdd">Thêm</button></div>`;
   updateScanSummary();
@@ -446,7 +449,7 @@ async function applyScan() {
   $("scanErr").textContent = "";
   const rows = scanRows.filter((r) => r.on && rowOk(r));
   let p;
-  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", mon: (r.mon || "").trim() })), readNeed()); }
+  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, mon: (r.mon || "").trim() })), readNeed()); }
   catch (e) { $("scanErr").textContent = e.message; return; }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Không có gì để thêm: " + summary(p); return; }
   const need = readNeed();

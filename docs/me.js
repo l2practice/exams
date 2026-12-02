@@ -166,7 +166,7 @@ export function registerHtml() {
   const items = shownDots.flatMap((d) => visibleSlots(d.id)).filter(pass).filter(upcoming).sort(slotKey);
 
   const bar = `<div class="toolbar">
-      <div class="seg">${[["list", "Danh sách"], ["matrix", "Bảng theo đợt"], ["grid", "Bảng giảng viên"]].map(([v, l]) => `<button class="${S.regView === v ? "on" : ""}" data-rv="${v}">${l}</button>`).join("")}</div>
+      <div class="seg">${[["grid", "Bảng giảng viên"], ["list", "Danh sách"], ["matrix", "Bảng theo đợt"]].map(([v, l]) => `<button class="${S.regView === v ? "on" : ""}" data-rv="${v}">${l}</button>`).join("")}</div>
       <span class="grow"></span>
       ${selHtml("dot", "Đợt", [["all", "Tất cả đợt"], ...dots.map((d) => [d.id, d.name])], S.fDot)}
       ${selHtml("khoa", "Khoá", [["all", "Tất cả khoá"], ...khoas.map((k) => [k, Number(k) ? `Khoá ${k}` + (khoaNam(k) ? ` (năm ${khoaNam(k)})` : "") : "Các khoá (thi chung)"])], S.fKhoa)}
@@ -243,7 +243,8 @@ function timelineCard(p, mine) {
   const rows = entries.map((e) => `<tr class="${e.cand ? "cand" : ""} ${e.cand && e.me ? "mine" : ""}" ${e.cand ? 'id="candRow"' : ""}>
     <td>${esc(dayLabel(e.date))}</td><td>Ca ${e.ca} · ${caInfo(e.ca).start}</td><td>${esc(slotLabel(e.slot))}</td><td>${esc(e.slot?.mon || "")}</td>
     <td>${e.cand ? `<span class="tag cand">${e.me ? "Đang xem" : "Ca đang chọn"}</span>` : `<span class="pill p">Đã đăng ký</span>`}</td></tr>`).join("");
-  return `<div class="card"><div class="card-h"><div><h2>Lịch gác của bạn</h2><div class="small">Vị trí của ca đang chọn so với các ca đã đăng ký</div></div></div>
+  const none = entries.length === 1 && !isMine;
+  return `<div class="card"><div class="card-h"><div><h2>${none ? "Ca bạn đang xem" : "Lịch gác của bạn"}</h2><div class="small">${none ? "Bạn chưa đăng ký ca nào. Bấm Đăng ký để nhận ca này." : "Vị trí của ca đang chọn so với các ca đã đăng ký"}</div></div></div>
     <div class="tbl-wrap pvwrap" id="pvwrap"><table class="list pvt"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="posnote ${neighbors(p).same.length || neighbors(p).clash ? "warn" : ""}">${positionNote(p, mine)}</div></div>`;
 }
@@ -316,13 +317,13 @@ function gridFor(d, mine, pass) {
     return why ? `<td class="na" title="${esc(why)}"><span class="cell na">–</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
   const others = S.roster.filter((r) => r.email !== S.me.email).map((r) =>
-    `<tr><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => `<td>${who.has(s.id + "|" + r.email) ? '<span class="x">X</span>' : ""}</td>`).join("")}<td class="sum">${perUser[r.email] || 0}</td></tr>`).join("");
+    `<tr class="other"><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => `<td>${who.has(s.id + "|" + r.email) ? '<span class="x">X</span>' : ""}</td>`).join("")}<td class="sum">${perUser[r.email] || 0}</td></tr>`).join("");
   const sumReg = slots.map((s) => `<td>${(cnt[s.id]?.t1 || 0) + (cnt[s.id]?.t2 || 0) + (cnt[s.id]?.t3 || 0)}</td>`).join("");
   const sumNeed = slots.map((s) => `<td>${needOf(s, 1) + needOf(s, 2) + needOf(s, 3)}</td>`).join("");
   const totReg = regs.filter((r) => slots.some((s) => s.id === r.slotId)).length, totNeed = slots.reduce((a, s) => a + needOf(s, 1) + needOf(s, 2) + needOf(s, 3), 0);
   return `<section class="dot">${head}<div class="tbl-wrap"><table class="sheet">
     <thead><tr><th class="name corner" rowspan="4">Họ tên GV</th>${rowDate}<th class="sum corner" rowspan="4">Cộng</th></tr><tr>${rowCa}</tr><tr>${rowKn}</tr><tr>${rowLeft}</tr></thead>
-    <tbody><tr class="me"><th class="name"><b>Bạn</b><br>${esc(meRow.name)}<small>${esc(TO_SHORT[meRow.to] || "")}</small></th>${myCells}<td class="sum">${perUser[S.me.email] || 0}</td></tr>${others}</tbody>
+    <tbody><tr class="me"><th class="name"><span class="you">Bạn</span><b>${esc(meRow.name)}</b><small>${esc(TO_SHORT[meRow.to] || "")}</small></th>${myCells}<td class="sum">${perUser[S.me.email] || 0}</td></tr>${others}</tbody>
     <tfoot><tr><th class="name">Tổng đăng ký</th>${sumReg}<td class="sum">${totReg}</td></tr><tr><th class="name">SL được giao</th>${sumNeed}<td class="sum">${totNeed}</td></tr></tfoot>
   </table></div></section>`;
 }
