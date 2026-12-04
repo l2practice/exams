@@ -201,6 +201,7 @@ export function addHtml() {
       <div class="err" id="scanErr" role="alert"></div>
       <div class="okmsg" id="scanMsg" role="status"></div>
       <div id="scanPreview"></div>
+      <div id="assignBox"></div>
     </div>
   </div>`;
 }
@@ -210,7 +211,7 @@ export function slotsHtml() {
   const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));
   if (!dots.length) return `<div class="card center muted">Chưa có đợt thi nào.</div>`;
   return `<div id="slotsPage"><div class="toolbar"><label for="slotDot" style="margin:0">Đợt thi</label>
-    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">⬇ Tải Excel</button></div>
+    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">${icon("download")} Tải Excel</button></div>
     <div id="addList"></div></div>`;
 }
 
@@ -398,8 +399,9 @@ async function runImport(src) {
     if (!j.ok) throw Object.assign(new Error(j.error || "fail"), { owner: j.owner });
     scanRows = (j.rows || []).map((r) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true }));
     scanRows.forEach((r) => (r.on = rowOk(r)));
+    fileAssign = j.assign || []; $("assignBox").innerHTML = "";
     if (!scanRows.length) throw new Error("empty");
-    $("scanMsg").textContent = `Đọc được ${scanRows.length} dòng. Ô màu đỏ là chỗ chưa rõ: hãy sửa, hoặc bỏ tick dòng không cần.`;
+    $("scanMsg").textContent = `Đọc được ${scanRows.length} dòng${fileAssign.length ? ` và ${fileAssign.length} ô "x" phân công GV` : ""}. Ô màu đỏ là chỗ chưa rõ: hãy sửa, hoặc bỏ tick dòng không cần.`;
     renderScan();
   } catch (e) {
     $("scanMsg").textContent = "";
@@ -500,18 +502,51 @@ function editScan(el) {
   updateScanSummary();
 }
 
+// ---- Phân công có sẵn trong file (ô "x" của từng GV): sau khi thêm ca, ghi ca hộ cho cả tổ
+let fileAssign = [];
+const nameKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
+function showAssign(dotId, rows) {
+  if (!fileAssign.length) return;
+  const byName = new Map(S.roster.map((r) => [nameKey(r.name), r]));
+  const items = [], unknown = new Set();
+  for (const a of fileAssign) {
+    const who = byName.get(nameKey(a.name)), r = rows.find((x) => x.date === a.date && Number(x.ca) === Number(a.ca));
+    if (!who) { unknown.add(a.name); continue; }
+    if (r) items.push({ email: who.email, slotId: slotId(dotId, a.date, Number(a.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
+  }
+  const people = new Set(items.map((i) => i.email)).size;
+  $("assignBox").innerHTML = `<div class="card assignbox"><h2>Phân công có sẵn trong file</h2>
+    <p>File đánh dấu <b>${items.length} ca</b> cho <b>${people} giảng viên</b>. Ghi luôn để GV khỏi phải tự đăng ký?</p>
+    ${unknown.size ? `<div class="warnbox">Không có trong danh sách giảng viên (bỏ qua): ${[...unknown].map(esc).join(", ")}. Kiểm tra tên trong tab GiaoVien nếu cần.</div>` : ""}
+    ${items.length ? `<button class="primary" id="btnAssignGo">Ghi ${items.length} ca cho ${people} giảng viên</button>` : ""}</div>`;
+  $("assignBox").dataset.items = JSON.stringify(items);
+}
+async function runAssign() {
+  const items = JSON.parse($("assignBox").dataset.items || "[]"), btn = $("btnAssignGo");
+  btn.disabled = true; btn.textContent = "Đang ghi…";
+  try {
+    const j = await post("assign", { mode: "add", items });
+    if (!j.ok) throw new Error(j.error);
+    const why = { full: "ca đã đủ chỉ tiêu", overlap: "trùng giờ", already: "đã có sẵn", forbidden: "ngoài quyền", slot: "chưa có ca", teacher: "không thuộc tổ nào" };
+    const sk = {}; (j.skipped || []).forEach((s) => (sk[s.why] = (sk[s.why] || 0) + 1));
+    $("assignBox").innerHTML = `<div class="card assignbox"><b>Đã ghi ${j.done} ca.</b>${Object.keys(sk).length ? ` Bỏ qua: ${Object.entries(sk).map(([k, v]) => `${v} (${why[k] || k})`).join(", ")}.` : ""}</div>`;
+    fileAssign = []; toast(`Đã ghi ${j.done} ca cho giảng viên.`);
+  } catch (e) { btn.disabled = false; btn.textContent = "Thử lại"; toast("Chưa ghi được (" + e.message + "). Kiểm tra mạng rồi thử lại."); }
+}
+
 async function applyScan() {
   $("scanErr").textContent = "";
   const rows = scanRows.filter((r) => r.on && rowOk(r));
+  const dotId = $("addDot").value, sel = rows.map((r) => ({ ...r }));
   let p;
   try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, mon: (r.mon || "").trim() })), readNeed()); }
   catch (e) { $("scanErr").textContent = e.message; return; }
-  if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Không có gì để thêm: " + summary(p); return; }
+  if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();
   const ok = await ask({ title: `Thêm ca vào "${p.dot.name}"?`, ok: "Thêm", cancel: "Xem lại", ic: "calendarPlus",
     rows: [["Ca mới", String(p.creates.length)], ["Cập nhật", String(p.updates.length)], ["Giữ nguyên", String(p.same)], ["Số GV cần mỗi ca", manageTos().map((t) => `${TO_SHORT[t]}: ${need[t]}`).join(" · ")]] });
   if (!ok) return;
-  if (await commit(p, $("addDot").value, "scanErr", "scanMsg")) { scanRows = []; $("scanPreview").innerHTML = ""; }
+  if (await commit(p, dotId, "scanErr", "scanMsg")) { scanRows = []; $("scanPreview").innerHTML = ""; showAssign(dotId, sel); }
 }
 
 /** Các thay đổi (change) trong trang; trả true nếu là của tổ trưởng. */
@@ -649,6 +684,7 @@ export function manageClick(e) {
     $("aiKeyIn").value = ""; $("scanErr").textContent = ""; showAiKey(true); toast("Đã lưu khoá trên máy này."); return true;
   }
   if (e.target.closest("#btnAiKeyDel")) { try { localStorage.removeItem(AI_KEY); } catch { /* bỏ qua */ } showAiKey(false); return true; }
+  if (e.target.closest("#btnAssignGo")) { runAssign(); return true; }
   if (e.target.closest("#btnImpUrl")) { const u = $("impUrl").value.trim(); if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) runImport(u); else $("scanErr").textContent = "Dán link Google Sheet (bắt đầu bằng https://docs.google.com/spreadsheets/)."; return true; }
   if (e.target.closest("#btnXlsx")) { exportDotXlsx($("slotDot").value); return true; }
   if (e.target.closest("[data-dotdl]")) { saveDeadline($("slotDot").value); return true; }

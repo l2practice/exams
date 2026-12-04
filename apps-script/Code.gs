@@ -399,6 +399,7 @@ function doPost(e) {
     if (req.action === 'reset') return out(resetPassword(String(req.email || '').trim().toLowerCase()));
     if (req.action === 'scan') return out(scanSchedule(req));
     if (req.action === 'shift') return out(changeShift(req));
+    if (req.action === 'assign') return out(assignShifts(req));
     if (req.action === 'createDot') return out(createDot(req));
     if (req.action === 'endYear') return out(endAcademicYear(req));
     if (req.action === 'dotStatus') return out(setDotStatus(req));
@@ -667,6 +668,59 @@ function newsOp(type, slot, who, bucket, other) {
   return { path: `news/${at.getTime()}_${Math.random().toString(36).slice(2, 8)}`, data: { at, type, email: who.email || '', name: who.name || '',
     toName: other ? other.name : '', date: slot.date, ca: slot.ca, what: slotWho(slot), dotId: slot.dotId, bucket: Number(bucket), homeTo: Number(who.to || 0), namHoc: slot.namHoc } };
 }
+/** Chỗ trống trong ca: ưu tiên chỉ tiêu tổ nhà, hết thì sang tổ khác. Trả {bucket, k}; bucket = 0 là ca đã đủ. */
+function pickSeat(slot, regs, homeTo, onlyTo = 0) {
+  for (const t of onlyTo ? [onlyTo] : [Number(homeTo), ...[1, 2, 3].filter((x) => x !== Number(homeTo))]) {
+    const used = new Set(regs.filter((r) => r.slotId === slot._id && Number(r.to) === t).map((r) => Number(r.k)));
+    const need = Number((slot.need || {})['t' + t] || 0);
+    for (let i = 1; i <= need; i++) if (!used.has(i)) return { bucket: t, k: i };
+  }
+  return { bucket: 0, k: 0 };
+}
+
+/** Tổ trưởng / thư ký ghi ca hộ GV (ví dụ GV đăng ký qua Excel). items = [{slotId, email}], mode 'add' | 'remove'.
+ *  Không áp hạn chót / 48 giờ (người quản lý chịu trách nhiệm); vẫn kiểm tra chỗ trống và trùng giờ. */
+function assignShifts(req) {
+  const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
+  if (!email) return { ok: false, error: 'auth' };
+  const all = readTeachers(), me = all.find((t) => t.email === email);
+  if (!me || !(me.admin || me.mod || me.leadTo > 0)) return { ok: false, error: 'forbidden' };
+  const items = (Array.isArray(req.items) ? req.items : []).slice(0, 500), mode = req.mode === 'remove' ? 'remove' : 'add';
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const slots = new Map(fsList('slots').filter((s) => s.active !== false).map((s) => [s._id, s]));
+    const regs = fsList('regs'), byEmail = new Map(all.map((t) => [t.email, t]));
+    const ops = [], skipped = [];
+    let done = 0;
+    items.forEach((it) => {
+      const slot = slots.get(String(it.slotId || '')), who = byEmail.get(String(it.email || '').trim().toLowerCase());
+      const skip = (why) => skipped.push({ slotId: it.slotId, email: it.email, why });
+      if (!slot) return skip('slot');
+      if (!who || ![1, 2, 3].includes(who.to)) return skip('teacher');
+      const faculty = me.admin || me.mod;                                         // tổ trưởng: ghi hộ bất kỳ GV, nhưng chỉ vào chỉ tiêu tổ mình
+      const cur = regs.find((r) => r.slotId === slot._id && r.email === who.email);
+      if (mode === 'remove') {
+        if (!cur) return skip('registration');
+        if (!faculty && Number(cur.to) !== me.leadTo && who.to !== me.leadTo) return skip('forbidden');
+        ops.push({ delete: true, path: 'regs/' + cur._id }, { delete: true, path: 'claims/' + (cur.claimId || `${slot._id}_t${cur.to}_${cur.k}`) },
+          newsOp('cancel', slot, Object.assign({ name: who.name + ` (do ${me.name} huỷ)` }, who), cur.to));
+        regs.splice(regs.indexOf(cur), 1); done++; return;
+      }
+      if (cur) return skip('already');
+      if (regs.some((r) => r.email === who.email && r.date === slot.date && Number(r.ca) === Number(slot.ca))) return skip('overlap');
+      const { bucket, k } = pickSeat(slot, regs, who.to, faculty ? 0 : me.leadTo);
+      if (!bucket) return skip('full');
+      const regId = shiftRegId(slot, who.email), claimId = `${slot._id}_t${bucket}_${k}`;
+      const row = { slotId: slot._id, dotId: slot.dotId, namHoc: slot.namHoc, date: slot.date, ca: slot.ca, email: who.email, name: who.name, to: bucket, homeTo: who.to, k, claimId, createdAt: new Date(), addedBy: me.email };
+      ops.push({ path: 'claims/' + claimId, data: { slotId: slot._id, dotId: slot.dotId, to: bucket, k, email: who.email, regId, namHoc: slot.namHoc } },
+        { path: 'regs/' + regId, data: row }, newsOp('register', slot, Object.assign({}, who, { name: who.name + ` (do ${me.name} ghi)` }), bucket));
+      regs.push(Object.assign({ _id: regId }, row)); done++;
+    });
+    for (let i = 0; i < ops.length; i += 450) fsCommitOps(ops.slice(i, i + 450));
+    return { ok: true, done, skipped };
+  } finally { lock.releaseLock(); }
+}
+
 /** All enrollment/transfer/cancellation mutations are serialized and validated on the server. */
 function changeShift(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
@@ -692,14 +746,7 @@ function changeShift(req) {
     if (mode === 'register') {
       if (dot.status !== 'MO' || (dot.deadline && new Date(dot.deadline).getTime() <= Date.now())) return shiftError('closed');
       if (regs.some((r) => r.email === email && r.date === slot.date && Number(r.ca) === Number(slot.ca))) return shiftError('overlap');
-      const poolOrder = [Number(teacher.to), ...[1, 2, 3].filter((t) => t !== Number(teacher.to))];
-      let bucket = 0, k = 0;
-      for (const t of poolOrder) {
-        const used = new Set(regs.filter((r) => r.slotId === slot._id && Number(r.to) === t).map((r) => Number(r.k)));
-        const need = Number((slot.need || {})['t' + t] || 0);
-        for (let i = 1; i <= need; i++) if (!used.has(i)) { bucket = t; k = i; break; }
-        if (bucket) break;
-      }
+      const { bucket, k } = pickSeat(slot, regs, teacher.to);
       if (!bucket) return shiftError('full');
       const regId = shiftRegId(slot, email), claimId = `${slot._id}_t${bucket}_${k}`;
       const row = { slotId: slot._id, dotId: slot.dotId, namHoc: slot.namHoc, date: slot.date, ca: slot.ca,
@@ -1102,7 +1149,19 @@ function wideTableToRows(table, cfg, norm) {
     const mo = Number(cur[2]), yr = cur[3] || (mo >= 8 ? y[0] : y[1]);
     raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: need ? Number(norm(need[j])) || null : null });
   });
-  return normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
+  const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
+  // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó
+  const colOf = {}; let ci = 0, cur2 = null;
+  table[di].forEach((c, j) => { if (norm(c).match(dm)) cur2 = true; if (cur2 && [1, 2, 3, 4].includes(Number(norm(caRow[j])))) colOf[j] = ci++; });
+  const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;
+  const assign = [];
+  table.slice(start).forEach((r) => {
+    const name = (r || []).map(norm).find((c, j) => j <= 2 && c && !/^\d+$/.test(c));
+    if (!name) return;
+    Object.keys(colOf).forEach((j) => { if (/^x$/i.test(norm(r[j])) && rows[colOf[j]]) assign.push({ name, date: rows[colOf[j]].date, ca: rows[colOf[j]].ca }); });
+  });
+  rows.assign = assign;
+  return rows;
 }
 
 /** Nhập lịch thi từ file Excel (trình duyệt đọc rồi gửi bảng lên) hoặc link Google Sheet (Apps Script mở bằng tài khoản chủ script). Không tự lưu gì. */
@@ -1119,7 +1178,7 @@ function importTable(req) {
   }
   if (!Array.isArray(table) || table.length > 2000) return { ok: false, error: 'bad_table' };
   const rows = tableToRows(table, cfg);
-  return rows ? { ok: true, rows } : { ok: false, error: 'no_header' };
+  return rows ? { ok: true, rows, assign: rows.assign || [] } : { ok: false, error: 'no_header' };
 }
 
 function scanSchedule(req) {

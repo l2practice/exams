@@ -99,7 +99,7 @@ service cloud.firestore {
     function isFacultyAdmin() { return isAdmin() || isMod(); }
     function shortStr(d, k) { return !(k in d) || (d[k] is string && d[k].size() <= 300); }
     match /changes/{c} {
-      allow read: if isTeacher() && (resource.data.email == me() || isFacultyAdmin());
+      allow read: if isTeacher() && (resource.data.email == me() || isFacultyAdmin() || (leadTo() > 0 && resource.data.to == leadTo()));
       allow create: if isTeacher()
         && request.resource.data.email == me()
         && request.resource.data.keys().hasOnly(['type', 'email', 'name', 'to', 'namHoc', 'createdAt', 'hocPhan', 'lop', 'tiet', 'phong', 'ngay', 'denNgay', 'chiTiet', 'lyDo', 'ghiChu', 'buBaoSau', 'buNgay', 'buHinhThuc', 'buPhong'])

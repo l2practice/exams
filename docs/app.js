@@ -269,7 +269,8 @@ onAuthStateChanged(auth, async (u) => {
   S.unsub.push(onSnapshot(query(collection(db, "changes"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); }));
   if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
-  if (isFaculty()) S.unsub.push(onSnapshot(query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  if (isManager()) S.unsub.push(onSnapshot(isFaculty() ? query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || ""))
+    : query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || ""), where("to", "==", S.me.leadTo)), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "regs"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.render();

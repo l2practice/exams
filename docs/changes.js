@@ -1,16 +1,17 @@
 // Đổi giờ giảng: GV tự ghi lại đổi phòng / nghỉ / về sớm / học online / đổi lịch để khoa làm báo cáo (không cần duyệt).
 // Ghi thẳng Firestore (collection "changes"); thư ký khoa (mod) và quản trị xem tất cả và xuất Excel theo mẫu của khoa.
 import { collection, doc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty } from "./core.js";
+import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL } from "./core.js";
 import { myTkbOn, thuOf, THU } from "./tkb.js";
+import { icon } from "./icons.js";
 
 export const TYPES = {
-  PHONG: { label: "Đổi phòng", ic: "🚪", detail: "Phòng mới", ph: "Ví dụ: D104" },
-  NGHI: { label: "Nghỉ, dạy bù sau", ic: "🛌", detail: "", makeup: true },
-  VESOM: { label: "Về sớm / lùi giờ", ic: "⏱", detail: "Về sớm bao nhiêu / dạy giờ nào", ph: "Ví dụ: về sớm 30 phút" },
-  ONLINE: { label: "Học online", ic: "💻", detail: "Link phòng học online", ph: "https://meet.google.com/…" },
-  DOILICH: { label: "Đổi lịch / dạy bù", ic: "🔁", detail: "Nội dung đổi", ph: "Ví dụ: hoán đổi với GV tiếng Trung", makeup: true },
-  KHAC: { label: "Khác", ic: "✏️", detail: "Nội dung", ph: "" },
+  PHONG: { label: "Đổi phòng", ic: "door", detail: "Phòng mới", ph: "Ví dụ: D104" },
+  NGHI: { label: "Nghỉ, dạy bù sau", ic: "pause", detail: "", makeup: true },
+  VESOM: { label: "Về sớm / lùi giờ", ic: "clock", detail: "Về sớm bao nhiêu / dạy giờ nào", ph: "Ví dụ: về sớm 30 phút" },
+  ONLINE: { label: "Học online", ic: "monitor", detail: "Link phòng học online", ph: "https://meet.google.com/…" },
+  DOILICH: { label: "Đổi lịch / dạy bù", ic: "repeat", detail: "Nội dung đổi", ph: "Ví dụ: hoán đổi với GV tiếng Trung", makeup: true },
+  KHAC: { label: "Khác", ic: "pencil", detail: "Nội dung", ph: "" },
 };
 const dmy = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
 const whenOf = (c) => (c.denNgay ? `${dmy(c.ngay)} → ${dmy(c.denNgay)}` : dmy(c.ngay));
@@ -62,7 +63,7 @@ export function changesChange(e) {
 function formHtml() {
   const t = TYPES[form.type];
   const recent = [...new Map((S.changesMine || []).map((c) => [`${c.hocPhan}|${c.lop}|${c.tiet}|${c.phong}`, c])).values()].slice(0, 5);
-  const types = `<div class="ctypes">${Object.entries(TYPES).map(([k, v]) => `<button type="button" class="${form.type === k ? "on" : ""}" data-ctype="${k}"><span>${v.ic}</span>${v.label}</button>`).join("")}</div>`;
+  const types = `<div class="ctypes">${Object.entries(TYPES).map(([k, v]) => `<button type="button" class="${form.type === k ? "on" : ""}" data-ctype="${k}"><span class="ctype-ic">${icon(v.ic)}</span>${v.label}</button>`).join("")}</div>`;
   if (!t) return `<div class="card"><h2>Bạn muốn ghi lại thay đổi gì?</h2><p class="small">Chỉ để khoa tổng hợp báo cáo, không cần chờ duyệt.</p>${types}</div>`;
   return `<div class="card" id="cform"><h2>Bạn muốn ghi lại thay đổi gì?</h2>${types}
     ${recent.length && !(S.tkbMine || []).length ? `<p class="small" style="margin:14px 0 6px">Dùng lại lớp đã khai:</p><div class="chips">${recent.map((c, i) => `<button type="button" class="chip" data-reuse="${i}">${esc(c.hocPhan)} · ${esc(c.lop)} · tiết ${esc(c.tiet)}</button>`).join("")}</div>` : ""}
@@ -90,20 +91,34 @@ function formHtml() {
 
 const rowHtml = (c, admin) => {
   return `<div class="creq">
-    <div class="creq-h"><b>${esc(TYPES[c.type]?.ic || "")} ${esc(kindText(c))}</b></div>
+    <div class="creq-h"><b class="ic-line"><span class="ic-inline">${icon(TYPES[c.type]?.ic || "pencil")}</span>${esc(kindText(c))}</b></div>
     <div>${admin ? `<b>${esc(c.name)}</b> · ` : ""}${esc(c.hocPhan)} · ${esc(c.lop)} · tiết ${esc(c.tiet)} · phòng ${esc(c.phong || "—")}</div>
     <div class="small">Ngày: <b>${esc(whenOf(c))}</b>${c.lyDo ? ` · Lý do: ${esc(c.lyDo)}` : ""}${TYPES[c.type]?.makeup ? ` · Dạy bù: ${esc(makeupText(c) || "—")}${c.buHinhThuc ? ` (${esc(c.buHinhThuc)}${c.buPhong ? `, ${esc(c.buPhong)}` : ""})` : ""}` : ""}${c.ghiChu ? ` · ${esc(c.ghiChu)}` : ""}</div>
     <div class="creq-a"><span class="small">Ghi lúc ${atOf(c).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" })}</span>
       ${!admin ? `<button class="danger" data-cdel="${esc(c.id)}">Xoá (ghi nhầm)</button>` : ""}</div></div>`;
 };
 
+/** Thống kê theo GV: số lần mỗi loại thay đổi (tổ trưởng: tổ mình; thư ký / quản trị: toàn khoa). */
+function statsCard(all, scope) {
+  if (!all.length) return "";
+  const by = new Map();
+  for (const c of all) { const g = by.get(c.email) || { name: c.name, total: 0 }; g[c.type] = (g[c.type] || 0) + 1; g.total++; by.set(c.email, g); }
+  const keys = Object.keys(TYPES), rows = [...by.values()].sort((a, b) => b.total - a.total || String(a.name).localeCompare(String(b.name), "vi"));
+  const sum = (k) => rows.reduce((a, g) => a + (g[k] || 0), 0);
+  return `<div class="card"><h2>Thống kê đổi giờ giảng · ${esc(scope)}</h2>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th>Giảng viên</th>${keys.map((k) => `<th>${esc(TYPES[k].label)}</th>`).join("")}<th>Tổng</th></tr></thead>
+    <tbody>${rows.map((g) => `<tr><td>${esc(g.name)}</td>${keys.map((k) => `<td>${g[k] || ""}</td>`).join("")}<td><b>${g.total}</b></td></tr>`).join("")}</tbody>
+    <tfoot><tr><th>Cộng</th>${keys.map((k) => `<th>${sum(k) || ""}</th>`).join("")}<th>${all.length}</th></tr></tfoot></table></div></div>`;
+}
+
 export function changesHtml() {
   const mine = [...(S.changesMine || [])].sort((a, b) => atOf(b) - atOf(a));
   let html = "";
-  if (isFaculty()) {
+  if (isManager()) {
     const all = [...(S.changesAll || [])].sort((a, b) => atOf(b) - atOf(a));
-    html += `<details class="card more" ${S.changesOpen ? "open" : ""} id="cAll"><summary><b>Toàn khoa: ${all.length} ghi nhận</b> <span class="small">(thư ký xem, xuất báo cáo)</span></summary>
-      <div class="toolbar" style="margin-top:10px"><span class="grow"></span><button id="cXlsx">⬇ Tải Excel (mẫu của khoa)</button></div>
+    const scope = isFaculty() ? "Toàn khoa" : `Tổ ${TO_LABEL[S.me.leadTo]}`;
+    html += statsCard(all, scope) + `<details class="card more" ${S.changesOpen ? "open" : ""} id="cAll"><summary><b>${scope}: ${all.length} ghi nhận</b> <span class="small">(xem chi tiết, xuất báo cáo)</span></summary>
+      <div class="toolbar" style="margin-top:10px"><span class="grow"></span><button id="cXlsx">${icon("download")} Tải Excel (mẫu của khoa)</button></div>
       ${all.slice(0, 200).map((c) => rowHtml(c, true)).join("") || `<p class="muted">Chưa có ghi nhận nào.</p>`}</details>`;
   }
   return html + formHtml() + `<h2 style="margin:18px 0 10px">Tôi đã ghi</h2>` + (mine.map((c) => rowHtml(c, false)).join("") || `<div class="card center muted">Bạn chưa ghi thay đổi nào.</div>`);

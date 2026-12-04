@@ -1,7 +1,7 @@
 // Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử gác thi.
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
-  statusOf, isRegOpen, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
+  statusOf, isRegOpen, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
 import { scriptUrl } from "./firebase-config.js";
@@ -51,7 +51,7 @@ export function overviewHtml() {
       <div class="small">${s ? `${esc(slotWho(s))}${s.mon ? ` – ${esc(s.mon)}` : ""}` : ""} · ${caInfo(r.ca).start}</div></div></div>`;
   }).join("");
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  return `<div class="greet"><h2>Xin chào, <b>${esc(S.me.name || S.me.email)}</b> 👋</h2>
+  return `<div class="greet"><h2>Xin chào, <b>${esc(S.me.name || S.me.email)}</b></h2>
       <p>${esc(roleLabel())}</p></div>
     <div class="kpis4">${kpi("violet", "calendar", min, "Tổng số ca (định mức)")}${kpi("green", "checkCircle", done, "Đã gác")}${kpi("blue", "calendarCheck", upcoming.length, "Sắp tới")}${kpi("orange", "hourglass", short, "Còn thiếu")}</div>
     <div class="dash">
@@ -82,7 +82,7 @@ export function mineHtml(tab) {
   const past = tab === "past", list = regs.filter((r) => (past ? r.date < today : r.date >= today));
   const nUp = regs.filter((r) => r.date >= today).length;
   const tabSeg = `<div class="seg big"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${regs.length - nUp + prior})</button></div>`;
-  const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>📅 Thêm tất cả vào Lịch</button>` : ""}</div>` +
+  const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào Lịch</button>` : ""}</div>` +
     (past && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app (chỉ có số lượng, không có chi tiết).</span></div>` : "") +
     (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
   const cards = list.map((r) => {
@@ -92,7 +92,7 @@ export function mineHtml(tab) {
       <div class="sh-date"><span>${esc(dowOf(r.date))}</span><b>${Number(d)}/${Number(m)}</b><small>${y}</small></div>
       <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · bắt đầu ${ci.start} ${warn}</div>
         <div class="small">Có mặt lúc <b>${ci.arrive}</b> · ${esc(slotWho(s))}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
-      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">Đổi / Huỷ</button>` : ""}<button data-cal="${esc(r.id)}">📅 Thêm vào Lịch</button>`}</div></div>`;
+      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">Đổi / Huỷ</button>` : ""}<button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào Lịch</button>`}</div></div>`;
   }).join("");
   return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn."}</div>`);
 }
@@ -201,7 +201,12 @@ function gridFor(d, mine, pass) {
     return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
   const others = S.roster.filter((r) => r.email !== S.me.email).map((r) =>
-    `<tr class="other"><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => `<td>${who.has(s.id + "|" + r.email) ? '<span class="x">X</span>' : ""}</td>`).join("")}<td class="sum">${perUser[r.email] || 0}</td></tr>`).join("");
+    `<tr class="other"><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => {
+      const has = who.has(s.id + "|" + r.email), a = `data-slot-id="${esc(s.id)}" data-email="${esc(r.email)}" data-name="${esc(r.name)}"`;
+      if (S.pending[s.id + "|" + r.email]) return `<td><span class="cell na pending">…</span></td>`;
+      if (!isManager()) return `<td>${has ? '<span class="x">X</span>' : ""}</td>`;      // tổ trưởng / thư ký: bấm để ghi hoặc xoá ca hộ
+      return `<td>${has ? `<button class="cell xbtn" data-unassign ${a} aria-label="Xoá ca của ${esc(r.name)}">X</button>` : `<button class="cell ghost" data-assign ${a} aria-label="Ghi ca hộ ${esc(r.name)}">+</button>`}</td>`;
+    }).join("")}<td class="sum">${perUser[r.email] || 0}</td></tr>`).join("");
   const sumReg = slots.map((s) => `<td>${(cnt[s.id]?.t1 || 0) + (cnt[s.id]?.t2 || 0) + (cnt[s.id]?.t3 || 0)}</td>`).join("");
   const sumNeed = slots.map((s) => `<td>${needOf(s, 1) + needOf(s, 2) + needOf(s, 3)}</td>`).join("");
   const totReg = regs.filter((r) => slots.some((s) => s.id === r.slotId)).length, totNeed = slots.reduce((a, s) => a + needOf(s, 1) + needOf(s, 2) + needOf(s, 3), 0);
@@ -308,6 +313,23 @@ async function exchange(s) {
   else { delete S.pending[s.id]; S.render(); toast("Chưa đổi được: " + shiftMessage(result.error)); }
 }
 
+/** Tổ trưởng / thư ký ghi hoặc xoá ca hộ một GV (bấm ô trên Bảng giảng viên). */
+async function assignOne(el, mode) {
+  const s = findSlot(el.dataset.slotId); if (!s) return;
+  const add = mode === "add", key = s.id + "|" + el.dataset.email;
+  if (!(await ask({ title: add ? `Ghi ca hộ ${el.dataset.name}?` : `Xoá ca của ${el.dataset.name}?`, ok: add ? "Ghi ca" : "Xoá ca", cancel: "Thôi", danger: !add,
+    rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · ${caInfo(s.ca).start}`], ["Khoá - Ngành", slotWho(s)]],
+    text: add ? "Dùng khi giảng viên đăng ký qua Excel / Google Sheet hoặc nhờ bạn ghi." : "Ca sẽ bị bỏ khỏi lịch của giảng viên này." }))) return;
+  S.pending[key] = 1; S.render();
+  try {
+    const res = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "assign", idToken: await auth.currentUser.getIdToken(), mode, items: [{ slotId: s.id, email: el.dataset.email }] }) });
+    const j = await res.json(), why = j.skipped?.[0]?.why;
+    toast(j.ok && j.done ? (add ? "Đã ghi ca." : "Đã xoá ca.") : "Chưa làm được: " + ({ full: "ca đã đủ chỉ tiêu tổ bạn", overlap: "GV đã có ca trùng giờ", already: "GV đã có ca này", forbidden: "ngoài quyền của bạn", registration: "GV không có ca này" }[why] || j.error || "lỗi"));
+  } catch { toast("Lỗi mạng, thử lại."); }
+  delete S.pending[key]; S.render();
+}
+
 /** Cú bấm trong trang của giảng viên; trả true nếu đã xử lý. */
 export function meClick(e, { store }) {
   let el;
@@ -319,6 +341,8 @@ export function meClick(e, { store }) {
     return true;
   }
   if ((el = e.target.closest("[data-dot]"))) { S.fDot = el.dataset.dot; S.render(); return true; }
+  if ((el = e.target.closest("[data-assign]"))) { assignOne(el, "add"); return true; }
+  if ((el = e.target.closest("[data-unassign]"))) { assignOne(el, "remove"); return true; }
   if ((el = e.target.closest("[data-cal]"))) { const r = S.myYear.find((x) => x.id === el.dataset.cal); if (r) calDialog([r]); return true; }
   if (e.target.closest("[data-calall]")) { const today = todayIso(); calDialog(S.myYear.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca)); return true; }
   return false;

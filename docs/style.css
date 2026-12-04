@@ -499,3 +499,11 @@ a.btn.primary{background:var(--p);color:#fff}
 .tkb-add{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}
 .chip.on{background:var(--p);color:#fff}
 @media(max-width:860px){.tkb-row{grid-template-columns:1fr 1fr 44px}.tkb-row>span:nth-child(n+3):not(:last-child){grid-column:span 1}}
+.ctype-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--p-lt);color:var(--p)}
+.ctype-ic svg{width:24px;height:24px}
+.ctypes button.on .ctype-ic{background:var(--p);color:#fff}
+.ic-line{display:inline-flex;align-items:center;gap:8px}
+.ic-line .ic-inline{display:inline-grid;width:20px;height:20px;color:var(--p)}
+button svg{width:18px;height:18px;flex:none}
+@media(max-width:860px){.subnav{display:flex;flex-wrap:wrap}.subnav button{flex:1 1 30%}}
+.cell.ghost{border:1.5px dashed var(--line);color:var(--ink-3);background:transparent;opacity:.6}.cell.ghost:hover{opacity:1;color:var(--p);border-color:var(--p)}.cell.xbtn{background:var(--soft);color:var(--ink-2);font-weight:700}
