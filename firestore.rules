@@ -95,6 +95,24 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Ghi nhận đổi giờ giảng: GV tự ghi (không cần duyệt), tự xoá dòng của mình; thư ký (mod) / quản trị đọc tất cả để làm báo cáo
+    function isFacultyAdmin() { return isAdmin() || isMod(); }
+    function shortStr(d, k) { return !(k in d) || (d[k] is string && d[k].size() <= 300); }
+    match /changes/{c} {
+      allow read: if isTeacher() && (resource.data.email == me() || isFacultyAdmin());
+      allow create: if isTeacher()
+        && request.resource.data.email == me()
+        && request.resource.data.keys().hasOnly(['type', 'email', 'name', 'to', 'namHoc', 'createdAt', 'hocPhan', 'lop', 'tiet', 'phong', 'ngay', 'denNgay', 'chiTiet', 'lyDo', 'ghiChu', 'buBaoSau', 'buNgay', 'buHinhThuc', 'buPhong'])
+        && request.resource.data.type in ['PHONG', 'NGHI', 'VESOM', 'ONLINE', 'DOILICH', 'KHAC']
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && shortStr(request.resource.data, 'hocPhan') && shortStr(request.resource.data, 'lop') && shortStr(request.resource.data, 'tiet') && shortStr(request.resource.data, 'phong')
+        && shortStr(request.resource.data, 'chiTiet') && shortStr(request.resource.data, 'lyDo') && shortStr(request.resource.data, 'ghiChu') && shortStr(request.resource.data, 'buPhong')
+        && shortStr(request.resource.data, 'name');
+      allow delete: if isTeacher() && resource.data.email == me();
+      allow update: if false;
+    }
+
     // Tin hoạt động (đăng ký / huỷ / đổi ca) do Apps Script ghi; quản lý đọc
     match /news/{n} { allow read: if isManager(); allow write: if false; }
 

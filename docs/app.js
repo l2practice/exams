@@ -7,6 +7,7 @@ import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, orderBy, 
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
+import { changesHtml, changesClick, changesBusy } from "./changes.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
 
@@ -106,6 +107,7 @@ const ROUTES = {
   "me:register": { label: "Đăng ký ca thi", short: "Đăng ký", title: "Đăng ký ca thi", icon: "calendarCheck" },
   "me:mine": { label: "Ca của tôi", short: "Của tôi", title: "Ca của tôi", icon: "listCheck" },
   "me:history": { label: "Lịch sử gác thi", short: "Lịch sử", title: "Lịch sử gác thi", icon: "history" },
+  "me:changes": { label: "Đổi giờ giảng", short: "Giờ giảng", title: "Ghi nhận thay đổi giờ giảng", icon: "building" },
   "mg:stats": { label: "Thống kê giảng viên", short: "Thống kê", title: "Thống kê giảng viên", icon: "users" },
   "mg:add": { label: "Thêm ca thi mới", short: "Thêm ca", title: "Thêm ca thi mới", icon: "calendarPlus" },
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
@@ -137,7 +139,7 @@ const scopeText = () => (isFaculty() ? "Phạm vi: cả 3 tổ" : "Phạm vi: t�
 function navHtml() {
   const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
-  let h = full("me:overview") + full("me:register") + full("me:mine") + full("me:history", "d-only");
+  let h = full("me:overview") + full("me:register") + full("me:mine") + full("me:history", "d-only") + full("me:changes");
   if (isManager()) {
     h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
     h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
@@ -171,6 +173,7 @@ function render() {
   }
 
   const page = $("page");
+  if (S.route === "me:changes" && changesBusy()) return;   // đang gõ form: không vẽ lại
   if (S.route === "mg:add") {                       // trang có ô nhập: không vẽ lại cả trang khi dữ liệu realtime đổi
     if (!$("addForm") || (!$("addDot") && S.dots.some((d) => ["SOAN", "MO"].includes(statusOf(d))))) page.innerHTML = addHtml();
     refreshAddPeriods();
@@ -182,12 +185,12 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;
 
-$("page").onclick = (e) => { if (manageClick(e)) return; meClick(e, { store }); };
+$("page").onclick = (e) => { if (changesClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
 $("page").onchange = (e) => { if (manageChange(e)) return; meChange(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
 
@@ -259,6 +262,9 @@ onAuthStateChanged(auth, async (u) => {
     S.render();
   }));
   // Mọi ca của tôi trong cả năm học (mọi đợt)
+  // Ghi nhận đổi giờ giảng: của tôi; thư ký / quản trị thấy cả khoa trong năm học
+  S.unsub.push(onSnapshot(query(collection(db, "changes"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  if (isFaculty()) S.unsub.push(onSnapshot(query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "regs"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.render();

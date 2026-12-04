@@ -477,3 +477,18 @@ a.btn.primary{background:var(--p);color:#fff}
 .cell.pending{animation:pulse2 1s ease-in-out infinite;opacity:1}
 @keyframes pulse2{50%{opacity:.5}}
 .cell.na.pending{font-weight:700;color:var(--p)}
+/* ---- Đổi giờ giảng */
+.ctypes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.ctypes button{flex-direction:column;min-height:84px;font-size:1rem;background:#fff;border:2px solid var(--line)}
+.ctypes button span{font-size:1.5rem}
+.ctypes button.on{border-color:var(--p);background:var(--p-lt);color:var(--p-hv)}
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.cgrid .span2{grid-column:1 / -1}
+.makeup{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:38px;padding:6px 14px;border-radius:999px;background:var(--p-lt);color:var(--p-hv);font-size:.88rem}
+.creq{padding:12px 16px;margin-bottom:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;gap:4px}
+.creq-h{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.creq-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.creq-a .small{margin-right:auto}
+@media(max-width:860px){.cgrid{grid-template-columns:1fr}}
