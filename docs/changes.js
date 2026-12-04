@@ -2,6 +2,7 @@
 // Ghi thẳng Firestore (collection "changes"); thư ký khoa (mod) và quản trị xem tất cả và xuất Excel theo mẫu của khoa.
 import { collection, doc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty } from "./core.js";
+import { myTkbOn, thuOf, THU } from "./tkb.js";
 
 export const TYPES = {
   PHONG: { label: "Đổi phòng", ic: "🚪", detail: "Phòng mới", ph: "Ví dụ: D104" },
@@ -21,20 +22,59 @@ let form = { type: "" };                  // loại đang chọn (giữ khi real
 
 const field = (id, label, attrs = "", hint = "") => `<div><label for="${id}">${label}${hint ? ` <span class="small">${hint}</span>` : ""}</label><input class="field" id="${id}" ${attrs}></div>`;
 
+// ---- Điền sẵn từ thời khoá biểu (và các lần đã ghi): theo ngày, và đồng bộ khi sửa một ô
+const FIELDS = { cHocPhan: "hocPhan", cLop: "lop", cTiet: "tiet", cPhong: "phong" };
+const sources = () => [...(S.tkbMine || []), ...(S.changesMine || [])];
+const n = (s) => String(s || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
+const uniq = (k) => [...new Set(sources().map((x) => x[k]).filter(Boolean))];
+const datalists = () => [["dlHp", "hocPhan"], ["dlLop", "lop"], ["dlTiet", "tiet"], ["dlPhong", "phong"]]
+  .map(([id, k]) => `<datalist id="${id}">${uniq(k).map((v) => `<option value="${esc(v)}">`).join("")}</datalist>`).join("");
+function fill(x) { for (const [id, k] of Object.entries(FIELDS)) if ($(id)) $(id).value = x[k] || ""; }
+let slotsOfDay = [];
+/** Chọn ngày: tìm các buổi dạy của tôi trong thời khoá biểu đúng thứ đó; một buổi thì điền luôn, nhiều buổi thì cho chọn. */
+function fillFromDate() {
+  const box = $("cSlots"), iso = $("cNgay")?.value; if (!box || !iso) return;
+  slotsOfDay = myTkbOn(iso);
+  if (!(S.tkbMine || []).length) { box.innerHTML = ""; return; }
+  if (!slotsOfDay.length) { box.innerHTML = `<p class="small">${THU[thuOf(iso)]} ${iso.split("-").reverse().join("/")}: thời khoá biểu không có buổi dạy nào của bạn. Hãy nhập tay.</p>`; return; }
+  const cur = slotsOfDay.findIndex((x) => Object.entries(FIELDS).every(([id, k]) => n($(id).value) === n(x[k])));
+  const pick = cur >= 0 ? cur : 0;
+  if (cur < 0) fill(slotsOfDay[0]);
+  box.innerHTML = slotsOfDay.length > 1 ? `<p class="small" style="margin:4px 0">Ngày này bạn có ${slotsOfDay.length} buổi dạy, chọn buổi cần ghi:</p><div class="chips">${slotsOfDay.map((x, i) =>
+    `<button type="button" class="chip ${i === pick ? "on" : ""}" data-slot="${i}">Tiết ${esc(x.tiet)} · ${esc(x.hocPhan)} · ${esc(x.lop)}</button>`).join("")}</div>`
+    : `<p class="small" style="margin:4px 0">✔ Đã điền sẵn theo thời khoá biểu. Sai thì sửa một ô, các ô còn lại tự đổi theo.</p>`;
+}
+/** Sửa một ô (học phần / lớp / tiết / phòng): tìm buổi dạy khớp, ưu tiên đúng thứ của ngày đã chọn, rồi điền các ô còn lại. */
+function syncFrom(id) {
+  const k = FIELDS[id], v = n($(id).value); if (!v) return;
+  const thu = $("cNgay")?.value ? thuOf($("cNgay").value) : 0;
+  const hit = sources().filter((x) => n(x[k]) === v).sort((a, b) => (b.thu === thu) - (a.thu === thu))[0];
+  if (hit) for (const [oid, ok] of Object.entries(FIELDS)) if (oid !== id && hit[ok]) $(oid).value = hit[ok];
+}
+/** Thay đổi trong form Đổi giờ giảng. */
+export function changesChange(e) {
+  const id = e.target.id;
+  if (id === "cNgay") { fillFromDate(); return true; }
+  if (FIELDS[id]) { syncFrom(id); return true; }
+  return false;
+}
+
 function formHtml() {
   const t = TYPES[form.type];
   const recent = [...new Map((S.changesMine || []).map((c) => [`${c.hocPhan}|${c.lop}|${c.tiet}|${c.phong}`, c])).values()].slice(0, 5);
   const types = `<div class="ctypes">${Object.entries(TYPES).map(([k, v]) => `<button type="button" class="${form.type === k ? "on" : ""}" data-ctype="${k}"><span>${v.ic}</span>${v.label}</button>`).join("")}</div>`;
   if (!t) return `<div class="card"><h2>Bạn muốn ghi lại thay đổi gì?</h2><p class="small">Chỉ để khoa tổng hợp báo cáo, không cần chờ duyệt.</p>${types}</div>`;
   return `<div class="card" id="cform"><h2>Bạn muốn ghi lại thay đổi gì?</h2>${types}
-    ${recent.length ? `<p class="small" style="margin:14px 0 6px">Dùng lại lớp đã khai:</p><div class="chips">${recent.map((c, i) => `<button type="button" class="chip" data-reuse="${i}">${esc(c.hocPhan)} · ${esc(c.lop)} · tiết ${esc(c.tiet)}</button>`).join("")}</div>` : ""}
+    ${recent.length && !(S.tkbMine || []).length ? `<p class="small" style="margin:14px 0 6px">Dùng lại lớp đã khai:</p><div class="chips">${recent.map((c, i) => `<button type="button" class="chip" data-reuse="${i}">${esc(c.hocPhan)} · ${esc(c.lop)} · tiết ${esc(c.tiet)}</button>`).join("")}</div>` : ""}
     <div class="cgrid">
-      ${field("cHocPhan", "Học phần", 'maxlength="120" placeholder="Ví dụ: Viết 3"')}
-      ${field("cLop", "Lớp", 'maxlength="80" placeholder="Ví dụ: DH15NNA-B"')}
-      ${field("cTiet", "Tiết", 'maxlength="20" placeholder="Ví dụ: 1-3"')}
-      ${field("cPhong", "Phòng đang học", 'maxlength="60" placeholder="Ví dụ: B501"')}
       ${field("cNgay", "Ngày áp dụng", `type="date" value="${todayIso()}"`)}
       ${field("cDenNgay", "Đến ngày", 'type="date"', "(nếu nhiều buổi)")}
+      <div class="span2" id="cSlots"></div>
+      ${field("cHocPhan", "Học phần", 'maxlength="120" placeholder="Ví dụ: Viết 3" list="dlHp"')}
+      ${field("cLop", "Lớp", 'maxlength="80" placeholder="Ví dụ: DH15NNA-B" list="dlLop"')}
+      ${field("cTiet", "Tiết", 'maxlength="20" placeholder="Ví dụ: 1-3" list="dlTiet"')}
+      ${field("cPhong", "Phòng đang học", 'maxlength="60" placeholder="Ví dụ: B501" list="dlPhong"')}
+      ${datalists()}
       ${t.detail ? `<div class="span2">${field("cChiTiet", t.detail, `maxlength="300" placeholder="${esc(t.ph)}"`)}</div>` : ""}
       <div class="span2">${field("cLyDo", "Lý do", 'maxlength="300" placeholder="Ví dụ: GV có việc, phòng không có máy chiếu…"')}</div>
       ${t.makeup ? `<div class="span2 makeup"><b>Dạy bù</b>
@@ -105,7 +145,13 @@ async function exportXlsx() {
 /** Cú bấm trong trang Đổi giờ giảng; trả true nếu đã xử lý. */
 export function changesClick(e) {
   let el;
-  if ((el = e.target.closest("[data-ctype]"))) { form = { type: el.dataset.ctype }; S.render(); if (form.type) $("cHocPhan")?.focus(); return true; }
+  if ((el = e.target.closest("[data-ctype]"))) {
+    const keep = $("cNgay") ? Object.fromEntries(["cNgay", "cDenNgay", ...Object.keys(FIELDS)].map((id) => [id, $(id).value])) : null;   // đổi loại: giữ thông tin đã điền
+    form = { type: el.dataset.ctype }; S.render();
+    if (form.type) { if (keep) for (const [id, v] of Object.entries(keep)) $(id).value = v; fillFromDate(); }
+    return true;
+  }
+  if ((el = e.target.closest("[data-slot]"))) { fill(slotsOfDay[Number(el.dataset.slot)] || {}); fillFromDate(); return true; }
   if ((el = e.target.closest("[data-reuse]"))) {
     const recent = [...new Map((S.changesMine || []).map((c) => [`${c.hocPhan}|${c.lop}|${c.tiet}|${c.phong}`, c])).values()];
     const c = recent[Number(el.dataset.reuse)]; if (c) { $("cHocPhan").value = c.hocPhan; $("cLop").value = c.lop; $("cTiet").value = c.tiet; $("cPhong").value = c.phong; }

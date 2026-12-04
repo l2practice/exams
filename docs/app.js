@@ -7,7 +7,8 @@ import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, orderBy, 
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
-import { changesHtml, changesClick, changesBusy } from "./changes.js";
+import { changesHtml, changesClick, changesChange, changesBusy } from "./changes.js";
+import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
 
@@ -111,6 +112,7 @@ const ROUTES = {
   "mg:stats": { label: "Thống kê giảng viên", short: "Thống kê", title: "Thống kê giảng viên", icon: "users" },
   "mg:add": { label: "Thêm ca thi mới", short: "Thêm ca", title: "Thêm ca thi mới", icon: "calendarPlus" },
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
+  "mg:tkb": { label: "Thời khoá biểu", short: "TKB", title: "Thời khoá biểu", icon: "calendar" },
   "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
@@ -141,7 +143,7 @@ function navHtml() {
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
   let h = full("me:overview") + full("me:register") + full("me:mine") + full("me:history", "d-only") + full("me:changes");
   if (isManager()) {
-    h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
+    h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
     h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   }
   return h + full("settings");
@@ -163,7 +165,7 @@ function render() {
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
   // điện thoại: ba trang Quản lý chuyển qua lại bằng thanh chọn phía trên (thanh dưới chỉ có một mục "Quản lý")
   $("subnav").hidden = !S.route.startsWith("mg:");
-  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots", "mg:news"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
+  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);
   $("page").hidden = S.route === "settings";
@@ -173,7 +175,7 @@ function render() {
   }
 
   const page = $("page");
-  if (S.route === "me:changes" && changesBusy()) return;   // đang gõ form: không vẽ lại
+  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy())) return;   // đang gõ form: không vẽ lại
   if (S.route === "mg:add") {                       // trang có ô nhập: không vẽ lại cả trang khi dữ liệu realtime đổi
     if (!$("addForm") || (!$("addDot") && S.dots.some((d) => ["SOAN", "MO"].includes(statusOf(d))))) page.innerHTML = addHtml();
     refreshAddPeriods();
@@ -185,13 +187,13 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;
 
-$("page").onclick = (e) => { if (changesClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
-$("page").onchange = (e) => { if (manageChange(e)) return; meChange(e); };
+$("page").onclick = (e) => { if (changesClick(e) || tkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
+$("page").onchange = (e) => { if (changesChange(e) || tkbChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
 
 // =====================================================================  Cài đặt: đổi mật khẩu
@@ -264,6 +266,8 @@ onAuthStateChanged(auth, async (u) => {
   // Mọi ca của tôi trong cả năm học (mọi đợt)
   // Ghi nhận đổi giờ giảng: của tôi; thư ký / quản trị thấy cả khoa trong năm học
   S.unsub.push(onSnapshot(query(collection(db, "changes"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); }));
+  if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   if (isFaculty()) S.unsub.push(onSnapshot(query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "regs"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -492,3 +492,10 @@ a.btn.primary{background:var(--p);color:#fff}
 .creq-a{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .creq-a .small{margin-right:auto}
 @media(max-width:860px){.cgrid{grid-template-columns:1fr}}
+/* ---- Thời khoá biểu */
+.tkb-list{display:grid;gap:6px;margin:12px 0 18px}
+.tkb-row{display:grid;grid-template-columns:70px 70px 1.4fr 1fr 70px 1fr 44px;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--soft)}
+.tkb-row button{min-height:36px;padding:0}
+.tkb-add{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}
+.chip.on{background:var(--p);color:#fff}
+@media(max-width:860px){.tkb-row{grid-template-columns:1fr 1fr 44px}.tkb-row>span:nth-child(n+3):not(:last-child){grid-column:span 1}}

@@ -113,6 +113,18 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Thời khoá biểu: tổ trưởng nhập cho GV tổ mình, thư ký / quản trị cho cả khoa; GV đọc của mình để điền sẵn form đổi giờ giảng
+    match /tkb/{x} {
+      allow read: if isTeacher() && (resource.data.email == me() || isManager());
+      allow create: if isManager() && (isFacultyAdmin() || request.resource.data.to == leadTo())
+        && request.resource.data.keys().hasOnly(['email', 'name', 'to', 'thu', 'tiet', 'hocPhan', 'lop', 'phong', 'tuNgay', 'denNgay', 'namHoc', 'createdBy', 'createdAt'])
+        && request.resource.data.thu is int && request.resource.data.thu >= 2 && request.resource.data.thu <= 8
+        && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time
+        && shortStr(request.resource.data, 'hocPhan') && shortStr(request.resource.data, 'lop') && shortStr(request.resource.data, 'tiet') && shortStr(request.resource.data, 'phong');
+      allow delete: if isManager() && (isFacultyAdmin() || resource.data.to == leadTo());
+      allow update: if false;
+    }
+
     // Tin hoạt động (đăng ký / huỷ / đổi ca) do Apps Script ghi; quản lý đọc
     match /news/{n} { allow read: if isManager(); allow write: if false; }
 
