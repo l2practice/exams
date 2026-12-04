@@ -1139,6 +1139,7 @@ function wideTableToRows(table, cfg, norm) {
   const text = table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');
   const nganh = /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
   const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ/i.test(norm(c))));
+  const ptRow = table.slice(di + 1, di + 5).find((r) => (r || []).some((c) => /^số pt$|phòng thi/i.test(norm(c))));   // số phòng thi, lưu vào ghi chú của ca
   let cur = null;
   const raw = [];
   table[di].forEach((c, j) => {
@@ -1147,7 +1148,7 @@ function wideTableToRows(table, cfg, norm) {
     const ca = Number(norm(caRow[j]));
     if (!cur || ![1, 2, 3, 4].includes(ca)) return;
     const mo = Number(cur[2]), yr = cur[3] || (mo >= 8 ? y[0] : y[1]);
-    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: need ? Number(norm(need[j])) || null : null });
+    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: need ? Number(norm(need[j])) || null : null, note: ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
   });
   const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
   // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó

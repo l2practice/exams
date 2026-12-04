@@ -2,6 +2,7 @@
 // Tổ trưởng (tt1/tt2/tt3) chỉ thấy và chỉ sửa được phần của tổ mình; quản trị (x) thấy cả 3 tổ. Luật Firestore cũng ép như vậy.
 import { doc, writeBatch, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { scriptUrl } from "./firebase-config.js";
+import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
@@ -212,7 +213,7 @@ export function slotsHtml() {
   const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));
   if (!dots.length) return `<div class="card center muted">Chưa có đợt thi nào.</div>`;
   return `<div id="slotsPage"><div class="toolbar"><label for="slotDot" style="margin:0">Đợt thi</label>
-    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">${icon("download")} Tải Excel</button></div>
+    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">${icon("download")} Tải Excel (mẫu phân công)</button></div>
     <div id="addList"></div></div>`;
 }
 
@@ -247,7 +248,7 @@ function planCombos(dotId, combos, need) {
     if (!ex) {
       const n = { t1: 0, t2: 0, t3: 0 };
       tos.forEach((t) => (n["t" + t] = nd[t]));
-      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "" });
+      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "", note: c.note || "" });
       continue;
     }
     const upd = {};
@@ -258,6 +259,7 @@ function planCombos(dotId, combos, need) {
       upd["need.t" + t] = v;
     }
     if (c.mon && !ex.mon) upd.mon = c.mon;
+    if (c.note && c.note !== (ex.note || "")) upd.note = c.note;   // số phòng thi từ file
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   return { dot, creates, updates, same, blocked };
@@ -288,7 +290,7 @@ const summary = (p) => `${p.creates.length} ca mới · ${p.updates.length} ca c
 /** Ghi kế hoạch lên Firestore (chia lô ≤ 400). Trả true nếu xong. */
 async function commit(p, dotId, errId, msgId) {
   const ops = [
-    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: "", need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
+    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: c.note || "", need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
     ...p.updates.map((u) => ({ id: u.id, upd: u.upd })),
   ];
   try {
@@ -419,24 +421,13 @@ const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms) return ""
 const dlDefault = (d) => (d.deadline?.toMillis?.() || 0) - Date.now() > 300 * 864e5;   // hạn mặc định 1 năm khi tạo đợt: coi như chưa đặt
 const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>${dlDefault(d) ? `<span class="pill warn">⚠ Chưa đặt hạn chót (đang mặc định 1 năm)</span>` : ""}`;
 
-/** Xuất ca thi của một đợt (kèm tên GV đã đăng ký) ra file Excel. */
+/** Xuất bảng phân công coi thi của một đợt theo mẫu của khoa. */
 async function exportDotXlsx(dotId) {
-  const d = S.dots.find((x) => x.id === dotId); if (!d) return;
-  const regs = S.regsBy[dotId] || [];
-  const rows = [...(S.slotsBy[dotId] || [])].filter((s) => s.active !== false).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca)
-    .map((s) => { const who = regs.filter((r) => r.slotId === s.id);
-      return [s.date.split("-").reverse().join("/"), dowOf(s.date), s.ca, caInfo(s.ca).start, caInfo(s.ca).arrive, slotWho(s), s.mon || "", needOf(s, 1), needOf(s, 2), needOf(s, 3), who.length, who.map((r) => `${r.name} (${TO_SHORT[r.to] || ""})`).join("; ")]; });
-  try {
-    const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
-    const ws = XLSX.utils.aoa_to_sheet([[`${d.name} – năm học ${S.cfg.namHoc}`], [], ["Ngày", "Thứ", "Ca", "Bắt đầu", "Có mặt", "Khoá - Ngành", "Môn", "Cần tổ 1", "Cần tổ 2", "Cần tổ 3", "Đã đăng ký", "Giảng viên"], ...rows]);
-    ws["!cols"] = [10, 8, 4, 8, 8, 18, 22, 8, 8, 8, 10, 60].map((w) => ({ wch: w }));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Ca thi");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    a.download = `ca-thi-${d.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").replace(/[^A-Za-z0-9]+/g, "-")}.xlsx`;
-    document.body.appendChild(a); a.click(); a.remove();
-  } catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
+  const dot = S.dots.find((x) => x.id === dotId); if (!dot) return;
+  try { await exportExamXlsx({ dot, slots: (S.slotsBy[dotId] || []).filter((s) => s.active !== false && totalNeedOf(s) > 0), regs: S.regsBy[dotId] || [], roster: S.roster, cfg: S.cfg }); }
+  catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
 }
+const totalNeedOf = (s) => needOf(s, 1) + needOf(s, 2) + needOf(s, 3);
 
 async function saveDeadline(dotId) {
   const v = $("dotDeadline").value;
@@ -542,7 +533,7 @@ async function applyScan() {
   const rows = scanRows.filter((r) => r.on && rowOk(r));
   const dotId = $("addDot").value, sel = rows.map((r) => ({ ...r }));
   let p;
-  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, mon: (r.mon || "").trim() })), readNeed()); }
+  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim() })), readNeed()); }
   catch (e) { $("scanErr").textContent = e.message; return; }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();

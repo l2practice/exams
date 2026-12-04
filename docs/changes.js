@@ -4,6 +4,7 @@ import { collection, doc, addDoc, deleteDoc, serverTimestamp } from "https://www
 import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL } from "./core.js";
 import { myTkbOn, thuOf, THU } from "./tkb.js";
 import { icon } from "./icons.js";
+import { exportChangesXlsx } from "./xlsx-export.js";
 
 export const TYPES = {
   PHONG: { label: "Đổi phòng", ic: "door", detail: "Phòng mới", ph: "Ví dụ: D104" },
@@ -141,20 +142,13 @@ async function send() {
   } catch (e) { $("cErr").textContent = "Chưa ghi được (" + (e.code || e.message) + "). Thử lại."; btn.disabled = false; }
 }
 
+// Cột "ĐỔI PHÒNG / NGHỈ / VỀ SỚM" viết như trong file của khoa
+const colH = (c) => ({ PHONG: `Đổi qua ${c.chiTiet}`, NGHI: "Nghỉ", VESOM: c.chiTiet || "Về sớm", ONLINE: "Học online", DOILICH: c.chiTiet || "Đổi lịch dạy", KHAC: c.chiTiet || "" })[c.type] ?? kindText(c);
 async function exportXlsx() {
-  const rows = [...(S.changesAll || [])].sort((a, b) => atOf(a) - atOf(b));
-  const aoa = [[`BẢNG GHI NHẬN THÔNG TIN THAY ĐỔI GIỜ GIẢNG NĂM HỌC ${S.cfg.namHoc || ""}`], [],
-    ["STT", "NGÀY BÁO KHOA", "HỌ VÀ TÊN GIẢNG VIÊN", "HỌC PHẦN", "LỚP", "TIẾT", "PHÒNG", "ĐỔI PHÒNG / NGHỈ / VỀ SỚM", "NGÀY ĐỔI PHÒNG / NGHỈ / VỀ SỚM", "LÝ DO", "NGÀY DẠY BÙ (NẾU NGHỈ)", "HÌNH THỨC DẠY BÙ", "PHÒNG DẠY BÙ", "GHI CHÚ"],
-    ...rows.map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, kindText(c), whenOf(c), c.lyDo, TYPES[c.type]?.makeup ? makeupText(c) : "", c.buHinhThuc, c.buPhong, c.ghiChu])];
-  try {
-    const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [5, 12, 24, 22, 14, 7, 10, 26, 18, 30, 14, 12, 12, 24].map((w) => ({ wch: w }));
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    a.download = `thay-doi-gio-giang-${S.cfg.namHoc || ""}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
-  } catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
+  const rows = [...(S.changesAll || [])].sort((a, b) => atOf(a) - atOf(b)).map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, colH(c), whenOf(c), c.lyDo,
+    TYPES[c.type]?.makeup ? makeupText(c) : "", c.buHinhThuc || "", c.buPhong || "", [c.type === "ONLINE" ? c.chiTiet : "", c.ghiChu].filter(Boolean).join(" · ")]);
+  try { await exportChangesXlsx({ namHoc: S.cfg.namHoc || "", rows, scope: isFaculty() ? "" : `Tổ ${TO_LABEL[S.me.leadTo]}` }); }
+  catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
 }
 
 /** Cú bấm trong trang Đổi giờ giảng; trả true nếu đã xử lý. */
