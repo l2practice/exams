@@ -230,7 +230,7 @@ function ensureAccounts(teachers) {
       // Đã có tài khoản. Nếu chưa xác thực email (có thể do người lạ đăng ký trước) thì xác thực lại và đặt về mật khẩu mặc định.
       const l = idtFetch(`projects/${pid}/accounts:lookup`, { email: [t.email] });
       const u = l.json.users && l.json.users[0];
-      if (u && !u.emailVerified) {
+      if (u && (!u.emailVerified || !u.passwordHash)) {   // chưa xác thực, hoặc tài khoản tạo bằng nút Google nên chưa có mật khẩu
         const up = idtFetch(`projects/${pid}/accounts:update`, { localId: u.localId, emailVerified: true, password: defaultPassword() });
         if (up.code >= 300) { out.failed.push(`${t.email}: không xác thực được (${up.code})`); return; }
         out.createdEmails.push(t.email);

@@ -7,7 +7,7 @@ import { doc, getDoc, updateDoc, collection, query, where, onSnapshot } from "ht
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, statusOf, roleLabel } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
-import { overviewHtml, mineHtml, registerHtml, meClick, meChange, afterRender } from "./me.js";
+import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
 
 // =====================================================================  Đăng nhập
@@ -55,7 +55,6 @@ function show(id) {
 $("heroIc").innerHTML = LOGO; $("icMail").innerHTML = IC.mail; $("icLock").innerHTML = IC.lock; $("btnEye").innerHTML = IC.eye; $("icChev").innerHTML = IC.chevron;
 
 $("email").value = store.get(EMAIL_KEY);                // ô email nhớ email lần trước
-S.regView = ["list", "matrix", "grid"].includes(store.get("gacthi.regView")) ? store.get("gacthi.regView") : "grid";
 S.mineView = ["table", "list", "week"].includes(store.get("gacthi.mineView")) ? store.get("gacthi.mineView") : "table";
 $("btnEye").onclick = () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("btnEye").setAttribute("aria-label", p.type === "password" ? "Hiện mật khẩu" : "Ẩn mật khẩu"); };
 
@@ -185,7 +184,6 @@ function render() {
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
   page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
-  if (S.route === "me:register") afterRender();
 }
 S.render = render;
 

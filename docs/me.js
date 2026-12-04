@@ -10,7 +10,6 @@ const dotOf = (s) => S.dots.find((d) => d.id === s.dotId);
 const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
 const openFirst = (a, b) => (isRegOpen(b) - isRegOpen(a)) || (b.order || 0) - (a.order || 0);
 const slotKey = (a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || String(a.nganh).localeCompare(String(b.nganh));
-const sameDay = (s) => S.myYear.some((r) => r.date === s.date && r.slotId !== s.id);
 const myIds = () => new Set(S.myYear.map((r) => r.slotId));
 const dayLabel = (iso) => `${dowOf(iso)}, ${dmyOf(iso)}`;
 const slotLabel = (s) => slotWho(s);
@@ -154,57 +153,13 @@ export function registerHtml() {
     const draft = S.dots.filter((d) => statusOf(d) === "SOAN").length;
     return `<div class="card center"><b>Hiện chưa có đợt thi nào mở đăng ký.</b><p class="muted" style="margin:8px 0 0">${draft ? `Có ${draft} đợt đang được tổ trưởng soạn lịch, sẽ hiện ở đây khi mở đăng ký.` : "Chưa có đợt mới nào được tạo."} Thời điểm mở đợt tiếp theo do tổ trưởng quyết định; vui lòng hỏi tổ trưởng hoặc quay lại sau.</p></div>`;
   }
-  const all = dots.flatMap((d) => visibleSlots(d.id));
-  const khoas = [...new Set(all.map((s) => s.khoa))].sort((a, b) => a - b);
-  const nganhLabel = new Map(all.map((s) => [s.nganh, nganhTxt(s)]));
-  const nganhs = [...nganhLabel.keys()].sort();
-  const cnts = allCounts(), mine = myIds();
-  const shownDots = dots.filter((d) => S.fDot === "all" || d.id === S.fDot);
+  const shown = dots.length > 1 ? dots.filter((d) => S.fDot === "all" || d.id === S.fDot) : dots;
+  const bar = dots.length > 1 ? `<div class="toolbar">${selHtml("dot", "Đợt", [["all", "Tất cả đợt"], ...dots.map((d) => [d.id, d.name])], S.fDot)}</div>` : "";
+  const howto = `<div class="howto"><span><span class="cell free sm">+</span> Bấm ô <b>+</b> ở dòng tên bạn để <b>đăng ký</b>.</span><span><span class="cell mine sm">✔</span> Bấm ô <b>✔</b> để <b>đổi</b> hoặc <b>huỷ</b> ca.</span></div>`;
   const today = todayIso();
-  const pass = (s) => (S.fKhoa === "all" || String(s.khoa) === S.fKhoa) && (S.fNganh === "all" || s.nganh === S.fNganh);
-  const upcoming = (s) => s.date >= today;                                   // ca đã qua ngày không đăng ký nữa (xem ở Lịch sử gác thi)
-  const items = shownDots.flatMap((d) => visibleSlots(d.id)).filter(pass).filter(upcoming).sort(slotKey);
-
-  const bar = `<div class="toolbar">
-      <div class="seg">${[["grid", "Bảng giảng viên"], ["list", "Danh sách"], ["matrix", "Bảng theo đợt"]].map(([v, l]) => `<button class="${S.regView === v ? "on" : ""}" data-rv="${v}">${l}</button>`).join("")}</div>
-      <span class="grow"></span>
-      ${selHtml("dot", "Đợt", [["all", "Tất cả đợt"], ...dots.map((d) => [d.id, d.name])], S.fDot)}
-      ${selHtml("khoa", "Khoá", [["all", "Tất cả khoá"], ...khoas.map((k) => [k, Number(k) ? `Khoá ${k}` + (khoaNam(k) ? ` (năm ${khoaNam(k)})` : "") : "Các khoá (thi chung)"])], S.fKhoa)}
-      ${selHtml("nganh", "Ngành", [["all", "Tất cả ngành"], ...nganhs.map((n) => [n, nganhLabel.get(n)])], S.fNganh)}
-    </div>`;
-  const crossTeamNote = `<p class="small">Bạn có thể đăng ký ca của tổ khác khi còn chỗ. Hệ thống ưu tiên xếp bạn vào chỉ tiêu tổ ${esc(TO_SHORT[S.me.to])} trước.</p>`;
-  if (S.regView === "grid") {
-    return bar + crossTeamNote + `<p class="legend"><span class="cell free sm">+</span> bấm để đăng ký · <span class="cell mine sm">✔</span> bấm ca của bạn để chọn người thay · <b>X</b> đồng nghiệp đã đăng ký. Vuốt ngang để xem các ngày khác.</p>` +
-      shownDots.map((d) => gridFor(d, mine, pass)).join("");
-  }
-  if (!items.length) return bar + `<div class="card center muted">Không có ca nào sắp tới khớp bộ lọc.</div>`;
-  if (!S.pick || !items.some((s) => s.id === S.pick)) S.pick = items[0].id;           // mặc định chọn ca gần nhất
-  const preview = previewHtml(all, cnts, mine);
-  return bar + crossTeamNote + preview + (S.regView === "matrix" ? shownDots.map((d) => matrixFor(d, cnts, mine, (s) => pass(s) && upcoming(s))).join("") : listRows(items, cnts, mine));
+  return bar + howto + shown.map((d) => gridFor(d, myIds(), (s) => s.date >= today)).join("");
 }
 
-// ---- danh sách các dòng ca (bảng như bản thiết kế)
-function listRows(items, cnts, mine) {
-  const rows = items.filter((s) => totalNeed(s) > 0 || mine.has(s.id));
-  if (!rows.length) return `<div class="card center muted">Không có ca nào cần tổ của bạn trong bộ lọc này.</div>`;
-  const multi = S.dots.length > 1;
-  return `<div class="rtable" id="rtable"><div class="rhead"><div>Ngày thi</div><div>Ca</div><div>Khoá</div><div>Ngành</div><div>Môn</div><div>Đã đăng ký / Cần</div><div style="text-align:right">Trạng thái</div></div>` +
-    rows.map((s) => {
-      const st = stateOf(s, cnts, mine), why = st.k === "mine" ? null : reason(s, cnts), ci = caInfo(s.ca);
-      const act = st.k === "mine" ? `<span class="pill p">✔ Đã đăng ký</span>${shiftActions(s)}`
-        : !why ? `<button class="primary" data-reg="${esc(s.id)}">Đăng ký</button>`
-        : why === "Đã đủ" ? `<span class="pill ok">Đã đủ người</span>` : `<span class="pill">${esc(why)}</span>`;
-      return `<div class="rrow ${s.id === S.pick ? "picked" : ""}" data-pick="${esc(s.id)}">
-        <div class="c-date rr-date">${esc(dayLabel(s.date))}</div>
-        <div class="c-ca">Ca ${s.ca} · ${ci.start}</div><div class="c-k">${esc(khoaTxt(s))}</div><div class="c-n">${esc(nganhTxt(s))}</div>
-        <div class="c-sum small">Ca ${s.ca} · ${ci.start} · ${esc(slotWho(s))} · đã ĐK ${st.taken}/${st.need}</div>
-        <div class="c-meta">${esc(s.mon || "—")}${multi ? ` <span class="crowmeta">· ${esc(dotName(s.dotId))}</span>` : ""}${st.k !== "mine" && sameDay(s) ? ` <span class="pill warn">⚠ Cùng ngày</span>` : ""}</div>
-        <div class="c-cnt">${st.need ? `${st.taken} / ${st.need}` : "—"}</div>
-        <div class="act c-st">${act}</div></div>`;
-    }).join("") + `</div>`;
-}
-
-// ---- bảng xem trước: vị trí ca đang chọn so với các ca đã đăng ký + chi tiết ngày
 /** Ca đã đăng ký gần nhất trước / sau ca p, và các ca đã đăng ký cùng ngày (không tính chính p). */
 function neighbors(p) {
   const key = (x) => `${x.date}|${String(x.ca).padStart(2, "0")}`, k0 = key(p);
@@ -222,76 +177,6 @@ function warnText(s) {
   return parts.join(" ");
 }
 const regText = (r) => `${dayLabel(r.date)} · Ca ${r.ca}`;
-function positionNote(p, mine) {
-  const nb = neighbors(p), parts = [];
-  if (nb.clash) parts.push(`⚠ <b>Trùng giờ</b> với ca bạn đã đăng ký: ${esc(regText(nb.clash))}.`);
-  if (!nb.count) parts.push(mine.has(p.id) ? "Đây là ca duy nhất bạn đã đăng ký." : "Đây sẽ là <b>ca đầu tiên</b> của bạn.");
-  else {
-    if (nb.same.length && !nb.clash) parts.push(`Cùng ngày bạn đã có: ${nb.same.map((r) => `<b>Ca ${r.ca}</b> ${esc(slotLabel(findSlot(r.slotId)))}`).join(", ")}.`);
-    if (nb.prev) parts.push(`Nằm <b>sau</b> ca ${esc(regText(nb.prev))} (cách ${daysBetween(nb.prev.date, p.date)} ngày).`);
-    if (nb.next) parts.push(`Nằm <b>trước</b> ca ${esc(regText(nb.next))} (cách ${daysBetween(p.date, nb.next.date)} ngày).`);
-    if (!nb.prev && !nb.next && !nb.same.length) parts.push("Không có ca nào khác để so sánh.");
-  }
-  return parts.join("<br>");
-}
-
-function timelineCard(p, mine) {
-  const today = todayIso(), isMine = mine.has(p.id);
-  const entries = S.myYear.filter((r) => r.date >= today && r.slotId !== p.id).map((r) => ({ date: r.date, ca: r.ca, slot: findSlot(r.slotId), me: true }));
-  entries.push({ date: p.date, ca: p.ca, slot: p, cand: true, me: isMine });
-  entries.sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
-  const rows = entries.map((e) => `<tr class="${e.cand ? "cand" : ""} ${e.cand && e.me ? "mine" : ""}" ${e.cand ? 'id="candRow"' : ""}>
-    <td>${esc(dayLabel(e.date))}</td><td>Ca ${e.ca} · ${caInfo(e.ca).start}</td><td>${esc(slotLabel(e.slot))}</td><td>${esc(e.slot?.mon || "")}</td>
-    <td>${e.cand ? `<span class="tag cand">${e.me ? "Đang xem" : "Ca đang chọn"}</span>` : `<span class="pill p">Đã đăng ký</span>`}</td></tr>`).join("");
-  const none = entries.length === 1 && !isMine;
-  return `<div class="card"><div class="card-h"><div><h2>${none ? "Ca bạn đang xem" : "Lịch gác của bạn"}</h2><div class="small">${none ? "Bạn chưa đăng ký ca nào. Bấm Đăng ký để nhận ca này." : "Vị trí của ca đang chọn so với các ca đã đăng ký"}</div></div></div>
-    <div class="tbl-wrap pvwrap" id="pvwrap"><table class="list pvt"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="posnote ${neighbors(p).same.length || neighbors(p).clash ? "warn" : ""}">${positionNote(p, mine)}</div></div>`;
-}
-
-function dayCard(all, p, cnts, mine) {
-  const day = all.filter((s) => s.date === p.date).sort(slotKey);
-  const cell = (s, t) => { const n = needOf(s, t); if (!n) return `<span class="cellx na">–</span>`; const c = cnts[s.dotId]?.[s.id]?.["t" + t] || 0; return `<span class="cellx ${c >= n ? "full" : c > 0 ? "part" : "zero"}">${c}/${n}</span>`; };
-  const rows = day.map((s) => `<tr class="${s.id === p.id ? "sel" : ""}"><th>Ca ${s.ca}</th><td>${esc(khoaTxt(s))}</td><td>${esc(nganhTxt(s))}</td><td>${cell(s, 1)}</td><td>${cell(s, 2)}</td><td>${cell(s, 3)}</td></tr>`).join("");
-  const mineToday = S.myYear.filter((r) => r.date === p.date).sort((a, b) => a.ca - b.ca);
-  const names = (S.regsBy[p.dotId] || []).filter((r) => r.slotId === p.id);
-  const why = mine.has(p.id) ? null : reason(p, cnts);
-  const act = mine.has(p.id) ? shiftActions(p)
-    : !why ? `<button class="primary wide" data-reg="${esc(p.id)}">Đăng ký ca này</button>` : `<div class="small center" style="padding:6px">${esc(why)}</div>`;
-  return `<div class="card"><div class="card-h"><h2>Chi tiết ngày: ${esc(dayLabel(p.date))}</h2></div>
-    <table class="dd"><thead><tr><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Tổ 1</th><th>Tổ 2</th><th>Tổ 3</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="small" style="margin-bottom:4px"><b>Ca của bạn trong ngày này</b></div>
-    ${mineToday.length ? `<div class="mybox ${mine.has(p.id) ? "" : "warn"}">${mine.has(p.id) ? "" : "⚠ Bạn đã có ca khác trong ngày này:<br>"}${mineToday.map((r) => `✔ Bạn đã đăng ký: Ca ${r.ca} – ${esc(slotLabel(findSlot(r.slotId)))}${findSlot(r.slotId)?.mon ? " – " + esc(findSlot(r.slotId).mon) : ""}`).join("<br>")}</div>` : `<div class="mybox none">Bạn chưa đăng ký ca nào trong ngày này.</div>`}
-    <div class="small"><b>Danh sách đã đăng ký – Ca ${p.ca} (${esc(slotLabel(p))})</b></div>
-    ${names.length ? `<ol class="names">${names.map((r) => `<li>${esc(r.name)} <span class="small">(${esc(TO_SHORT[r.to] || "")})</span></li>`).join("")}</ol>` : `<p class="small" style="margin:4px 0 10px">Chưa có ai đăng ký ca này.</p>`}
-    ${act}</div>`;
-}
-
-function previewHtml(all, cnts, mine) {
-  const p = all.find((s) => s.id === S.pick);
-  return p ? `<div class="pvgrid" id="preview">${timelineCard(p, mine)}${dayCard(all, p, cnts, mine)}</div>` : "";
-}
-
-// ---- Bảng theo đợt: ngày × (ca, khoá-ngành), mỗi ô là số đã đăng ký / cần của tổ tôi
-function matrixFor(d, cnts, mine, pass) {
-  const slots = visibleSlots(d.id).filter(pass);
-  const range = (() => { const ds = visibleSlots(d.id).map((s) => s.date).sort(); return ds.length ? `${dmOf(ds[0])} – ${dmyOf(ds.at(-1))}` : ""; })();
-  const open = isRegOpen(d);
-  const head = `<div class="dot-head"><h2>${esc(d.name)}${range ? ` <span class="small">· ${range}</span>` : ""}</h2><span class="pill ${open ? "ok" : "bad"}">${esc(statusOf(d) === "MO" && !open ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)])}</span></div>`;
-  if (!slots.length) return `<section class="dot">${head}<div class="card muted center">Không có ca nào khớp bộ lọc.</div></section>`;
-  const dates = [...new Set(slots.map((s) => s.date))].sort(), cas = [...new Set(slots.map((s) => s.ca))].sort((a, b) => a - b);
-  const combos = [...new Set(slots.map((s) => `${s.khoa}|${s.nganh}`))].sort((a, b) => Number(a.split("|")[0]) - Number(b.split("|")[0]) || a.localeCompare(b));
-  const h1 = cas.map((c) => `<th colspan="${combos.length}">Ca ${c} <span class="small">· ${caInfo(c).start}</span></th>`).join("");
-  const h2 = cas.map(() => combos.map((c) => { const [k, n] = c.split("|"); return `<th>K${esc(k)}<br><span class="small">${esc(n)}</span></th>`; }).join("")).join("");
-  const body = dates.map((dt) => `<tr><th class="dcol">${esc(dayLabel(dt))}</th>${cas.map((ca) => combos.map((c) => {
-    const s = slots.find((x) => x.date === dt && x.ca === ca && `${x.khoa}|${x.nganh}` === c);
-    if (!s) return `<td><span class="mxc na">–</span></td>`;
-    const st = stateOf(s, cnts, mine), cls = st.k === "mine" ? "mine" : !st.need ? "na" : st.taken >= st.need ? "full" : st.taken > 0 ? "part" : "zero";
-    return `<td><span class="mxc ${cls} ${s.id === S.pick ? "sel" : ""}" data-pick="${esc(s.id)}">${st.k === "mine" ? "✔" : st.need ? `${st.taken}/${st.need}` : "–"}</span></td>`;
-  }).join("")).join("")}</tr>`).join("");
-  return `<section class="dot">${head}<div class="tbl-wrap"><table class="mx"><thead><tr><th class="dcol" rowspan="2">Ngày</th>${h1}</tr><tr>${h2}</tr></thead><tbody>${body}</tbody></table></div></section>`;
-}
-
 // ---- Bảng giảng viên (giống file mẫu): cột = ca, hàng = GV
 function gridFor(d, mine, pass) {
   const regs = S.regsBy[d.id] || [];
@@ -312,7 +197,11 @@ function gridFor(d, mine, pass) {
   const rowLeft = slots.map((s) => { const need = totalNeed(s), taken = totalTaken(regs, s.id), left = need - taken; return `<th class="${!need ? "na" : left > 0 ? "okc" : "bad"}">${!need ? "–" : `${taken}/${need}`}</th>`; }).join("");
   const meRow = S.roster.find((r) => r.email === S.me.email) || { name: S.me.name, to: S.me.to };
   const myCells = slots.map((s) => {
-    if (who.has(s.id + "|" + S.me.email)) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
+    const has = who.has(s.id + "|" + S.me.email), pend = S.pending[s.id];
+    if ((pend === "reg" && has) || (pend === "cancel" && !has)) delete S.pending[s.id];   // máy chủ đã xong
+    if (S.pending[s.id] === "reg") return `<td class="mine"><span class="cell mine pending" title="Đang đăng ký…">✔</span></td>`;
+    if (S.pending[s.id] === "cancel") return `<td><span class="cell na pending" title="Đang xử lý…">…</span></td>`;
+    if (has) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi hoặc huỷ ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
     const why = reason(s, cnts);
     return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
@@ -321,8 +210,9 @@ function gridFor(d, mine, pass) {
   const sumReg = slots.map((s) => `<td>${(cnt[s.id]?.t1 || 0) + (cnt[s.id]?.t2 || 0) + (cnt[s.id]?.t3 || 0)}</td>`).join("");
   const sumNeed = slots.map((s) => `<td>${needOf(s, 1) + needOf(s, 2) + needOf(s, 3)}</td>`).join("");
   const totReg = regs.filter((r) => slots.some((s) => s.id === r.slotId)).length, totNeed = slots.reduce((a, s) => a + needOf(s, 1) + needOf(s, 2) + needOf(s, 3), 0);
-  return `<section class="dot">${head}<div class="tbl-wrap"><table class="sheet">
-    <thead><tr><th class="name corner" rowspan="4">Họ tên GV</th>${rowDate}<th class="sum corner" rowspan="4">Cộng</th></tr><tr>${rowCa}</tr><tr>${rowKn}</tr><tr>${rowLeft}</tr></thead>
+  const sameKn = new Set(slots.map(slotWho)).size === 1, hr = sameKn ? 3 : 4;      // mọi ca cùng khoá-ngành: bỏ hàng đó cho gọn
+  return `<section class="dot">${head}${sameKn ? `<p class="small">Tất cả ca: ${esc(slotWho(slots[0]))}</p>` : ""}<div class="tbl-wrap"><table class="sheet">
+    <thead><tr><th class="name corner" rowspan="${hr}">Họ tên GV</th>${rowDate}<th class="sum corner" rowspan="${hr}">Cộng</th></tr><tr>${rowCa}</tr>${sameKn ? "" : `<tr>${rowKn}</tr>`}<tr class="left">${rowLeft}</tr></thead>
     <tbody><tr class="me"><th class="name"><span class="you">Bạn</span><b>${esc(meRow.name)}</b><small>${esc(TO_SHORT[meRow.to] || "")}</small></th>${myCells}<td class="sum">${perUser[S.me.email] || 0}</td></tr>${others}</tbody>
     <tfoot><tr><th class="name">Tổng đăng ký</th>${sumReg}<td class="sum">${totReg}</td></tr><tr><th class="name">SL được giao</th>${sumNeed}<td class="sum">${totNeed}</td></tr></tfoot>
   </table></div></section>`;
@@ -338,22 +228,24 @@ async function register(s) {
   const ci = caInfo(s.ca), total = totalNeed(s), taken = totalTaken(S.regsBy[s.dotId], s.id);
   if (!(await ask({ title: "Xác nhận đăng ký", text: "Bạn có chắc chắn muốn đăng ký ca thi sau không?", ok: "Đăng ký", cancel: "Huỷ", ic: "calendarCheck", warn: warnText(s),
     rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · bắt đầu ${ci.start}`], ["Có mặt tại HĐ thi", ci.arrive], ["Khoá - Ngành", slotWho(s)], ["Môn", s.mon || ""], ["Số người", `${taken}/${total} · ưu tiên chỗ của tổ ${TO_SHORT[S.me.to]}`], ...posRows(s)] }))) return;
+  S.pending[s.id] = "reg"; S.render();                                      // hiện ✔ ngay, máy chủ xử lý ngầm
   const result = await shiftRequest({ mode: "register", slotId: s.id });
-  if (result.ok) toast(result.bucket === S.me.to ? "Đã đăng ký ca thi vào chỉ tiêu tổ của bạn." : `Đã đăng ký gác chéo, bổ sung chỉ tiêu tổ ${TO_SHORT[result.bucket]}.`);
-  else toast(shiftMessage(result.error));
+  if (result.ok) toast(result.bucket === S.me.to ? "Đã đăng ký ca thi." : `Đã đăng ký (gác chéo, bổ sung chỉ tiêu tổ ${TO_SHORT[result.bucket]}).`);
+  else { delete S.pending[s.id]; S.render(); toast("Chưa đăng ký được: " + shiftMessage(result.error)); }
 }
 
-async function cancel(s) {
+async function cancel(s, confirmed = false) {
   const ci = caInfo(s.ca);
   const hours = hoursToStart(s);
   if (hours < 48) { toast("Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy chọn người thay thế để đổi ca."); return; }
-  if (!(await ask({ title: "Huỷ đăng ký ca này?", text: "Ca sẽ được bỏ khỏi lịch của bạn và tổ trưởng sẽ nhận email để kiểm tra số người.", ok: "Huỷ ca này", cancel: "Giữ lại", danger: true, ic: "history",
+  if (!confirmed && !(await ask({ title: "Huỷ đăng ký ca này?", text: "Ca sẽ được bỏ khỏi lịch của bạn và tổ trưởng sẽ nhận email để kiểm tra số người.", ok: "Huỷ ca này", cancel: "Giữ lại", danger: true, ic: "history",
     rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · ${ci.start}`], ["Khoá - Ngành", slotWho(s)]] }))) return;
   const r = S.myYear.find((x) => x.slotId === s.id);
   if (!r) return;
+  S.pending[s.id] = "cancel"; S.render();
   const result = await shiftRequest({ mode: "cancel", slotId: s.id });
   if (result.ok) toast(result.mailSent === false ? "Đã huỷ ca, nhưng chưa gửi được email cho tổ trưởng." : "Đã huỷ ca; tổ trưởng đã được gửi email.");
-  else toast(shiftMessage(result.error));
+  else { delete S.pending[s.id]; S.render(); toast("Chưa huỷ được: " + shiftMessage(result.error)); }
 }
 
 function hoursToStart(s) {
@@ -374,36 +266,45 @@ async function shiftRequest(payload) {
     return await res.json();
   } catch { return { ok: false, error: "Lỗi mạng, vui lòng thử lại." }; }
 }
-function replacementPicker(s) {
+/** Hộp thoại cho ca đã đăng ký: nhờ người khác gác thay (đổi ca) hoặc huỷ ca. Trả {mode, email} hoặc null. */
+function shiftDialog(s) {
   const current = S.myYear.find((r) => r.slotId === s.id), preferredTo = Number(current?.to || S.me.to);
   const busy = new Set(Object.values(S.regsBy).flat().filter((r) => r.date === s.date && Number(r.ca) === Number(s.ca) && r.email !== S.me.email).map((r) => r.email));
   const choices = S.roster.filter((t) => t.email !== S.me.email && !busy.has(t.email)).sort((a, b) => (Number(b.to) === preferredTo) - (Number(a.to) === preferredTo) || String(a.name).localeCompare(String(b.name), "vi"));
-  if (!choices.length) { toast(hoursToStart(s) >= 48 ? "Chưa có người thay phù hợp. Bạn có thể huỷ ca nếu còn ít nhất 48 giờ." : "Chưa có người thay phù hợp; ca này không thể huỷ trong vòng 48 giờ cuối."); return; }
+  const canCancel = hoursToStart(s) >= 48, ci = caInfo(s.ca);
   return new Promise((resolve) => {
     const bg = document.createElement("div"); bg.className = "aw-od-bg";
-    bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="replaceTitle"><div class="aw-od-ic">${icon("users")}</div><h2 id="replaceTitle">Chọn giảng viên thay thế</h2><p class="aw-od-sub">Chọn người nhận ca ${s.ca} · ${fmtLong(s.date)}. Ưu tiên giảng viên thuộc tổ phụ trách ca.</p><label for="replacementSelect">Giảng viên thay thế</label><select class="sel field" id="replacementSelect"><option value="">Chọn tên giảng viên</option>${choices.map((t) => `<option value="${esc(t.email)}">${esc(t.name)} · ${esc(TO_SHORT[t.to] || "")}</option>`).join("")}</select><div class="aw-od-foot"><button type="button" id="replaceCancel">Để sau</button><button type="button" id="replaceOk" class="primary" disabled>Đổi ca</button></div></div>`;
+    bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="sdTitle">
+      <button type="button" class="aw-od-x" id="sdClose" aria-label="Đóng">✕</button>
+      <h2 id="sdTitle">Ca gác của bạn</h2>
+      <p class="aw-od-sub"><b>${esc(fmtLong(s.date))}</b><br>Ca ${s.ca} · bắt đầu ${ci.start} (có mặt ${ci.arrive})</p>
+      <div class="sd-block"><b>Nhờ người khác gác thay</b>
+        ${choices.length ? `<select class="sel field" id="sdWho"><option value="">Chọn giảng viên…</option>${choices.map((t) => `<option value="${esc(t.email)}">${esc(t.name)} (${esc(TO_SHORT[t.to] || "")})</option>`).join("")}</select>
+        <button type="button" class="primary wide" id="sdSwap" disabled>Đổi ca cho người này</button>` : `<p class="small">Chưa có giảng viên nào rảnh vào giờ này.</p>`}</div>
+      <div class="sd-block"><b>Không gác ca này nữa</b>
+        <button type="button" class="danger wide" id="sdCancel" ${canCancel ? "" : "disabled"}>Huỷ ca này</button>
+        ${canCancel ? "" : `<p class="small">Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người gác thay.</p>`}</div>
+    </div>`;
     document.body.appendChild(bg);
-    const select = bg.querySelector("#replacementSelect"), ok = bg.querySelector("#replaceOk");
-    select.onchange = () => { ok.disabled = !select.value; };
-    const done = (v) => { bg.remove(); resolve(v); };
-    bg.querySelector("#replaceCancel").onclick = () => done("");
-    ok.onclick = () => done(select.value);
-    bg.onclick = (e) => { if (e.target === bg) done(""); };
-    select.focus();
+    const done = (v) => { document.removeEventListener("keydown", onKey); bg.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") done(null); };
+    document.addEventListener("keydown", onKey);
+    bg.onclick = (e) => { if (e.target === bg) done(null); };
+    bg.querySelector("#sdClose").onclick = () => done(null);
+    const who = bg.querySelector("#sdWho"), swap = bg.querySelector("#sdSwap");
+    if (who) { who.onchange = () => (swap.disabled = !who.value); swap.onclick = () => done({ mode: "exchange", email: who.value }); }
+    bg.querySelector("#sdCancel").onclick = () => done({ mode: "cancel" });
+    bg.querySelector("#sdClose").focus();
   });
 }
 async function exchange(s) {
-  const replacementEmail = await replacementPicker(s);
-  if (!replacementEmail) { toast(hoursToStart(s) >= 48 ? "Bạn có thể chọn Huỷ ca nếu không có người thay." : "Không thể huỷ trong vòng 48 giờ trước ca thi."); return; }
-  const result = await shiftRequest({ mode: "exchange", slotId: s.id, replacementEmail });
+  const pick = await shiftDialog(s);
+  if (!pick) return;
+  if (pick.mode === "cancel") return cancel(s, true);
+  S.pending[s.id] = "cancel"; S.render();
+  const result = await shiftRequest({ mode: "exchange", slotId: s.id, replacementEmail: pick.email });
   if (result.ok) toast(result.mailSent === false ? "Đã đổi ca, nhưng chưa gửi được email cho tổ trưởng." : "Đã đổi ca; tổ trưởng đã được gửi email.");
-  else toast(shiftMessage(result.error));
-}
-
-/** Sau khi vẽ lại: cuộn bảng "Lịch gác của bạn" tới dòng ca đang chọn. */
-export function afterRender() {
-  const w = $("pvwrap"), row = $("candRow");
-  if (w && row) w.scrollTop = Math.max(0, row.offsetTop - w.clientHeight / 2 + row.clientHeight);
+  else { delete S.pending[s.id]; S.render(); toast("Chưa đổi được: " + shiftMessage(result.error)); }
 }
 
 /** Cú bấm trong trang của giảng viên; trả true nếu đã xử lý. */
@@ -412,7 +313,6 @@ export function meClick(e, { store }) {
   if ((el = e.target.closest("[data-reg],[data-cancel],[data-exchange]"))) {
     const s = findSlot(el.dataset.reg || el.dataset.cancel || el.dataset.exchange);
     if (s) {
-      if (S.pick !== s.id) { S.pick = s.id; S.render(); }      // bảng xem trước ở trên chuyển sang đúng ca đang đăng ký / huỷ
       if (el.dataset.reg) register(s); else if (el.dataset.exchange) exchange(s); else cancel(s);
     }
     return true;
@@ -422,12 +322,6 @@ export function meClick(e, { store }) {
     const base = S.weekStart || mondayOf(todayIso());
     S.weekStart = el.dataset.wk === "today" ? mondayOf(todayIso()) : addDays(base, el.dataset.wk === "next" ? 7 : -7);
     S.render(); return true;
-  }
-  if ((el = e.target.closest("[data-rv]"))) { S.regView = el.dataset.rv; store.set("gacthi.regView", S.regView); S.render(); return true; }
-  if ((el = e.target.closest("[data-pick]"))) {              // bấm một dòng / ô: xem trước ở trên
-    S.pick = el.dataset.pick; S.render();
-    $("preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    return true;
   }
   return false;
 }

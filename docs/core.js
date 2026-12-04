@@ -22,7 +22,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 export const S = {
   user: null, me: null, cfg: null,
   dots: [], slotsBy: {}, regsBy: {}, roster: [], teachersAll: [], myYear: [],
-  regView: "list",                              // trang Đăng ký: "list" danh sách | "matrix" bảng theo đợt | "grid" bảng giảng viên
+  pending: {},                                   // slotId -> "reg" | "cancel": hiện ngay trên bảng trong lúc máy chủ xử lý
   pick: null,                                   // ca đang chọn để xem trước
   mineView: "table", weekStart: null,           // trang Ca của tôi: "table" | "list" | "week" (lịch tuần) và ngày thứ Hai của tuần đang xem
   route: "me:overview",                        // trang đang mở (mục trên thanh bên trái)

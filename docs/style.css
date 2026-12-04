@@ -446,3 +446,11 @@ table.sheet tr.other .x{opacity:.6}
 #dotAct{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .dl{display:flex;align-items:center;gap:8px;margin:0;font-weight:600}
 .dl input{min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:10px;font:inherit}
+.howto{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 16px;margin-bottom:14px;background:var(--p-lt);border-radius:12px;font-size:1rem}
+.howto>span{display:inline-flex;align-items:center;gap:8px}
+.cell.pending{opacity:.55;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.aw-od{position:relative}
+.aw-od-x{position:absolute;top:10px;right:10px;min-height:40px;width:40px;padding:0;border-radius:50%;background:var(--soft);font-size:1.1rem}
+.sd-block{display:grid;gap:8px;text-align:left;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.sd-block p{margin:0}
