@@ -13,9 +13,6 @@ const slotKey = (a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa 
 const myIds = () => new Set(S.myYear.map((r) => r.slotId));
 const dayLabel = (iso) => `${dowOf(iso)}, ${dmyOf(iso)}`;
 const slotLabel = (s) => slotWho(s);
-const parseIso = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
-const addDays = (iso, n) => { const d = parseIso(iso); d.setDate(d.getDate() + n); return isoOf(d); };
-const mondayOf = (iso) => { const d = parseIso(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoOf(d); };
 const daysBetween = (a, b) => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
 
 /** Số người đã đăng ký theo từng ca và tổ của một đợt. */
@@ -71,76 +68,68 @@ export function overviewHtml() {
     </div>`;
 }
 
-// =====================================================================  Ca của tôi / Lịch sử (bảng · danh sách · lịch tuần)
+// =====================================================================  Ca của tôi / Lịch sử
 /** Cảnh báo cho các ca đã đăng ký: nhiều ca trong cùng một ngày; trùng giờ (cùng ngày và cùng ca). */
 function warnings(regs) {
   const perDay = {}, perCell = {};
   for (const r of regs) { perDay[r.date] = (perDay[r.date] || 0) + 1; perCell[r.date + "|" + r.ca] = (perCell[r.date + "|" + r.ca] || 0) + 1; }
   return { perDay, perCell, multi: (r) => perDay[r.date] > 1, clash: (r) => perCell[r.date + "|" + r.ca] > 1 };
 }
-const warnPill = (w, r) => (w.clash(r) ? `<span class="pill bad">⚠ Trùng giờ</span>` : w.multi(r) ? `<span class="pill warn">⚠ ${w.perDay[r.date]} ca trong ngày</span>` : "");
 
 export function mineHtml(tab) {
   const today = todayIso(), prior = Number(S.me.prior || 0);
   const regs = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), w = warnings(regs);
-  const nUp = regs.filter((r) => r.date >= today).length, nPast = regs.length - nUp;
-  const views = [["table", "Bảng"], ["list", "Danh sách"], ["week", "Lịch tuần"]];
-  const viewSeg = `<div class="seg">${views.map(([v, l]) => `<button class="${S.mineView === v ? "on" : ""}" data-mv="${v}">${l}</button>`).join("")}</div>`;
-  if (S.mineView === "week") return `<div class="toolbar">${weekNav()}<span class="grow"></span>${viewSeg}</div>` + weekHtml(regs, w, today);
-  const tabSeg = `<div class="seg"><button class="${tab === "upcoming" ? "on" : ""}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${tab === "past" ? "on" : ""}" data-go="me:history">Đã gác (${nPast + prior})</button></div>`;
-  const list = regs.filter((r) => (tab === "past" ? r.date < today : r.date >= today));
-  const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${viewSeg}</div>` +
-    (tab === "past" && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app (chỉ có số lượng, không có chi tiết).</span></div>` : "") +
-    (tab !== "past" && list.some((r) => w.clash(r)) ? `<div class="warnbox bad">⚠ Có ca <b>trùng giờ</b>. Hãy huỷ một trong hai ca.</div>` : "") +
-    (tab !== "past" && list.some((r) => w.multi(r)) ? `<div class="warnbox">⚠ Có ngày bạn gác <b>từ 2 ca trở lên</b> (đánh dấu màu vàng). Hãy kiểm tra thời gian di chuyển và nghỉ giữa các ca.</div>` : "");
-  const act = (r) => {
-    const s = findSlot(r.slotId);
-    return tab === "past" ? `<span class="pill ok">Đã gác</span>` : s ? shiftActions(s) : `<span class="pill">Đã chốt</span>`;
-  };
-  if (S.mineView === "list") {
-    let html = "", last = "";
-    for (const r of list) {
-      const s = findSlot(r.slotId);
-      if (r.date !== last) { last = r.date; html += `<div class="dayhead2"><b>${esc(dayLabel(r.date))}</b>${w.perDay[r.date] > 1 && tab !== "past" ? `<span class="pill warn">⚠ ${w.perDay[r.date]} ca trong ngày</span>` : ""}</div>`; }
-      html += `<div class="mrow ${w.clash(r) ? "clash" : w.multi(r) && tab !== "past" ? "multi" : ""}"><div class="mca"><b>Ca ${r.ca}</b><span>${caInfo(r.ca).start}</span></div>
-        <div class="mmain"><div><b>${esc(slotWho(s))}</b> ${esc(s?.mon || "")}</div><div class="small">${esc(dotName(r.dotId))} · có mặt ${caInfo(r.ca).arrive}</div></div><div>${act(r)}</div></div>`;
-    }
-    return head + (html || `<div class="card center muted">${tab === "past" ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới."}</div>`);
-  }
-  const rows = list.map((r) => {
-    const s = findSlot(r.slotId);
-    return `<tr class="${tab !== "past" && w.multi(r) ? "multi" : ""}"><td><b>${esc(dayLabel(r.date))}</b></td><td>Ca ${r.ca} · ${caInfo(r.ca).start}</td><td>${esc(slotWho(s))}</td><td>${esc(s?.mon || "")}</td><td>${esc(dotName(r.dotId))}</td>
-      <td>${tab !== "past" ? warnPill(w, r) : ""}</td><td>${act(r)}</td></tr>`;
+  const past = tab === "past", list = regs.filter((r) => (past ? r.date < today : r.date >= today));
+  const nUp = regs.filter((r) => r.date >= today).length;
+  const tabSeg = `<div class="seg big"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${regs.length - nUp + prior})</button></div>`;
+  const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>📅 Thêm tất cả vào Lịch</button>` : ""}</div>` +
+    (past && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app (chỉ có số lượng, không có chi tiết).</span></div>` : "") +
+    (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
+  const cards = list.map((r) => {
+    const s = findSlot(r.slotId), ci = caInfo(r.ca), [y, m, d] = r.date.split("-");
+    const warn = past ? "" : w.clash(r) ? `<span class="pill bad">⚠ Trùng giờ</span>` : w.multi(r) ? `<span class="pill warn">${w.perDay[r.date]} ca trong ngày</span>` : "";
+    return `<div class="shift ${w.clash(r) && !past ? "clash" : ""}">
+      <div class="sh-date"><span>${esc(dowOf(r.date))}</span><b>${Number(d)}/${Number(m)}</b><small>${y}</small></div>
+      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · bắt đầu ${ci.start} ${warn}</div>
+        <div class="small">Có mặt lúc <b>${ci.arrive}</b> · ${esc(slotWho(s))}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
+      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">Đổi / Huỷ</button>` : ""}<button data-cal="${esc(r.id)}">📅 Thêm vào Lịch</button>`}</div></div>`;
   }).join("");
-  return head + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Đợt</th><th>Cảnh báo</th><th></th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="7" class="muted">${tab === "past" ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới."}</td></tr>`}</tbody></table></div>`;
+  return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn."}</div>`);
 }
 
-/** Lịch tuần kiểu Google Calendar: cột = 7 ngày, hàng = 4 ca trong ngày. */
-function weekNav() {
-  const start = S.weekStart || mondayOf(todayIso());
-  return `<div class="seg"><button data-wk="prev" aria-label="Tuần trước">‹</button><button data-wk="today">Tuần này</button><button data-wk="next" aria-label="Tuần sau">›</button></div>
-    <span class="pill p">${dmOf(start)} – ${dmyOf(addDays(start, 6))}</span>`;
+// ---------------------------------------------------------------------  Thêm vào Lịch (Google Calendar hoặc file .ics cho Apple / Outlook)
+const utc = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+function calEvent(r) {
+  const s = findSlot(r.slotId), ci = caInfo(r.ca);
+  const start = new Date(`${r.date}T${ci.arrive}:00+07:00`), end = new Date(new Date(`${r.date}T${ci.start}:00+07:00`).getTime() + 90 * 60000);   // shortcut: ca coi thi tính 90 phút, sửa nếu ca dài hơn
+  return { id: r.id, start, end, title: `Gác thi Ca ${r.ca} (bắt đầu ${ci.start})`,
+    details: `Có mặt tại Hội đồng thi lúc ${ci.arrive}. ${s ? slotWho(s) : ""}${s?.mon ? " · " + s.mon : ""}. ${dotName(r.dotId)}`, where: S.cfg.coSo || "" };
 }
-function weekHtml(regs, w, today) {
-  if (!S.weekStart) S.weekStart = mondayOf((regs.find((r) => r.date >= today) || {}).date || today);   // mặc định: tuần có ca sắp tới gần nhất
-  const days = Array.from({ length: 7 }, (_, i) => addDays(S.weekStart, i));
-  const inWeek = regs.filter((r) => r.date >= days[0] && r.date <= days[6]);
-  const clash = inWeek.filter((r) => w.clash(r)), multiDays = [...new Set(inWeek.filter((r) => w.multi(r)).map((r) => r.date))];
-  const head = days.map((d) => `<th class="${d === today ? "today" : ""} ${parseIso(d).getDay() % 6 === 0 ? "we" : ""}">${esc(dowOf(d))}<br><b>${dmOf(d)}</b>${w.perDay[d] > 1 ? `<br><span class="pill warn">${w.perDay[d]} ca</span>` : ""}</th>`).join("");
-  const body = [1, 2, 3, 4].map((ca) => `<tr><th class="wkc">Ca ${ca}<br><small>${caInfo(ca).start}</small></th>${days.map((d) => {
-    const here = regs.filter((r) => r.date === d && r.ca === ca);
-    return `<td class="${d === today ? "today" : ""}">${here.map((r) => {
-      const s = findSlot(r.slotId), bad = here.length > 1, canChange = r.date >= today && s;
-      return `<div class="evt ${bad ? "clash" : w.multi(r) ? "multi" : ""} ${r.date < today ? "past" : ""}" ${canChange ? `data-exchange="${esc(r.slotId)}"` : ""} title="${esc(dotName(r.dotId))}${canChange ? " · bấm để đổi ca" : ""}">
-        <b>${s ? esc(slotWho(s)) : "Ca"}</b><span>${esc(s?.mon || "")}</span><span class="small">${caInfo(ca).start}</span></div>`;
-    }).join("")}</td>`;
-  }).join("")}</tr>`).join("");
-  return (clash.length ? `<div class="warnbox bad">⚠ <b>Trùng giờ</b> trong tuần này: ${[...new Set(clash.map((r) => `${dayLabel(r.date)} · Ca ${r.ca}`))].map(esc).join("; ")}.</div>` : "") +
-    (multiDays.length ? `<div class="warnbox">⚠ Tuần này có ${multiDays.length} ngày bạn gác từ 2 ca trở lên (${multiDays.map((d) => `${dowOf(d)} ${dmOf(d)}`).join(", ")}).</div>` : "") +
-    `<div class="tbl-wrap"><table class="wk"><thead><tr><th class="wkc"></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    ${inWeek.length ? "" : `<p class="small center">Tuần này bạn chưa có ca nào. Bấm ‹ › để xem tuần khác.</p>`}
-    <p class="small">Bấm một ca sắp tới trên lịch để chọn người thay thế. Huỷ ca chỉ được trước giờ bắt đầu ít nhất 48 giờ. Ô vàng: ngày có từ 2 ca; ô đỏ: trùng giờ.</p>`;
+const icsText = (v) => String(v).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
+function downloadIcs(rs) {
+  const ev = rs.map(calEvent).map((e) => ["BEGIN:VEVENT", `UID:${e.id}@gacthi-dnu`, `DTSTAMP:${utc(new Date())}`, `DTSTART:${utc(e.start)}`, `DTEND:${utc(e.end)}`,
+    `SUMMARY:${icsText(e.title)}`, `DESCRIPTION:${icsText(e.details)}`, ...(e.where ? [`LOCATION:${icsText(e.where)}`] : []),
+    "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT12H", `DESCRIPTION:${icsText(e.title)}`, "END:VALARM", "END:VEVENT"]).flat();
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DNU//Gac thi//VI", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+  a.download = rs.length > 1 ? "lich-gac-thi.ics" : `gac-thi-${rs[0].date}-ca${rs[0].ca}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const googleCalUrl = (r) => { const e = calEvent(r); return "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: e.title, dates: `${utc(e.start)}/${utc(e.end)}`, details: e.details, location: e.where }); };
+function calDialog(rs) {
+  const one = rs.length === 1;
+  const bg = document.createElement("div"); bg.className = "aw-od-bg";
+  bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="calT"><button type="button" class="aw-od-x" id="calX" aria-label="Đóng">✕</button>
+    <h2 id="calT">Thêm vào Lịch</h2><p class="aw-od-sub">${one ? `${esc(fmtLong(rs[0].date))} · Ca ${rs[0].ca}` : `${rs.length} ca sắp tới`}. Lịch sẽ nhắc bạn trước 12 giờ.</p>
+    <div class="sd-block">${one ? `<a class="btn primary wide" href="${esc(googleCalUrl(rs[0]))}" target="_blank" rel="noopener">Google Calendar</a>` : ""}
+      <button type="button" class="${one ? "" : "primary"} wide" id="calIcs">${one ? "Lịch iPhone / Outlook (tải file .ics)" : "Tải file .ics (mở bằng Google, iPhone hoặc Outlook)"}</button></div></div>`;
+  document.body.appendChild(bg);
+  const done = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) done(); };
+  bg.querySelector("#calX").onclick = done;
+  bg.querySelector("#calIcs").onclick = () => { downloadIcs(rs); done(); };
+  bg.querySelector("a")?.addEventListener("click", done);
 }
 
 // =====================================================================  Đăng ký ca thi
@@ -327,12 +316,8 @@ export function meClick(e, { store }) {
     return true;
   }
   if ((el = e.target.closest("[data-dot]"))) { S.fDot = el.dataset.dot; S.render(); return true; }
-  if ((el = e.target.closest("[data-mv]"))) { S.mineView = el.dataset.mv; store.set("gacthi.mineView", S.mineView); S.render(); return true; }
-  if ((el = e.target.closest("[data-wk]"))) {
-    const base = S.weekStart || mondayOf(todayIso());
-    S.weekStart = el.dataset.wk === "today" ? mondayOf(todayIso()) : addDays(base, el.dataset.wk === "next" ? 7 : -7);
-    S.render(); return true;
-  }
+  if ((el = e.target.closest("[data-cal]"))) { const r = S.myYear.find((x) => x.id === el.dataset.cal); if (r) calDialog([r]); return true; }
+  if (e.target.closest("[data-calall]")) { const today = todayIso(); calDialog(S.myYear.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca)); return true; }
   return false;
 }
 export function meChange(e) {

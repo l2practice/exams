@@ -462,3 +462,14 @@ table.sheet tr.other .x{opacity:.6}
 .dotpick button.on::before{content:"✔ Đang xem";font-size:.72rem;font-weight:700;color:var(--p)}
 .howto>span{display:block;line-height:1.7}
 .howto .cell.sm{vertical-align:middle;margin-right:6px}
+/* ---- Ca của tôi: thẻ ca */
+.shift{display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;padding:14px 16px;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+.shift.clash{border-color:var(--bad);background:var(--bad-bg)}
+.sh-date{display:grid;justify-items:center;padding:8px 4px;border-radius:12px;background:var(--p-lt);color:var(--p-hv);line-height:1.15}
+.sh-date span{font-size:.8rem;font-weight:600}.sh-date b{font-size:1.35rem}.sh-date small{font-size:.72rem;color:var(--ink-3)}
+.sh-ca{font-weight:700;font-size:1.05rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sh-act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.seg.big button{min-height:46px;font-size:1rem;padding:8px 18px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;border-radius:12px;font-weight:600;text-decoration:none;background:var(--soft);color:var(--ink)}
+a.btn.primary{background:var(--p);color:#fff}
+@media(max-width:860px){.shift{grid-template-columns:64px 1fr}.sh-act{grid-column:1 / -1;justify-content:stretch}.sh-act>*{flex:1}}

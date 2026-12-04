@@ -55,7 +55,6 @@ function show(id) {
 $("heroIc").innerHTML = LOGO; $("icMail").innerHTML = IC.mail; $("icLock").innerHTML = IC.lock; $("btnEye").innerHTML = IC.eye; $("icChev").innerHTML = IC.chevron;
 
 $("email").value = store.get(EMAIL_KEY);                // ô email nhớ email lần trước
-S.mineView = ["table", "list", "week"].includes(store.get("gacthi.mineView")) ? store.get("gacthi.mineView") : "table";
 $("btnEye").onclick = () => { const p = $("pw"); p.type = p.type === "password" ? "text" : "password"; $("btnEye").setAttribute("aria-label", p.type === "password" ? "Hiện mật khẩu" : "Ẩn mật khẩu"); };
 
 $("loginForm").onsubmit = async (e) => {
