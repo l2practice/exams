@@ -46,7 +46,7 @@ export const needOf = (s, t) => s.need?.["t" + t] || 0;
 export const totalNeed = (s) => needOf(s, 1) + needOf(s, 2) + needOf(s, 3);
 export const totalTaken = (regs, slotId) => (regs || []).filter((r) => r.slotId === slotId).length;
 // Ca thi của khoa khác: vẫn có khoá (trùng khoá của khoa mình), nganh="KHAC<SLUG>" (để mã ca khác nhau giữa các khoa), donVi = tên khoa hiển thị
-export const roleLabel = () => (S.me.admin ? "Quản trị toàn khoa" : S.me.mod ? "Thư ký khoa" : S.me.leadTo ? `Tổ trưởng – Tổ ${TO_LABEL[S.me.leadTo]}` : `Giảng viên – Tổ ${TO_LABEL[S.me.to] || ""}`);
+export const roleLabel = () => (S.me.admin ? "Quản trị toàn khoa" : S.me.mod ? "Thư ký khoa" : `Tổ ${TO_LABEL[S.me.leadTo || S.me.to] || ""}`);   // tổ trưởng và GV hiển thị như nhau: chỉ tên tổ
 export const isOther = (s) => !!s && String(s.nganh || "").startsWith("KHAC");
 // 6 chữ đầu + 6 ký tự băm của cả tên: "Khoa Công nghệ thông tin" và "Khoa Công nghệ sinh học" không trùng mã (luật Firestore giới hạn 12 ký tự)
 export const otherCode = (name) => {

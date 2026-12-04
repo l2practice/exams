@@ -950,7 +950,7 @@ function buildReminder(cfg, name, items, stat, sender) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table>
       <p style="font-size:16px;line-height:1.5;margin:6px 0 16px;color:#18202c;background:#f3f5f9;border-radius:10px;padding:12px 14px">${progress}</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
-      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Cần hỗ trợ thì trả lời thư này để liên hệ tổ trưởng.' : 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Thư này gửi tự động, vui lòng không trả lời.'}</p>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Cần hỗ trợ thì trả lời thư này.' : 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Thư này gửi tự động, vui lòng không trả lời.'}</p>
     </td></tr>
   </table>
   <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(from)}</div>
@@ -998,7 +998,7 @@ function sendReminders() {
     u.items.sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
     const lead = t && leadBy[t.to];
     const sender = lead && lead.email !== email
-      ? { name: `${lead.name} - Tổ trưởng ${TO_LABEL[t.to]}`, replyTo: lead.email }
+      ? { name: lead.name, replyTo: lead.email }   // chỉ ghi tên, không ghi chức danh
       : { name: cfg.tenNguoiGui };
     const mail = buildReminder(cfg, u.name, u.items, { total: (t ? t.prior : 0) + (yearCount[email] || 0), min: cfg.toiThieu }, sender);
     const opt = { to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: sender.name };
@@ -1039,8 +1039,8 @@ function menuTestMail() {
   if (!slots.length) throw new Error('Đợt này chưa có ca nào (tổ trưởng thêm ca trên web).');
   const items = slots.map((s) => ({ s, arrive: cfg.ca[s.ca].arrive, start: cfg.ca[s.ca].start }));
   const to = Session.getEffectiveUser().getEmail();
-  const mail = buildReminder(cfg, 'Nguyễn Văn A (thư thử)', items, { total: 14, min: cfg.toiThieu }, { name: 'Nguyễn Văn B - Tổ trưởng Chuyên 1', replyTo: to });
-  MailApp.sendEmail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: 'Nguyễn Văn B - Tổ trưởng Chuyên 1', replyTo: to });
+  const mail = buildReminder(cfg, 'Nguyễn Văn A (thư thử)', items, { total: 14, min: cfg.toiThieu }, { name: 'Nguyễn Văn B', replyTo: to });
+  MailApp.sendEmail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: 'Nguyễn Văn B', replyTo: to });
   SpreadsheetApp.getUi().alert('Đã gửi mail thử tới ' + to);
 }
 
