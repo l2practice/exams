@@ -108,7 +108,9 @@ export function addHtml() {
       <h2>Tạo đợt thi</h2>
       <p class="small">Đợt mới thuộc năm học ${esc(S.cfg.namHoc || "")}, bắt đầu ở trạng thái soạn lịch.</p>
       <label for="newDotName">Tên đợt thi</label>
-      <div class="create-dot-row"><input class="field" id="newDotName" maxlength="100" placeholder="Ví dụ: Thi học kỳ 1 năm học 2026–2027"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
+      <input class="field" id="newDotName" maxlength="100" placeholder="Ví dụ: Thi học kỳ 1 năm học 2026–2027">
+      <label for="newDotDeadline">Hạn chót đăng ký <span class="small">(sau hạn này GV không đăng ký hay huỷ được, chỉ đổi ca)</span></label>
+      <div class="create-dot-row"><input class="field" id="newDotDeadline" type="datetime-local"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
       <div class="err" id="dotErr" role="alert"></div><div class="okmsg" id="dotMsg" role="status"></div>
     </div>`;
   if (!dots.length) return `<div id="addForm">${createPeriod}<div class="card center muted">Tạo đợt thi để bắt đầu nhập lịch.</div></div>`;
@@ -520,20 +522,22 @@ async function createExamPeriod() {
   const name = $("newDotName")?.value.trim() || "";
   $("dotErr").textContent = ""; $("dotMsg").textContent = "";
   if (!name) { $("dotErr").textContent = "Nhập tên đợt thi trước."; return; }
+  const dl = $("newDotDeadline").value ? new Date($("newDotDeadline").value) : null;
+  if (!dl || dl <= new Date()) { $("dotErr").textContent = "Chọn hạn chót đăng ký (ngày giờ ở tương lai)."; return; }
   const button = $("btnCreateDot"); button.disabled = true; button.textContent = "Đang tạo…";
   try {
     if (!scriptUrl) throw new Error("no_url");
     const idToken = await auth.currentUser.getIdToken();
     const response = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "createDot", idToken, name }) });
+      body: JSON.stringify({ action: "createDot", idToken, name, deadline: dl.toISOString() }) });
     const result = await response.json();
     if (!result.ok) throw new Error(result.error || "failed");
-    $("newDotName").value = "";
+    $("newDotName").value = ""; $("newDotDeadline").value = "";
     $("dotMsg").textContent = `Đã tạo “${result.name}” cho năm học ${result.namHoc}.`;
     refreshAddPeriods(result.id);
     setTimeout(() => refreshAddPeriods(result.id), 700);
   } catch (e) {
-    $("dotErr").textContent = ({ auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", forbidden: "Chỉ quản lý được tạo đợt thi.", duplicate: "Đã có đợt cùng tên trong năm học này." })[e.message] || "Chưa tạo được đợt. Kiểm tra kết nối rồi thử lại.";
+    $("dotErr").textContent = ({ auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", forbidden: "Chỉ quản lý được tạo đợt thi.", duplicate: "Đã có đợt cùng tên trong năm học này.", deadline: "Hạn chót phải ở tương lai." })[e.message] || "Chưa tạo được đợt. Kiểm tra kết nối rồi thử lại.";
   } finally { button.disabled = false; button.textContent = "Tạo đợt"; }
 }
 

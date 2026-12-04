@@ -415,6 +415,8 @@ function createDot(req) {
   if (!manager) return { ok: false, error: 'forbidden' };
   const name = String(req.name || '').trim().replace(/\s+/g, ' ');
   if (!name || name.length > 100) return { ok: false, error: 'name' };
+  const deadline = new Date(req.deadline || '');                             // hạn chót đăng ký (bắt buộc khi tạo trên web)
+  if (isNaN(deadline) || deadline.getTime() <= Date.now()) return { ok: false, error: 'deadline' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(SH.DOT);
@@ -425,8 +427,7 @@ function createDot(req) {
       .toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 14) || 'DOT-THI';
     const ma = `${slug}-${Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss')}`;
     const order = Math.max(0, sh.getLastRow() - 1) + 1;
-    sh.appendRow([ma, name, name.toUpperCase(), 'SOAN', '', '', cfg.namHoc]);
-    const deadline = new Date(Date.now() + 365 * 86400000);
+    sh.appendRow([ma, name, name.toUpperCase(), 'SOAN', deadline, '', cfg.namHoc]);
     fsCommit([{ path: 'dots/' + ma, data: { name, hocKy: name.toUpperCase(), status: 'SOAN', open: false, deadline, namHoc: cfg.namHoc, order } }]);
     return { ok: true, id: ma, name, namHoc: cfg.namHoc };
   } finally { lock.releaseLock(); }
@@ -692,6 +693,7 @@ function changeShift(req) {
     if (windowError) return shiftError(windowError);
     const dot = readDoc('dots/' + slot.dotId);
     if (!dot) return shiftError('dot');
+    if (mode === 'cancel' && dot.deadline && new Date(dot.deadline).getTime() <= Date.now()) return shiftError('cancel_closed');   // sau hạn chót chỉ được đổi ca
 
     if (mode === 'register') {
       if (dot.status !== 'MO' || (dot.deadline && new Date(dot.deadline).getTime() <= Date.now())) return shiftError('closed');

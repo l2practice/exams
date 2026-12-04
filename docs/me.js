@@ -147,14 +147,17 @@ function weekHtml(regs, w, today) {
 const selHtml = (name, label, opts, cur) =>
   `<select class="sel" data-sel="${name}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
 
+const myCount = (dotId) => S.myYear.filter((r) => r.dotId === dotId).length;
 export function registerHtml() {
   const dots = S.dots.filter((d) => statusOf(d) !== "SOAN").sort(openFirst);       // đợt đang soạn lịch chưa hiện cho GV
   if (!dots.length) {
     const draft = S.dots.filter((d) => statusOf(d) === "SOAN").length;
     return `<div class="card center"><b>Hiện chưa có đợt thi nào mở đăng ký.</b><p class="muted" style="margin:8px 0 0">${draft ? `Có ${draft} đợt đang được tổ trưởng soạn lịch, sẽ hiện ở đây khi mở đăng ký.` : "Chưa có đợt mới nào được tạo."} Thời điểm mở đợt tiếp theo do tổ trưởng quyết định; vui lòng hỏi tổ trưởng hoặc quay lại sau.</p></div>`;
   }
-  const shown = dots.length > 1 ? dots.filter((d) => S.fDot === "all" || d.id === S.fDot) : dots;
-  const bar = dots.length > 1 ? `<div class="toolbar">${selHtml("dot", "Đợt", [["all", "Tất cả đợt"], ...dots.map((d) => [d.id, d.name])], S.fDot)}</div>` : "";
+  if (!dots.some((d) => d.id === S.fDot)) S.fDot = dots[0].id;                 // mặc định: đợt đang mở gần nhất
+  const shown = dots.filter((d) => d.id === S.fDot);
+  const dl = (d) => (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
+  const bar = dots.length > 1 ? `<div class="dotpick" role="tablist" aria-label="Chọn đợt thi"><span class="dotpick-h">Chọn đợt thi:</span>${dots.map((d) => `<button role="tab" aria-selected="${d.id === S.fDot}" class="${d.id === S.fDot ? "on" : ""}" data-dot="${esc(d.id)}"><b>${esc(d.name)}</b><small>${esc(dl(d))} · ${myCount(d.id)} ca của bạn</small></button>`).join("")}</div>` : "";
   const howto = `<div class="howto"><span><span class="cell free sm">+</span> Bấm ô <b>+</b> ở dòng tên bạn để <b>đăng ký</b>.</span><span><span class="cell mine sm">✔</span> Bấm ô <b>✔</b> để <b>đổi</b> hoặc <b>huỷ</b> ca.</span></div>`;
   const today = todayIso();
   return bar + howto + shown.map((d) => gridFor(d, myIds(), (s) => s.date >= today)).join("");
@@ -236,8 +239,8 @@ async function register(s) {
 
 async function cancel(s, confirmed = false) {
   const ci = caInfo(s.ca);
-  const hours = hoursToStart(s);
-  if (hours < 48) { toast("Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy chọn người thay thế để đổi ca."); return; }
+  const block = cancelBlock(s);
+  if (block) { toast(block); return; }
   if (!confirmed && !(await ask({ title: "Huỷ đăng ký ca này?", text: "Ca sẽ được bỏ khỏi lịch của bạn và tổ trưởng sẽ nhận email để kiểm tra số người.", ok: "Huỷ ca này", cancel: "Giữ lại", danger: true, ic: "history",
     rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · ${ci.start}`], ["Khoá - Ngành", slotWho(s)]] }))) return;
   const r = S.myYear.find((x) => x.slotId === s.id);
@@ -248,15 +251,21 @@ async function cancel(s, confirmed = false) {
   else { delete S.pending[s.id]; S.render(); toast("Chưa huỷ được: " + shiftMessage(result.error)); }
 }
 
+/** Huỷ được khi: đợt chưa qua hạn chót đăng ký và còn ít nhất 48 giờ trước ca. Trả lý do nếu không huỷ được. */
+function cancelBlock(s) {
+  if (!isRegOpen(S.dots.find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người gác thay (đổi ca).";
+  if (hoursToStart(s) < 48) return "Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người gác thay (đổi ca).";
+  return "";
+}
 function hoursToStart(s) {
   return (new Date(`${s.date}T${caInfo(s.ca).start}:00+07:00`).getTime() - Date.now()) / 3600000;
 }
 function shiftActions(s) {
-  const canCancel = hoursToStart(s) >= 48;
-  return `<div class="shift-actions"><button class="primary sm" data-exchange="${esc(s.id)}">Đổi</button><button class="danger sm" data-cancel="${esc(s.id)}" ${canCancel ? "" : 'disabled title="Không thể huỷ trong vòng 48 giờ trước ca thi"'}>Huỷ</button></div>`;
+  const canCancel = !cancelBlock(s);
+  return `<div class="shift-actions"><button class="primary sm" data-exchange="${esc(s.id)}">Đổi</button><button class="danger sm" data-cancel="${esc(s.id)}" ${canCancel ? "" : `disabled title="${esc(cancelBlock(s))}"`}>Huỷ</button></div>`;
 }
 function shiftMessage(error) {
-  return ({ auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
+  return ({ cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
 }
 async function shiftRequest(payload) {
   if (!scriptUrl) return { ok: false, error: "Chưa cấu hình Apps Script." };
@@ -271,7 +280,7 @@ function shiftDialog(s) {
   const current = S.myYear.find((r) => r.slotId === s.id), preferredTo = Number(current?.to || S.me.to);
   const busy = new Set(Object.values(S.regsBy).flat().filter((r) => r.date === s.date && Number(r.ca) === Number(s.ca) && r.email !== S.me.email).map((r) => r.email));
   const choices = S.roster.filter((t) => t.email !== S.me.email && !busy.has(t.email)).sort((a, b) => (Number(b.to) === preferredTo) - (Number(a.to) === preferredTo) || String(a.name).localeCompare(String(b.name), "vi"));
-  const canCancel = hoursToStart(s) >= 48, ci = caInfo(s.ca);
+  const block = cancelBlock(s), canCancel = !block, ci = caInfo(s.ca);
   return new Promise((resolve) => {
     const bg = document.createElement("div"); bg.className = "aw-od-bg";
     bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="sdTitle">
@@ -283,7 +292,7 @@ function shiftDialog(s) {
         <button type="button" class="primary wide" id="sdSwap" disabled>Đổi ca cho người này</button>` : `<p class="small">Chưa có giảng viên nào rảnh vào giờ này.</p>`}</div>
       <div class="sd-block"><b>Không gác ca này nữa</b>
         <button type="button" class="danger wide" id="sdCancel" ${canCancel ? "" : "disabled"}>Huỷ ca này</button>
-        ${canCancel ? "" : `<p class="small">Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người gác thay.</p>`}</div>
+        ${canCancel ? "" : `<p class="small">${esc(block)}</p>`}</div>
     </div>`;
     document.body.appendChild(bg);
     const done = (v) => { document.removeEventListener("keydown", onKey); bg.remove(); resolve(v); };
@@ -317,6 +326,7 @@ export function meClick(e, { store }) {
     }
     return true;
   }
+  if ((el = e.target.closest("[data-dot]"))) { S.fDot = el.dataset.dot; S.render(); return true; }
   if ((el = e.target.closest("[data-mv]"))) { S.mineView = el.dataset.mv; store.set("gacthi.mineView", S.mineView); S.render(); return true; }
   if ((el = e.target.closest("[data-wk]"))) {
     const base = S.weekStart || mondayOf(todayIso());
