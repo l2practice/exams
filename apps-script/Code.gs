@@ -196,7 +196,7 @@ function readTeachers() {
     .map((r) => {
       const role = String(r[4] || '').trim().toLowerCase();
       const m = role.match(/^tt([123])$/);
-      return { email: String(r[0]).trim().toLowerCase(), name: String(r[1]).trim(), to: Number(r[2]), prior: Number(r[3] || 0),
+      return { email: String(r[0]).trim().toLowerCase(), name: String(r[1]).trim(), to: Number(r[2]) || 0, prior: Number(r[3] || 0),
         leadTo: m ? Number(m[1]) : 0, admin: role === 'x' || role === 'admin', mod: role === 'mod' };
     });
 }
@@ -345,7 +345,7 @@ function syncUp(opts) {
   const badD = dots.filter((d) => !/^[A-Za-z0-9-]{2,30}$/.test(d.ma));
   if (badD.length) throw new Error('Mã đợt sai: ' + badD.map((d) => d.ma).join(', '));
   const all = readTeachers();
-  const okRow = (t) => /^[^@\s]+@[^@\s]+$/.test(t.email) && [1, 2, 3].includes(t.to) && !!t.name;
+  const okRow = (t) => /^[^@\s]+@[^@\s]+$/.test(t.email) && ([1, 2, 3].includes(t.to) || ((t.mod || t.admin) && !t.to)) && !!t.name;   // thư ký / quản trị được để trống tổ
   const badT = all.filter((t) => !okRow(t));
   if (badT.length && !opts.skipInvalid) throw new Error('GV thiếu tên / sai email / sai tổ: ' + badT.map((t) => t.email || t.name).join(', '));
   const teachers = all.filter(okRow);
@@ -357,7 +357,7 @@ function syncUp(opts) {
   teachers.forEach((t, i) => {
     writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo } });
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
-    writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });
+    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });   // người không thuộc tổ (thư ký) không gác thi: không hiện trong bảng
   });
   const caTimes = {}; [1, 2, 3, 4].forEach((c) => (caTimes[c] = cfg.ca[c]));
   writes.push({ path: 'config/main', data: { namHoc: cfg.namHoc, minCa: cfg.toiThieu, khoaNam1: Number(cfg.khoaNam1 || 0),

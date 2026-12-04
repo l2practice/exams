@@ -141,7 +141,7 @@ const scopeText = () => (isFaculty() ? "Phạm vi: cả 3 tổ" : "Phạm vi: t�
 function navHtml() {
   const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
-  let h = full("me:overview") + full("me:register") + full("me:mine") + full("me:history", "d-only") + full("me:changes");
+  let h = full("me:overview") + (S.me.to ? full("me:register") + full("me:mine") + full("me:history", "d-only") : "") + full("me:changes");   // thư ký không thuộc tổ: không gác thi
   if (isManager()) {
     h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
     h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
@@ -153,6 +153,7 @@ function render() {
   if (!S.me || !S.cfg || $("app").hidden) return;
   const mgr = isManager();
   if (!ROUTES[S.route] || (S.route.startsWith("mg:") && !mgr)) S.route = defaultRoute();
+  if (!S.me.to && ["me:register", "me:mine", "me:history"].includes(S.route)) S.route = defaultRoute();
   const r = ROUTES[S.route];
 
   $("awNav").innerHTML = navHtml();
