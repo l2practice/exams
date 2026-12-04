@@ -31,7 +31,8 @@ export const S = {
 };
 
 // ---- Vai trò (do admin đặt ở cột E của tab GiaoVien) ----
-export const manageTos = () => (S.me?.admin ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
+export const isFaculty = () => !!(S.me?.admin || S.me?.mod);   // quản trị hoặc thư ký khoa: quản lý cả 3 tổ
+export const manageTos = () => (isFaculty() ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
 export const isManager = () => manageTos().length > 0;
 
 // ---- Đợt thi ----
@@ -45,7 +46,7 @@ export const needOf = (s, t) => s.need?.["t" + t] || 0;
 export const totalNeed = (s) => needOf(s, 1) + needOf(s, 2) + needOf(s, 3);
 export const totalTaken = (regs, slotId) => (regs || []).filter((r) => r.slotId === slotId).length;
 // Ca thi của khoa khác: vẫn có khoá (trùng khoá của khoa mình), nganh="KHAC<SLUG>" (để mã ca khác nhau giữa các khoa), donVi = tên khoa hiển thị
-export const roleLabel = () => (S.me.admin ? "Quản trị toàn khoa" : S.me.leadTo ? `Tổ trưởng – Tổ ${TO_LABEL[S.me.leadTo]}` : `Giảng viên – Tổ ${TO_LABEL[S.me.to] || ""}`);
+export const roleLabel = () => (S.me.admin ? "Quản trị toàn khoa" : S.me.mod ? "Thư ký khoa" : S.me.leadTo ? `Tổ trưởng – Tổ ${TO_LABEL[S.me.leadTo]}` : `Giảng viên – Tổ ${TO_LABEL[S.me.to] || ""}`);
 export const isOther = (s) => !!s && String(s.nganh || "").startsWith("KHAC");
 // 6 chữ đầu + 6 ký tự băm của cả tên: "Khoa Công nghệ thông tin" và "Khoa Công nghệ sinh học" không trùng mã (luật Firestore giới hạn 12 ký tự)
 export const otherCode = (name) => {

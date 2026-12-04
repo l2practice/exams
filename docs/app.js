@@ -3,12 +3,12 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, collection, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, statusOf, roleLabel } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
-import { statsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
+import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
 
 // =====================================================================  Đăng nhập
 const EMAIL_KEY = "gacthi.email";
@@ -109,6 +109,7 @@ const ROUTES = {
   "mg:stats": { label: "Thống kê giảng viên", short: "Thống kê", title: "Thống kê giảng viên", icon: "users" },
   "mg:add": { label: "Thêm ca thi mới", short: "Thêm ca", title: "Thêm ca thi mới", icon: "calendarPlus" },
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
+  "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
 const defaultRoute = () => (S.me.pwTemp ? "settings" : isManager() ? "mg:stats" : "me:overview");   // còn dùng mật khẩu do Khoa cấp → mở Cài đặt trước
@@ -131,14 +132,14 @@ $("btnPwNow").onclick = () => go("settings");
 $("btnSetClose").onclick = () => go(isManager() ? "mg:stats" : "me:overview");
 
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(-2).map((w) => w[0] || "").join("").toUpperCase();
-const scopeText = () => (S.me.admin ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
+const scopeText = () => (isFaculty() ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
 
 function navHtml() {
   const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
   let h = full("me:overview") + full("me:register") + full("me:mine") + full("me:history", "d-only");
   if (isManager()) {
-    h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots"].map((k) => full(k, "nav-sub d-only")).join("");
+    h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
     h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   }
   return h + full("settings");
@@ -160,7 +161,7 @@ function render() {
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
   // điện thoại: ba trang Quản lý chuyển qua lại bằng thanh chọn phía trên (thanh dưới chỉ có một mục "Quản lý")
   $("subnav").hidden = !S.route.startsWith("mg:");
-  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
+  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots", "mg:news"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);
   $("page").hidden = S.route === "settings";
@@ -181,7 +182,7 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;
@@ -242,9 +243,10 @@ onAuthStateChanged(auth, async (u) => {
     S.render();
   }));
   // Quản trị (x) thấy mọi GV; tổ trưởng chỉ thấy GV tổ mình. Luật Firestore cũng ép đúng như vậy.
-  S.teachersLoaded = !(S.me.admin || S.me.leadTo);
-  if (S.me.admin || S.me.leadTo) {
-    const q = S.me.admin ? collection(db, "teachers") : query(collection(db, "teachers"), where("to", "==", S.me.leadTo));
+  S.teachersLoaded = !isManager();
+  if (isManager()) {
+    const q = isFaculty() ? collection(db, "teachers") : query(collection(db, "teachers"), where("to", "==", S.me.leadTo));
+    S.unsub.push(onSnapshot(query(collection(db, "news"), orderBy("at", "desc"), limit(300)), (qs) => { S.news = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
     S.unsub.push(onSnapshot(q, (qs) => { S.teachersAll = qs.docs.map((d) => ({ email: d.id, ...d.data() })); S.teachersLoaded = true; S.render(); }));
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký

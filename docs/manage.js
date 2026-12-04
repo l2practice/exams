@@ -5,13 +5,13 @@ import { scriptUrl } from "./firebase-config.js";
 import { icon } from "./icons.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
-  statusOf, canEditCa, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
+  statusOf, canEditCa, isFaculty, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
 } from "./core.js";
 
 const dmy = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 function sampleDates() { const a = new Date(); a.setDate(a.getDate() + 14); const b = new Date(a); b.setDate(b.getDate() + 4); return `${dmy(a)}\n${dmy(a)}-${dmy(b)}`; }
 const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
-const scopeLabel = () => (S.me.admin ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[S.me.leadTo]}`);
+const scopeLabel = () => (isFaculty() ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[S.me.leadTo]}`);
 
 // =====================================================================  1. Thống kê giảng viên
 function peopleStats() {
@@ -69,12 +69,12 @@ export function statsHtml() {
   const min = S.cfg.minCa || 20, all = peopleStats();
   const nShort = all.filter((p) => p.short > 0).length, nOk = all.length - nShort, sumDone = all.reduce((a, p) => a + p.total, 0);
   const shown = all.filter((p) => S.gvFilter === "all" || (S.gvFilter === "short" ? p.short > 0 : p.short === 0));
-  const cols = S.me.admin ? 7 : 6;
+  const cols = isFaculty() ? 7 : 6;
   const rows = shown.map((p, i) => `
     <tr class="gv-row ${S.openGv === p.email ? "open" : ""}" data-gv="${esc(p.email)}">
       <td class="m-hide">${i + 1}</td>
       <td><button class="link">${S.openGv === p.email ? "▾" : "▸"} ${esc(p.name)}</button></td>
-      ${S.me.admin ? `<td class="m-hide">${esc(TO_SHORT[p.to] || "")}</td>` : ""}
+      ${isFaculty() ? `<td class="m-hide">${esc(TO_SHORT[p.to] || "")}</td>` : ""}
       <td><b>${p.total}</b> / ${min}</td><td class="m-hide">${p.done}</td><td class="m-hide">${p.upcoming}</td>
       <td>${p.short}</td>
       <td><span class="pill ${p.short ? "bad" : "ok"}">${p.short ? "Chưa đủ" : "Đủ"}</span></td></tr>
@@ -85,9 +85,27 @@ export function statsHtml() {
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
     <p class="small">Bấm vào tên giảng viên để xem chi tiết từng ca (ngày, giờ, khoá, ngành, môn).</p>
-    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th><th>Giảng viên</th>${S.me.admin ? `<th class="m-hide">Tổ</th>` : ""}<th>Tổng ca</th><th class="m-hide">Đã gác</th><th class="m-hide">Sắp tới</th><th>Còn thiếu</th><th>Tình trạng</th></tr></thead>
+    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th><th>Giảng viên</th>${isFaculty() ? `<th class="m-hide">Tổ</th>` : ""}<th>Tổng ca</th><th class="m-hide">Đã gác</th><th class="m-hide">Sắp tới</th><th>Còn thiếu</th><th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
     ${missingHtml()}`;
+}
+
+// =====================================================================  Hoạt động: ai đăng ký / huỷ / đổi ca (Apps Script ghi, mới nhất trước)
+export function newsHtml() {
+  const tos = manageTos(), today = todayIso();
+  const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (isFaculty() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
+  if (!items.length) return `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
+  const verb = { register: ["ok", "đã đăng ký"], cancel: ["bad", "đã huỷ"], exchange: ["warn", "đã đổi ca cho"] };
+  let last = "", html = "";
+  for (const n of items) {
+    const at = n.at?.toDate ? n.at.toDate() : new Date(n.at), day = isoOf(at);
+    if (day !== last) { last = day; html += `<div class="dayhead2"><b>${day === today ? "Hôm nay" : esc(fmtLong(day))}</b></div>`; }
+    const [cls, v] = verb[n.type] || ["", n.type];
+    html += `<div class="news"><span class="small">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>
+      <div><b>${esc(n.name)}</b> <span class="pill ${cls}">${v}</span>${n.type === "exchange" ? ` <b>${esc(n.toName)}</b>` : ""}
+      <div class="small">${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · chỉ tiêu tổ ${esc(TO_SHORT[n.bucket] || "")}</div></div></div>`;
+  }
+  return `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
 }
 
 function downloadCsv() {
@@ -192,7 +210,7 @@ export function slotsHtml() {
   const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));
   if (!dots.length) return `<div class="card center muted">Chưa có đợt thi nào.</div>`;
   return `<div id="slotsPage"><div class="toolbar"><label for="slotDot" style="margin:0">Đợt thi</label>
-    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span></div>
+    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">⬇ Tải Excel</button></div>
     <div id="addList"></div></div>`;
 }
 
@@ -396,6 +414,25 @@ async function runImport(src) {
 // Hạn chót mặc định của đợt tạo trên web là 1 năm: coi như "chưa đặt"
 const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms || ms - Date.now() > 300 * 864e5) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
 const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>`;
+
+/** Xuất ca thi của một đợt (kèm tên GV đã đăng ký) ra file Excel. */
+async function exportDotXlsx(dotId) {
+  const d = S.dots.find((x) => x.id === dotId); if (!d) return;
+  const regs = S.regsBy[dotId] || [];
+  const rows = [...(S.slotsBy[dotId] || [])].filter((s) => s.active !== false).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca)
+    .map((s) => { const who = regs.filter((r) => r.slotId === s.id);
+      return [s.date.split("-").reverse().join("/"), dowOf(s.date), s.ca, caInfo(s.ca).start, caInfo(s.ca).arrive, slotWho(s), s.mon || "", needOf(s, 1), needOf(s, 2), needOf(s, 3), who.length, who.map((r) => `${r.name} (${TO_SHORT[r.to] || ""})`).join("; ")]; });
+  try {
+    const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
+    const ws = XLSX.utils.aoa_to_sheet([[`${d.name} – năm học ${S.cfg.namHoc}`], [], ["Ngày", "Thứ", "Ca", "Bắt đầu", "Có mặt", "Khoá - Ngành", "Môn", "Cần tổ 1", "Cần tổ 2", "Cần tổ 3", "Đã đăng ký", "Giảng viên"], ...rows]);
+    ws["!cols"] = [10, 8, 4, 8, 8, 18, 22, 8, 8, 8, 10, 60].map((w) => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Ca thi");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    a.download = `ca-thi-${d.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").replace(/[^A-Za-z0-9]+/g, "-")}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
+}
 
 async function saveDeadline(dotId) {
   const v = $("dotDeadline").value;
@@ -613,6 +650,7 @@ export function manageClick(e) {
   }
   if (e.target.closest("#btnAiKeyDel")) { try { localStorage.removeItem(AI_KEY); } catch { /* bỏ qua */ } showAiKey(false); return true; }
   if (e.target.closest("#btnImpUrl")) { const u = $("impUrl").value.trim(); if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) runImport(u); else $("scanErr").textContent = "Dán link Google Sheet (bắt đầu bằng https://docs.google.com/spreadsheets/)."; return true; }
+  if (e.target.closest("#btnXlsx")) { exportDotXlsx($("slotDot").value); return true; }
   if (e.target.closest("[data-dotdl]")) { saveDeadline($("slotDot").value); return true; }
   if (e.target.closest("[data-dotst]")) { setDotStatus($("slotDot").value, e.target.closest("[data-dotst]").dataset.dotst); return true; }
   if (e.target.closest("#btnAddOther")) { const b = $("otherBox"); b.hidden = !b.hidden; if (!b.hidden) $("addDonVi").focus(); else $("addDonVi").value = ""; return true; }

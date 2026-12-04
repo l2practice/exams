@@ -12,11 +12,12 @@ service cloud.firestore {
     }
     function teacher() { return get(/databases/$(db)/documents/teachers/$(me())).data; }
 
-    // Vai trò (cột E trong tab GiaoVien): tt1/tt2/tt3 => leadTo = 1/2/3 (tổ trưởng); x => admin (toàn khoa)
+    // Vai trò (cột E trong tab GiaoVien): tt1/tt2/tt3 => leadTo = 1/2/3 (tổ trưởng); x => admin (toàn khoa); mod => thư ký khoa (quản lý cả 3 tổ)
     function isAdmin() { return isTeacher() && teacher().get('admin', false) == true; }
+    function isMod() { return isTeacher() && teacher().get('mod', false) == true; }
     function leadTo() { return teacher().get('leadTo', 0); }
-    function isManager() { return isAdmin() || leadTo() > 0; }
-    function canEditTo(n) { return isAdmin() || leadTo() == n; }   // được sửa số GV cần của tổ n
+    function isManager() { return isAdmin() || isMod() || leadTo() > 0; }
+    function canEditTo(n) { return isAdmin() || isMod() || leadTo() == n; }   // được sửa số GV cần của tổ n
 
     function dotData(dotId) { return get(/databases/$(db)/documents/dots/$(dotId)).data; }
     // GV đăng ký được: trạng thái MO và chưa quá hạn chót
@@ -46,7 +47,7 @@ service cloud.firestore {
     // ---------------------------------------------------------------- Người dùng
     match /teachers/{e} {
       // Đọc: chính mình; admin đọc tất cả; tổ trưởng đọc GV cùng tổ mình phụ trách
-      allow read: if signedIn() && (e == me() || (isTeacher() && (isAdmin() || (leadTo() > 0 && resource.data.to == leadTo()))));
+      allow read: if signedIn() && (e == me() || (isTeacher() && (isAdmin() || isMod() || (leadTo() > 0 && resource.data.to == leadTo()))));
       // GV chỉ được tự tắt cờ "đang dùng mật khẩu tạm" của chính mình (sau khi đổi mật khẩu)
       allow update: if signedIn() && e == me()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pwTemp'])
@@ -93,6 +94,9 @@ service cloud.firestore {
       allow read: if false;
       allow create, update, delete: if false;
     }
+
+    // Tin hoạt động (đăng ký / huỷ / đổi ca) do Apps Script ghi; quản lý đọc
+    match /news/{n} { allow read: if isManager(); allow write: if false; }
 
     match /regs/{r} {
       allow read: if isTeacher();

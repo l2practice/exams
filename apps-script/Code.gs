@@ -197,7 +197,7 @@ function readTeachers() {
       const role = String(r[4] || '').trim().toLowerCase();
       const m = role.match(/^tt([123])$/);
       return { email: String(r[0]).trim().toLowerCase(), name: String(r[1]).trim(), to: Number(r[2]), prior: Number(r[3] || 0),
-        leadTo: m ? Number(m[1]) : 0, admin: role === 'x' || role === 'admin' };
+        leadTo: m ? Number(m[1]) : 0, admin: role === 'x' || role === 'admin', mod: role === 'mod' };
     });
 }
 
@@ -313,7 +313,7 @@ function menuCheckLogin() {
   if (a.getSelectedButton() !== ui.Button.OK) return;
   const email = a.getResponseText().trim().toLowerCase();
   const cfg = getCfg(), pid = cfg.FIREBASE_PROJECT_ID, lines = [];
-  const role = (t) => (t.admin ? 'x (quản trị toàn khoa)' : t.leadTo ? `tt${t.leadTo} (tổ trưởng)` : 'tổ viên');
+  const role = (t) => (t.admin ? 'x (quản trị toàn khoa)' : t.mod ? 'mod (thư ký khoa)' : t.leadTo ? `tt${t.leadTo} (tổ trưởng)` : 'tổ viên');
   const t = readTeachers().find((x) => x.email === email);
   lines.push(t ? `✔ Có trong tab GiaoVien: ${t.name}, tổ ${t.to}, vai trò ${role(t)}.` : '✘ KHÔNG có trong tab GiaoVien → thêm một dòng cho email này (cột E: tt1/tt2/tt3 hoặc x nếu là quản lý).');
   const dots = fsList('dots');
@@ -325,7 +325,7 @@ function menuCheckLogin() {
   try { doc = fromFields(fsFetch(`${fsBase()}/teachers/${encodeURIComponent(email)}`).fields || {}); } catch (e) { /* chưa có */ }
   if (doc) {
     lines.push(`✔ Có hồ sơ trên Firestore: tổ ${doc.to}, vai trò ${doc.admin ? 'x' : doc.leadTo ? 'tt' + doc.leadTo : 'tổ viên'}${doc.pwTemp ? ', đang dùng mật khẩu mặc định' : ''}.`);
-    if (t && (!!doc.admin !== !!t.admin || Number(doc.leadTo || 0) !== t.leadTo)) lines.push('⚠ Vai trò trên Firestore KHÁC tab GiaoVien → chạy "1. Đồng bộ lên Firebase".');
+    if (t && (!!doc.admin !== !!t.admin || !!doc.mod !== !!t.mod || Number(doc.leadTo || 0) !== t.leadTo)) lines.push('⚠ Vai trò trên Firestore KHÁC tab GiaoVien → chạy "1. Đồng bộ lên Firebase".');
   } else lines.push('✘ Chưa có hồ sơ trên Firestore → chạy "1. Đồng bộ lên Firebase".');
   const ok = t && dots.length && u && u.emailVerified && doc;
   lines.push('', ok ? `ĐĂNG NHẬP ĐƯỢC: email ${email} + mật khẩu mặc định (nếu chưa đổi).` : 'CHƯA đăng nhập được, làm theo các dòng ✘ ở trên.');
@@ -355,7 +355,7 @@ function syncUp(opts) {
   dots.forEach((d) => writes.push({ path: 'dots/' + d.ma,
     data: { name: d.ten, hocKy: d.hocKy, status: d.status, open: d.status === 'MO', deadline: d.hanChot || far, namHoc: d.namHoc, order: d.order } }));
   teachers.forEach((t, i) => {
-    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, leadTo: t.leadTo } });
+    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo } });
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
     writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });
   });
@@ -411,7 +411,7 @@ function doPost(e) {
 function createDot(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
-  const manager = readTeachers().find((t) => t.email === email && (t.admin || t.leadTo > 0));
+  const manager = readTeachers().find((t) => t.email === email && (t.admin || t.mod || t.leadTo > 0));
   if (!manager) return { ok: false, error: 'forbidden' };
   const name = String(req.name || '').trim().replace(/\s+/g, ' ');
   if (!name || name.length > 100) return { ok: false, error: 'name' };
@@ -437,7 +437,7 @@ function createDot(req) {
 function setDotStatus(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
-  if (!readTeachers().some((t) => t.email === email && (t.admin || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
+  if (!readTeachers().some((t) => t.email === email && (t.admin || t.mod || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
   const ma = String(req.dotId || ''), status = String(req.status || '');
   const dl = req.deadline ? new Date(req.deadline) : null;                     // hạn chót đăng ký (tuỳ chọn)
   if (status && !['MO', 'DONG'].includes(status)) return { ok: false, error: 'status' };
@@ -565,7 +565,7 @@ function resetPassword(email) {
       ? idtFetch(`projects/${pid}/accounts:update`, { localId: u.localId, password: pw, emailVerified: true })
       : idtFetch('accounts:signUp', { email, password: pw, emailVerified: true, displayName: t.name, targetProjectId: pid });
     if (r.code >= 300) return { ok: false, error: 'auth' };
-    fsCommit([{ path: 'teachers/' + email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, leadTo: t.leadTo, pwTemp: true } }]);
+    fsCommit([{ path: 'teachers/' + email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, pwTemp: true } }]);
 
     const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#1b5ed8;font-weight:bold">Mở trang đăng ký gác thi</a></p>` : '';
     MailApp.sendEmail({
@@ -661,17 +661,11 @@ function validateShiftWindow(slot, mode, cfg) {
 }
 function validTeacherEmail(email) { return /^[^@\s]+@[^@\s]+$/.test(email); }
 function shiftRegId(slot, email) { return `${slot.date}_${slot.ca}__${email}`; }
-function shiftMail(slot, action, from, replacement, bucket) {
-  const lead = readTeachers().find((t) => t.leadTo === bucket);
-  if (!lead) return false;
-  const cfg = getCfg(), date = dateLongVN(slot.date), start = cfg.ca[slot.ca].start;
-  const subject = action === 'exchange' ? `[Gác thi] Đổi người gác · ${date} · Ca ${slot.ca}` : `[Gác thi] Huỷ ca · ${date} · Ca ${slot.ca}`;
-  const lines = action === 'exchange'
-    ? `Thầy/cô ${from.name} đã chuyển ca gác thi cho thầy/cô ${replacement.name}.\n\n`
-    : `Thầy/cô ${from.name} đã huỷ ca gác thi. Ca này đang trống người.\n\n`;
-  MailApp.sendEmail({ to: lead.email, name: cfg.tenNguoiGui || 'Gác thi DNU', subject,
-    body: `${lines}Ngày: ${date}\nCa ${slot.ca}, bắt đầu lúc ${start}\n${slotWho(slot)}${slot.mon ? ` · ${slot.mon}` : ''}\nTổ phụ trách chỉ tiêu: ${TO_LABEL[bucket]}\n\nVui lòng kiểm tra số người đã đăng ký trong ứng dụng.` });
-  return true;
+/** Tin "Hoạt động" cho tổ trưởng / thư ký: ai đăng ký, huỷ, đổi ca nào. */
+function newsOp(type, slot, who, bucket, other) {
+  const at = new Date();
+  return { path: `news/${at.getTime()}_${Math.random().toString(36).slice(2, 8)}`, data: { at, type, email: who.email || '', name: who.name || '',
+    toName: other ? other.name : '', date: slot.date, ca: slot.ca, what: slotWho(slot), dotId: slot.dotId, bucket: Number(bucket), homeTo: Number(who.to || 0), namHoc: slot.namHoc } };
 }
 /** All enrollment/transfer/cancellation mutations are serialized and validated on the server. */
 function changeShift(req) {
@@ -711,7 +705,7 @@ function changeShift(req) {
       const row = { slotId: slot._id, dotId: slot.dotId, namHoc: slot.namHoc, date: slot.date, ca: slot.ca,
         email, name: teacher.name, to: bucket, homeTo: Number(teacher.to), k, claimId, createdAt: new Date() };
       fsCommit([{ path: 'claims/' + claimId, data: { slotId: slot._id, dotId: slot.dotId, to: bucket, k, email, regId, namHoc: slot.namHoc } },
-        { path: 'regs/' + regId, data: row }]);
+        { path: 'regs/' + regId, data: row }, newsOp('register', slot, Object.assign({ email }, teacher), bucket)]);
       return { ok: true, mode, bucket };
     }
 
@@ -729,16 +723,13 @@ function changeShift(req) {
       const claim = { slotId: slot._id, dotId: slot.dotId, to: Number(current.to), k: Number(current.k), email: replacementEmail, regId: nextId, namHoc: slot.namHoc };
       const newReg = { ...current, email: replacementEmail, name: replacement.name, homeTo: Number(replacement.to), createdAt: new Date() };
       delete newReg._id;
-      fsCommitOps([{ delete: true, path: 'regs/' + current._id }, { path: 'claims/' + claimId, data: claim }, { path: 'regs/' + nextId, data: newReg }]);
-      let mailSent = false;
-      try { mailSent = shiftMail(slot, 'exchange', teacher, replacement, Number(current.to)); } catch (e) { mailSent = false; }
-      return { ok: true, mode, mailSent };
+      fsCommitOps([{ delete: true, path: 'regs/' + current._id }, { path: 'claims/' + claimId, data: claim }, { path: 'regs/' + nextId, data: newReg },
+        newsOp('exchange', slot, Object.assign({ email }, teacher), current.to, replacement)]);
+      return { ok: true, mode };
     }
 
-    fsCommitOps([{ delete: true, path: 'regs/' + current._id }, { delete: true, path: 'claims/' + claimId }]);
-    let mailSent = false;
-    try { mailSent = shiftMail(slot, 'cancel', teacher, null, Number(current.to)); } catch (e) { mailSent = false; }
-    return { ok: true, mode, mailSent };
+    fsCommitOps([{ delete: true, path: 'regs/' + current._id }, { delete: true, path: 'claims/' + claimId }, newsOp('cancel', slot, Object.assign({ email }, teacher), current.to)]);
+    return { ok: true, mode };
   } catch (e) {
     return shiftError(String(e.message || e));
   } finally { lock.releaseLock(); }
@@ -968,6 +959,30 @@ function sendReminders() {
     MailApp.sendEmail(opt);
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
+  remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
+}
+
+/** 48 giờ trước hạn chót của đợt đang mở: tổ nào còn ca thiếu người thì gửi một thư cho tổ trưởng tổ đó (mỗi đợt mỗi tổ một lần). */
+function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
+  const now = Date.now();
+  fsList('dots').filter((d) => d.status === 'MO' && d.namHoc === cfg.namHoc && d.deadline).forEach((d) => {
+    const left = new Date(d.deadline).getTime() - now;
+    if (left <= 0 || left > 48 * 3600000) return;
+    const slots = fsList('slots').filter((s) => s.dotId === d._id && s.active !== false && s.date >= Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+    [1, 2, 3].forEach((to) => {
+      const key = `lead48|${d._id}|${to}`;
+      if (sent.has(key)) return;
+      const short = slots.map((s) => ({ s, need: Number((s.need || {})['t' + to] || 0), got: allRegs.filter((r) => r.slotId === s._id && Number(r.to) === to).length }))
+        .filter((x) => x.need > x.got).sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
+      const leads = teachers.filter((t) => t.leadTo === to);
+      if (!short.length || !leads.length) return;
+      const lines = short.map((x) => `- ${dateLongVN(x.s.date)}, Ca ${x.s.ca} (${cfg.ca[x.s.ca].start}) · ${slotWho(x.s)}: còn thiếu ${x.need - x.got}/${x.need}`).join('\n');
+      MailApp.sendEmail({ to: leads.map((t) => t.email).join(','), name: cfg.tenNguoiGui || 'Gác thi DNU',
+        subject: `[Gác thi] Còn ${short.length} ca thiếu người – hạn chót ${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}`,
+        body: `Đợt "${d.name}" sắp hết hạn đăng ký (${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}). Các ca của tổ ${TO_LABEL[to]} còn thiếu người:\n\n${lines}\n\nXem và nhắc giảng viên tại: ${cfg.webUrl || ''}` });
+      log.appendRow([key, new Date(), leads.map((t) => t.email).join(',')]);
+    });
+  });
 }
 
 /** Gửi mail mẫu (dữ liệu giả từ 2 ca đầu của đợt) về chính email của admin để xem thử. */
@@ -1094,7 +1109,7 @@ function wideTableToRows(table, cfg, norm) {
 function importTable(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
-  if (!readTeachers().some((t) => t.email === email && (t.admin || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
+  if (!readTeachers().some((t) => t.email === email && (t.admin || t.mod || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
   let table = req.table;
   if (req.url) {
     try {
@@ -1112,7 +1127,7 @@ function scanSchedule(req) {
   const email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
   const t = readTeachers().find((x) => x.email === email);
-  if (!t || !(t.admin || t.leadTo)) return { ok: false, error: 'forbidden' };
+  if (!t || !(t.admin || t.mod || t.leadTo)) return { ok: false, error: 'forbidden' };
   const own = String(req.geminiKey || '').trim();                              // khoá riêng của tổ trưởng (lưu trên máy họ), chỉ dùng cho lần gọi này, không lưu
   if (own.length > 300) return { ok: false, error: 'bad_key' };
   const key = own || PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');

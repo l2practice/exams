@@ -189,8 +189,11 @@ function gridFor(d, mine, pass) {
   const rowLeft = slots.map((s) => { const need = totalNeed(s), taken = totalTaken(regs, s.id), left = need - taken; return `<th class="${!need ? "na" : left > 0 ? "okc" : "bad"}">${!need ? "–" : `${taken}/${need}`}</th>`; }).join("");
   const meRow = S.roster.find((r) => r.email === S.me.email) || { name: S.me.name, to: S.me.to };
   const myCells = slots.map((s) => {
-    const has = who.has(s.id + "|" + S.me.email), pend = S.pending[s.id];
-    if ((pend === "reg" && has) || (pend === "cancel" && !has)) delete S.pending[s.id];   // máy chủ đã xong
+    const has = who.has(s.id + "|" + S.me.email);
+    const pend = S.pending[s.id];
+    if ((pend === "reg" && has) || ((pend === "cancel" || pend === "gone") && !has)) delete S.pending[s.id];   // dữ liệu realtime đã khớp
+    if (S.pending[s.id] === "gone") return `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký lại ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;   // đã huỷ xong, dữ liệu realtime chưa kịp về
+
     if (S.pending[s.id] === "reg") return `<td class="mine"><span class="cell mine pending" title="Đang đăng ký…">✔</span></td>`;
     if (S.pending[s.id] === "cancel") return `<td><span class="cell na pending" title="Đang xử lý…">…</span></td>`;
     if (has) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi hoặc huỷ ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
@@ -230,13 +233,13 @@ async function cancel(s, confirmed = false) {
   const ci = caInfo(s.ca);
   const block = cancelBlock(s);
   if (block) { toast(block); return; }
-  if (!confirmed && !(await ask({ title: "Huỷ đăng ký ca này?", text: "Ca sẽ được bỏ khỏi lịch của bạn và tổ trưởng sẽ nhận email để kiểm tra số người.", ok: "Huỷ ca này", cancel: "Giữ lại", danger: true, ic: "history",
+  if (!confirmed && !(await ask({ title: "Huỷ đăng ký ca này?", text: "Ca sẽ được bỏ khỏi lịch của bạn. Bạn có thể đăng ký lại nếu còn chỗ.", ok: "Huỷ ca này", cancel: "Giữ lại", danger: true, ic: "history",
     rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · ${ci.start}`], ["Khoá - Ngành", slotWho(s)]] }))) return;
   const r = S.myYear.find((x) => x.slotId === s.id);
   if (!r) return;
   S.pending[s.id] = "cancel"; S.render();
   const result = await shiftRequest({ mode: "cancel", slotId: s.id });
-  if (result.ok) toast(result.mailSent === false ? "Đã huỷ ca, nhưng chưa gửi được email cho tổ trưởng." : "Đã huỷ ca; tổ trưởng đã được gửi email.");
+  if (result.ok) { S.pending[s.id] = "gone"; S.render(); toast("Đã huỷ ca. Ô + đã mở lại nếu bạn muốn đăng ký lại."); }
   else { delete S.pending[s.id]; S.render(); toast("Chưa huỷ được: " + shiftMessage(result.error)); }
 }
 
@@ -301,7 +304,7 @@ async function exchange(s) {
   if (pick.mode === "cancel") return cancel(s, true);
   S.pending[s.id] = "cancel"; S.render();
   const result = await shiftRequest({ mode: "exchange", slotId: s.id, replacementEmail: pick.email });
-  if (result.ok) toast(result.mailSent === false ? "Đã đổi ca, nhưng chưa gửi được email cho tổ trưởng." : "Đã đổi ca; tổ trưởng đã được gửi email.");
+  if (result.ok) { S.pending[s.id] = "gone"; S.render(); toast("Đã đổi ca."); }
   else { delete S.pending[s.id]; S.render(); toast("Chưa đổi được: " + shiftMessage(result.error)); }
 }
 

@@ -473,3 +473,7 @@ table.sheet tr.other .x{opacity:.6}
 a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 18px;border-radius:12px;font-weight:600;text-decoration:none;background:var(--soft);color:var(--ink)}
 a.btn.primary{background:var(--p);color:#fff}
 @media(max-width:860px){.shift{grid-template-columns:64px 1fr}.sh-act{grid-column:1 / -1;justify-content:stretch}.sh-act>*{flex:1}}
+.news{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:10px 14px;margin-bottom:6px;background:var(--card);border:1px solid var(--line-2);border-radius:12px}
+.cell.pending{animation:pulse2 1s ease-in-out infinite;opacity:1}
+@keyframes pulse2{50%{opacity:.5}}
+.cell.na.pending{font-weight:700;color:var(--p)}
