@@ -122,15 +122,15 @@ function downloadCsv() {
 export function addHtml() {
   const dots = S.dots.filter(canEditCa).sort((a, b) => (b.order || 0) - (a.order || 0));
   const tos = manageTos();
-  const createPeriod = `<div class="card">
-      <h2>Tạo đợt thi</h2>
+  const createPeriod = `<details class="card more" ${dots.length ? "" : "open"}>
+      <summary><b>+ Tạo đợt thi mới</b> <span class="small">(chỉ khi bắt đầu một đợt thi mới)</span></summary>
       <p class="small">Đợt mới thuộc năm học ${esc(S.cfg.namHoc || "")}, bắt đầu ở trạng thái soạn lịch.</p>
       <label for="newDotName">Tên đợt thi</label>
       <input class="field" id="newDotName" maxlength="100" placeholder="Ví dụ: Thi học kỳ 1 năm học 2026–2027">
       <label for="newDotDeadline">Hạn chót đăng ký <span class="small">(sau hạn này GV không đăng ký hay huỷ được, chỉ đổi ca)</span></label>
       <div class="create-dot-row"><input class="field" id="newDotDeadline" type="datetime-local"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
       <div class="err" id="dotErr" role="alert"></div><div class="okmsg" id="dotMsg" role="status"></div>
-    </div>`;
+    </details>`;
   if (!dots.length) return `<div id="addForm">${createPeriod}<div class="card center muted">Tạo đợt thi để bắt đầu nhập lịch.</div></div>`;
   return `<div id="addForm">
     ${createPeriod}
