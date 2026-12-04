@@ -144,9 +144,9 @@ export function addHtml() {
       <p class="small">Mỗi ca cần ít nhất 1 giảng viên.</p>
     </div>
 
-    <div class="seg" style="margin-bottom:14px"><button class="on" data-at="manual">Nhập tay</button><button data-at="scan"><span style="display:inline-grid;width:16px">${icon("sparkle")}</span> Quét AI</button><button data-at="file">Từ file Excel / Google Sheet</button></div>
+    <div class="seg" style="margin-bottom:14px"><button class="on" data-at="file">${icon("download")} Từ file Excel / Google Sheet</button><button data-at="manual">Nhập tay</button><button data-at="scan"><span style="display:inline-grid;width:16px">${icon("sparkle")}</span> Quét AI</button></div>
 
-    <div class="card" id="secManual">
+    <div class="card" id="secManual" hidden>
       <h2>Nhập tay</h2>
       <label for="addDates">Ngày thi <span class="small">(cách nhau bằng dấu phẩy hoặc xuống dòng; có thể ghi khoảng)</span></label>
       <textarea class="field" id="addDates" rows="3" placeholder="${esc(sampleDates())}"></textarea>
@@ -167,7 +167,7 @@ export function addHtml() {
       <input class="field" id="addMon" type="text">
       <div class="err" id="addErr" role="alert"></div>
       <div id="addMsg" class="okmsg"></div>
-      <div class="two"><button type="button" id="btnAddPrev">Xem trước</button><button type="button" class="primary" id="btnAddGo">Thêm ca</button></div>
+      <div class="two"><button type="button" id="btnAddPrev">Xem trước</button><button type="button" class="primary" id="btnAddGo">Thêm các ca đã chọn</button></div>
     </div>
 
     <div class="card scanbox" id="secScan" hidden>
@@ -188,8 +188,9 @@ export function addHtml() {
       <input type="file" id="scanFile" accept="image/*" hidden>
     </div>
 
-    <div class="card" id="secFile" hidden>
+    <div class="card" id="secFile">
       <h2>Nhập lịch thi từ file</h2>
+      <ol class="steps"><li><b>Chọn file</b> Excel hoặc dán link Google Sheet.</li><li><b>Kiểm tra</b> bảng hiện ra bên dưới.</li><li>Bấm nút xanh <b>Lưu ca và ghi tên GV</b>. Ô "x" của từng giảng viên trong file sẽ được ghi thành ca của họ.</li></ol>
       <p class="small">Bảng cần có một dòng tiêu đề với cột <b>Ngày</b>, và nên có <b>Ca</b> hoặc <b>Giờ</b>, <b>Khoá</b> hoặc <b>Lớp</b>, <b>Ngành</b>, <b>Môn</b>. Ứng dụng điền sẵn; <b>bạn kiểm tra và sửa</b> ô đỏ trước khi thêm.</p>
       <label class="filebtn" for="impFile">${icon("image")} Chọn file Excel (.xlsx, .xls, .csv)</label>
       <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
@@ -197,7 +198,7 @@ export function addHtml() {
       <div class="create-dot-row"><input class="field" id="impUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"><button type="button" class="primary" id="btnImpUrl">Đọc</button></div>
     </div>
 
-    <div id="scanOut" hidden>
+    <div id="scanOut">
       <div class="err" id="scanErr" role="alert"></div>
       <div class="okmsg" id="scanMsg" role="status"></div>
       <div id="scanPreview"></div>
@@ -485,7 +486,7 @@ function renderScan() {
 function updateScanSummary() {
   const on = scanRows.filter((r) => r.on), good = on.filter(rowOk).length, badN = on.length - good;
   if ($("scanSum")) $("scanSum").textContent = `Đã chọn ${on.length} dòng` + (badN ? ` · ${badN} dòng còn thiếu thông tin (ô đỏ), sẽ bị bỏ qua` : "");
-  if ($("btnScanAdd")) { $("btnScanAdd").textContent = `Thêm ${good} ca đã chọn`; $("btnScanAdd").disabled = good === 0; }
+  if ($("btnScanAdd")) { $("btnScanAdd").textContent = fileAssign.length ? `Lưu ${good} ca và ghi tên GV` : `Lưu ${good} ca`; $("btnScanAdd").disabled = good === 0; }
 }
 
 /** Sửa một ô trong bản xem trước: cập nhật tại chỗ (không vẽ lại bảng để khỏi mất con trỏ khi đang gõ). */
@@ -515,23 +516,24 @@ function showAssign(dotId, rows) {
     if (r) items.push({ email: who.email, slotId: slotId(dotId, a.date, Number(a.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
   }
   const people = new Set(items.map((i) => i.email)).size;
-  $("assignBox").innerHTML = `<div class="card assignbox"><h2>Phân công có sẵn trong file</h2>
-    <p>File đánh dấu <b>${items.length} ca</b> cho <b>${people} giảng viên</b>. Ghi luôn để GV khỏi phải tự đăng ký?</p>
-    ${unknown.size ? `<div class="warnbox">Không có trong danh sách giảng viên (bỏ qua): ${[...unknown].map(esc).join(", ")}. Kiểm tra tên trong tab GiaoVien nếu cần.</div>` : ""}
-    ${items.length ? `<button class="primary" id="btnAssignGo">Ghi ${items.length} ca cho ${people} giảng viên</button>` : ""}</div>`;
+  $("assignBox").innerHTML = `<div class="card assignbox"><h2>Đang ghi tên giảng viên…</h2><p>${items.length} ca của ${people} giảng viên theo dấu "x" trong file. Chờ khoảng 10–30 giây.</p>
+    ${unknown.size ? `<div class="warnbox">Không có trong danh sách giảng viên (bỏ qua): ${[...unknown].map(esc).join(", ")}. Thêm hoặc sửa tên trong tab GiaoVien, đồng bộ, rồi nhập lại file.</div>` : ""}</div>`;
   $("assignBox").dataset.items = JSON.stringify(items);
+  $("assignBox").dataset.unknown = [...unknown].join(", ");
+  $("assignBox").scrollIntoView({ behavior: "smooth", block: "center" });
+  if (items.length) runAssign();
 }
 async function runAssign() {
-  const items = JSON.parse($("assignBox").dataset.items || "[]"), btn = $("btnAssignGo");
-  btn.disabled = true; btn.textContent = "Đang ghi…";
+  const items = JSON.parse($("assignBox").dataset.items || "[]"), unknown = $("assignBox").dataset.unknown;
   try {
     const j = await post("assign", { mode: "add", items });
     if (!j.ok) throw new Error(j.error);
     const why = { full: "ca đã đủ chỉ tiêu", overlap: "trùng giờ", already: "đã có sẵn", forbidden: "ngoài quyền", slot: "chưa có ca", teacher: "không thuộc tổ nào" };
     const sk = {}; (j.skipped || []).forEach((s) => (sk[s.why] = (sk[s.why] || 0) + 1));
-    $("assignBox").innerHTML = `<div class="card assignbox"><b>Đã ghi ${j.done} ca.</b>${Object.keys(sk).length ? ` Bỏ qua: ${Object.entries(sk).map(([k, v]) => `${v} (${why[k] || k})`).join(", ")}.` : ""}</div>`;
+    $("assignBox").innerHTML = `<div class="card assignbox"><h2>✔ Đã ghi ${j.done} ca cho giảng viên</h2>${Object.keys(sk).length ? `<p>Bỏ qua: ${Object.entries(sk).map(([k, v]) => `${v} ca (${why[k] || k})`).join(", ")}.</p>` : ""}
+      ${unknown ? `<div class="warnbox">Không có trong danh sách giảng viên: ${esc(unknown)}.</div>` : ""}<p class="small">Xem ở trang <b>Đăng ký ca thi</b>.</p></div>`;
     fileAssign = []; toast(`Đã ghi ${j.done} ca cho giảng viên.`);
-  } catch (e) { btn.disabled = false; btn.textContent = "Thử lại"; toast("Chưa ghi được (" + e.message + "). Kiểm tra mạng rồi thử lại."); }
+  } catch (e) { $("assignBox").innerHTML = `<div class="card assignbox"><div class="err">Chưa ghi được tên GV (${esc(e.message)}).</div><button class="primary" id="btnAssignGo">Thử lại</button></div>`; }
 }
 
 async function applyScan() {
@@ -543,7 +545,7 @@ async function applyScan() {
   catch (e) { $("scanErr").textContent = e.message; return; }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();
-  const ok = await ask({ title: `Thêm ca vào "${p.dot.name}"?`, ok: "Thêm", cancel: "Xem lại", ic: "calendarPlus",
+  const ok = await ask({ title: `Lưu ca vào "${p.dot.name}"?`, text: fileAssign.length ? "Sau khi lưu ca, app ghi luôn tên giảng viên theo dấu \"x\" trong file." : "", ok: fileAssign.length ? "Lưu và ghi tên GV" : "Lưu", cancel: "Xem lại", ic: "calendarPlus",
     rows: [["Ca mới", String(p.creates.length)], ["Cập nhật", String(p.updates.length)], ["Giữ nguyên", String(p.same)], ["Số GV cần mỗi ca", manageTos().map((t) => `${TO_SHORT[t]}: ${need[t]}`).join(" · ")]] });
   if (!ok) return;
   if (await commit(p, dotId, "scanErr", "scanMsg")) { scanRows = []; $("scanPreview").innerHTML = ""; showAssign(dotId, sel); }
