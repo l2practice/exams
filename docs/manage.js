@@ -415,8 +415,9 @@ async function runImport(src) {
 }
 
 // Hạn chót mặc định của đợt tạo trên web là 1 năm: coi như "chưa đặt"
-const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms || ms - Date.now() > 300 * 864e5) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
-const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>`;
+const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
+const dlDefault = (d) => (d.deadline?.toMillis?.() || 0) - Date.now() > 300 * 864e5;   // hạn mặc định 1 năm khi tạo đợt: coi như chưa đặt
+const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>${dlDefault(d) ? `<span class="pill warn">⚠ Chưa đặt hạn chót (đang mặc định 1 năm)</span>` : ""}`;
 
 /** Xuất ca thi của một đợt (kèm tên GV đã đăng ký) ra file Excel. */
 async function exportDotXlsx(dotId) {

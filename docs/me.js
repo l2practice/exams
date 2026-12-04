@@ -33,6 +33,7 @@ function stateOf(s, cnts, mine) {
 /** Lý do không đăng ký được (null = được). */
 function reason(s, cnts) {
   if (!isRegOpen(dotOf(s))) return "Đã đóng";
+  if (hoursToStart(s) <= 0) return "Đã bắt đầu";                                 // máy chủ cũng từ chối ca đã bắt đầu
   if (stateOf(s, cnts, new Set()).k === "full") return "Đã đủ";
   if (S.myYear.find((r) => r.date === s.date && r.ca === s.ca)) return "Trùng giờ";
   return null;
