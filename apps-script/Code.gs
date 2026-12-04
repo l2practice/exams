@@ -568,7 +568,7 @@ function resetPassword(email) {
     if (r.code >= 300) return { ok: false, error: 'auth' };
     fsCommit([{ path: 'teachers/' + email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, pwTemp: true } }]);
 
-    const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#1b5ed8;font-weight:bold">Mở trang đăng ký gác thi</a></p>` : '';
+    const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#168F89;font-weight:bold">Mở trang đăng ký gác thi</a></p>` : '';
     MailApp.sendEmail({
       to: email, name: cfg.tenNguoiGui, subject: 'Mật khẩu mới cho hệ thống đăng ký gác thi',
       body: `Chào ${t.name},\n\nMật khẩu mới của thầy/cô: ${pw}\n\nHãy đăng nhập bằng email này và mật khẩu trên, rồi vào Cài đặt để đổi mật khẩu.\nNếu thầy/cô không yêu cầu, hãy báo cho khoa.\n\n${cfg.tenNguoiGui}`,
@@ -918,10 +918,10 @@ function buildReminder(cfg, name, items, stat, sender) {
   const subject = `[Nhắc lịch] Coi thi ${isoToVN(first.s.date).slice(0, 5)}: Ca ${first.s.ca}, bắt đầu ${first.start}` + (items.length > 1 ? ` (+${items.length - 1} ca)` : '');
   const cards = items.map(({ s, arrive, start }) => `
     <tr><td style="padding:0 0 12px 0">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9dfe8;border-left:6px solid #1b5ed8;border-radius:10px;background:#ffffff">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9dfe8;border-left:6px solid #168F89;border-radius:10px;background:#ffffff">
         <tr><td style="padding:14px 16px">
           <div style="font-size:15px;color:#556070">${dateLongVN(s.date).replace(/^./, (c) => c.toUpperCase())}</div>
-          <div style="font-size:28px;line-height:1.25;font-weight:700;color:#1b5ed8;margin:2px 0 6px">Bắt đầu lúc ${start}</div>
+          <div style="font-size:28px;line-height:1.25;font-weight:700;color:#168F89;margin:2px 0 6px">Bắt đầu lúc ${start}</div>
           <div style="font-size:17px;color:#18202c"><b>Ca ${s.ca}</b> · ${esc(slotWho(s))}${s.mon ? ' · ' + esc(s.mon) : ''}</div>
           <div style="font-size:13px;color:#7a8596;margin-top:6px">Có mặt tại Hội đồng thi (${esc(cfg.coSo)}) lúc ${arrive}</div>
           ${s.note ? `<div style="font-size:15px;color:#9a5200;margin-top:4px">Ghi chú: ${esc(s.note)}</div>` : ''}
@@ -934,14 +934,14 @@ function buildReminder(cfg, name, items, stat, sender) {
     ? `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}, còn thiếu <b>${short}</b> ca.`
     : `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}: đã đủ định mức.`;
   const button = cfg.webUrl
-    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#1b5ed8;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch của tôi</a></td></tr>` : '';
+    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch của tôi</a></td></tr>` : '';
 
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9"><tr><td align="center" style="padding:16px 10px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
-    <tr><td style="background:#1b5ed8;padding:18px 20px">
-      <div style="font-size:14px;color:#cfe0ff">Khoa Ngoại ngữ · Trường ĐH Đồng Nai</div>
+    <tr><td style="background:#168F89;padding:18px 20px">
+      <div style="font-size:14px;color:#d7f0ed">Khoa Ngoại ngữ · Trường ĐH Đồng Nai</div>
       <div style="font-size:24px;font-weight:700;color:#ffffff;margin-top:2px">Nhắc lịch coi thi</div>
     </td></tr>
     <tr><td style="padding:20px">
@@ -950,7 +950,7 @@ function buildReminder(cfg, name, items, stat, sender) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table>
       <p style="font-size:16px;line-height:1.5;margin:6px 0 16px;color:#18202c;background:#f3f5f9;border-radius:10px;padding:12px 14px">${progress}</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
-      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca hoặc cần hỗ trợ? Hãy trả lời thư này để liên hệ trực tiếp với tổ trưởng, hoặc huỷ ca trên trang đăng ký (nếu còn hạn).' : 'Cần đổi ca? Huỷ ca trên trang đăng ký (nếu còn hạn) hoặc liên hệ thư ký khoa. Thư này gửi tự động, vui lòng không trả lời.'}</p>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Cần hỗ trợ thì trả lời thư này để liên hệ tổ trưởng.' : 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Thư này gửi tự động, vui lòng không trả lời.'}</p>
     </td></tr>
   </table>
   <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(from)}</div>
