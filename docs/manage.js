@@ -162,6 +162,7 @@ export function addHtml() {
       </div>
       <label for="addMon">Môn thi <span class="small">(tuỳ chọn)</span></label>
       <input class="field" id="addMon" type="text">
+      <label class="check vd-check"><input type="checkbox" id="addVanDap"> <b>Thi vấn đáp</b> <span class="small">(tổ trưởng tự phân công GV; GV không tự đăng ký hay huỷ, chỉ đổi người gác)</span></label>
       <div class="err" id="addErr" role="alert"></div>
       <div id="addMsg" class="okmsg"></div>
       <div class="two"><button type="button" id="btnAddPrev">Xem trước</button><button type="button" class="primary" id="btnAddGo">Thêm các ca đã chọn</button></div>
@@ -217,7 +218,7 @@ const readNeed = () => { const n = {}; manageTos().forEach((t) => (n[t] = Number
 const readForm = () => {
   const checked = (name) => [...document.querySelectorAll(`#addForm input[name=${name}]:checked`)].map((e) => e.value);
   return { dotId: $("addDot").value, dates: $("addDates").value, skipSun: $("addSkipSun").checked,
-    cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
+    cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), vanDap: $("addVanDap").checked, donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
 };
 
 // số người đang giữ chỗ thuộc phần số lượng tổ t nhập (dùng để không giảm số cần xuống dưới số chỗ đã có người)
@@ -245,7 +246,7 @@ function planCombos(dotId, combos, need) {
     if (!ex) {
       const n = { t1: 0, t2: 0, t3: 0 };
       tos.forEach((t) => (n["t" + t] = nd[t]));
-      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "", note: c.note || "" });
+      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "", note: c.note || "", vanDap: !!c.vanDap });
       continue;
     }
     const upd = {};
@@ -256,7 +257,8 @@ function planCombos(dotId, combos, need) {
       upd["need.t" + t] = v;
     }
     if (c.mon && !ex.mon) upd.mon = c.mon;
-    if (c.note && c.note !== (ex.note || "")) upd.note = c.note;   // số phòng thi từ file
+    if (c.note && c.note !== (ex.note || "")) upd.note = c.note;
+    if (c.vanDap && !ex.vanDap) upd.vanDap = true;   // số phòng thi từ file
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   return { dot, creates, updates, same, blocked };
@@ -272,13 +274,13 @@ function plan(f) {
     if (!otherCode(f.donVi)) throw new Error("Tên khoa cần có chữ cái hoặc chữ số.");
     if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
     if (!f.khoas.length) f.khoas = [0];
-    for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) combos.push({ date, ca, khoa, nganh: otherCode(f.donVi), donVi: f.donVi, mon: f.mon });
+    for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) combos.push({ date, ca, khoa, nganh: otherCode(f.donVi), donVi: f.donVi, vanDap: f.vanDap, mon: f.mon });
     return planCombos(f.dotId, combos, f.need);
   }
   if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
   if (!f.khoas.length) f.khoas = [0];            // bỏ trống = thi chung các khoá
   if (!f.nganhs.length) f.nganhs = ["CHUNG"];    // bỏ trống = chung các ngành
-  for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) for (const nganh of f.nganhs) combos.push({ date, ca, khoa, nganh, mon: f.mon });
+  for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) for (const nganh of f.nganhs) combos.push({ date, ca, khoa, nganh, vanDap: f.vanDap, mon: f.mon });
   return planCombos(f.dotId, combos, f.need);
 }
 
@@ -287,7 +289,7 @@ const summary = (p) => `${p.creates.length} ca mới · ${p.updates.length} ca c
 /** Ghi kế hoạch lên Firestore (chia lô ≤ 400). Trả true nếu xong. */
 async function commit(p, dotId, errId, msgId) {
   const ops = [
-    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: c.note || "", need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
+    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: c.note || "", vanDap: !!c.vanDap, need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
     ...p.updates.map((u) => ({ id: u.id, upd: u.upd })),
   ];
   try {
@@ -544,6 +546,7 @@ async function applyScan() {
 export function manageChange(e) {
   const t = e.target;
   if (t.id === "slotDot") { refreshAddList(); return true; }
+  if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
   if (t.id === "scanAll") { scanRows.forEach((r) => (r.on = t.checked)); renderScan(); return true; }
   if (t.id === "bulkKhoa" && t.value) { scanRows.forEach((r) => { if (!Number(r.khoa)) r.khoa = t.value; }); renderScan(); return true; }
@@ -566,11 +569,12 @@ export function refreshAddList() {
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
   const rows = slots.map((s) => `<tr>
     <td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}</td><td>${esc(s.mon || "")}</td>
+    <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""} ${editable ? "" : "disabled"}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
-  box.innerHTML = `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="${6 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
+  box.innerHTML = `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
 }
 
 /** Refresh the current-year exam-period dropdown after a leader creates a new period. */

@@ -32,6 +32,7 @@ function stateOf(s, cnts, mine) {
 }
 /** Lý do không đăng ký được (null = được). */
 function reason(s, cnts) {
+  if (s.vanDap) return "Vấn đáp: tổ trưởng phân công";
   if (!isRegOpen(dotOf(s))) return "Đã đóng";
   if (hoursToStart(s) <= 0) return "Đã bắt đầu";                                 // máy chủ cũng từ chối ca đã bắt đầu
   if (stateOf(s, cnts, new Set()).k === "full") return "Đã đủ";
@@ -91,9 +92,9 @@ export function mineHtml(tab) {
     const warn = past ? "" : w.clash(r) ? `<span class="pill bad">⚠ Trùng giờ</span>` : w.multi(r) ? `<span class="pill warn">${w.perDay[r.date]} ca trong ngày</span>` : "";
     return `<div class="shift ${w.clash(r) && !past ? "clash" : ""}">
       <div class="sh-date"><span>${esc(dowOf(r.date))}</span><b>${Number(d)}/${Number(m)}</b><small>${y}</small></div>
-      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · bắt đầu ${ci.start} ${warn}</div>
+      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · bắt đầu ${ci.start} ${s?.vanDap ? `<span class="pill info">Vấn đáp</span>` : ""} ${warn}</div>
         <div class="small">Có mặt lúc <b>${ci.arrive}</b> · ${esc(slotWho(s))}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
-      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">Đổi / Huỷ</button>` : ""}<button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào Lịch</button>`}</div></div>`;
+      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>` : ""}<button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào Lịch</button>`}</div></div>`;
   }).join("");
   return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn."}</div>`);
 }
@@ -185,7 +186,7 @@ function gridFor(d, mine, pass) {
   const days = [];
   for (const s of slots) { const last = days.at(-1); if (last && last.date === s.date) last.n++; else days.push({ date: s.date, n: 1 }); }
   const rowDate = days.map((g) => `<th colspan="${g.n}" class="date"><b>${esc(dowOf(g.date))}</b><br>${dmOf(g.date)}</th>`).join("");
-  const rowCa = slots.map((s) => `<th>Ca ${s.ca}<br><small>${caInfo(s.ca).start}</small></th>`).join("");
+  const rowCa = slots.map((s) => `<th class="${s.vanDap ? "vd" : ""}">Ca ${s.ca}<br><small>${s.vanDap ? "Vấn đáp" : caInfo(s.ca).start}</small></th>`).join("");
   const rowKn = slots.map((s) => `<th title="${esc(s.mon || "")}">${esc(khoaTxt(s))}<br><small>${esc(nganhTxt(s))}</small></th>`).join("");
   const rowLeft = slots.map((s) => { const need = totalNeed(s), taken = totalTaken(regs, s.id), left = need - taken; return `<th class="${!need ? "na" : left > 0 ? "okc" : "bad"}">${!need ? "–" : `${taken}/${need}`}</th>`; }).join("");
   const meRow = S.roster.find((r) => r.email === S.me.email) || { name: S.me.name, to: S.me.to };
@@ -199,7 +200,7 @@ function gridFor(d, mine, pass) {
     if (S.pending[s.id] === "cancel") return `<td><span class="cell na pending" title="Đang xử lý…">…</span></td>`;
     if (has) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi hoặc huỷ ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
     const why = reason(s, cnts);
-    return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
+    return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : s.vanDap ? "VĐ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
   const others = S.roster.filter((r) => r.email !== S.me.email).map((r) =>
     `<tr class="other"><th class="name">${esc(r.name)}<small>${esc(TO_SHORT[r.to] || "")}</small></th>${slots.map((s) => {
@@ -251,6 +252,7 @@ async function cancel(s, confirmed = false) {
 
 /** Huỷ được khi: đợt chưa qua hạn chót đăng ký và còn ít nhất 48 giờ trước ca. Trả lý do nếu không huỷ được. */
 function cancelBlock(s) {
+  if (s.vanDap) return "Đây là môn vấn đáp, bạn cần tham gia để đủ số lượng, hoặc bạn có thể đổi với giảng viên khác.";
   if (!isRegOpen(S.dots.find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người gác thay (đổi ca).";
   if (hoursToStart(s) < 48) return "Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người gác thay (đổi ca).";
   return "";
@@ -258,12 +260,8 @@ function cancelBlock(s) {
 function hoursToStart(s) {
   return (new Date(`${s.date}T${caInfo(s.ca).start}:00+07:00`).getTime() - Date.now()) / 3600000;
 }
-function shiftActions(s) {
-  const canCancel = !cancelBlock(s);
-  return `<div class="shift-actions"><button class="primary sm" data-exchange="${esc(s.id)}">Đổi</button><button class="danger sm" data-cancel="${esc(s.id)}" ${canCancel ? "" : `disabled title="${esc(cancelBlock(s))}"`}>Huỷ</button></div>`;
-}
 function shiftMessage(error) {
-  return ({ cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
+  return ({ vandap: "Ca vấn đáp do tổ trưởng phân công, không tự đăng ký được.", vandap_cancel: "Ca vấn đáp không huỷ được, chỉ đổi người gác.", cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
 }
 async function shiftRequest(payload) {
   if (!scriptUrl) return { ok: false, error: "Chưa cấu hình Apps Script." };
@@ -285,12 +283,13 @@ function shiftDialog(s) {
       <button type="button" class="aw-od-x" id="sdClose" aria-label="Đóng">✕</button>
       <h2 id="sdTitle">Ca gác của bạn</h2>
       <p class="aw-od-sub"><b>${esc(fmtLong(s.date))}</b><br>Ca ${s.ca} · bắt đầu ${ci.start} (có mặt ${ci.arrive})</p>
+      ${s.vanDap ? `<div class="warnbox">Đây là môn <b>vấn đáp</b>, bạn cần tham gia để đủ số lượng, hoặc bạn có thể đổi với giảng viên khác.</div>` : ""}
       <div class="sd-block"><b>Nhờ người khác gác thay</b>
         ${choices.length ? `<select class="sel field" id="sdWho"><option value="">Chọn giảng viên…</option>${choices.map((t) => `<option value="${esc(t.email)}">${esc(t.name)} (${esc(TO_SHORT[t.to] || "")})</option>`).join("")}</select>
         <button type="button" class="primary wide" id="sdSwap" disabled>Đổi ca cho người này</button>` : `<p class="small">Chưa có giảng viên nào rảnh vào giờ này.</p>`}</div>
-      <div class="sd-block"><b>Không gác ca này nữa</b>
+      ${s.vanDap ? "" : `<div class="sd-block"><b>Không gác ca này nữa</b>
         <button type="button" class="danger wide" id="sdCancel" ${canCancel ? "" : "disabled"}>Huỷ ca này</button>
-        ${canCancel ? "" : `<p class="small">${esc(block)}</p>`}</div>
+        ${canCancel ? "" : `<p class="small">${esc(block)}</p>`}</div>`}
     </div>`;
     document.body.appendChild(bg);
     const done = (v) => { document.removeEventListener("keydown", onKey); bg.remove(); resolve(v); };
@@ -300,7 +299,7 @@ function shiftDialog(s) {
     bg.querySelector("#sdClose").onclick = () => done(null);
     const who = bg.querySelector("#sdWho"), swap = bg.querySelector("#sdSwap");
     if (who) { who.onchange = () => (swap.disabled = !who.value); swap.onclick = () => done({ mode: "exchange", email: who.value }); }
-    bg.querySelector("#sdCancel").onclick = () => done({ mode: "cancel" });
+    bg.querySelector("#sdCancel")?.addEventListener("click", () => done({ mode: "cancel" }));
     bg.querySelector("#sdClose").focus();
   });
 }

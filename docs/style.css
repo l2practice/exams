@@ -508,3 +508,5 @@ button svg{width:18px;height:18px;flex:none}
 @media(max-width:860px){.subnav{display:flex;flex-wrap:wrap}.subnav button{flex:1 1 30%}}
 .cell.ghost{border:1.5px dashed var(--line);color:var(--ink-3);background:transparent;opacity:.6}.cell.ghost:hover{opacity:1;color:var(--p);border-color:var(--p)}.cell.xbtn{background:var(--soft);color:var(--ink-2);font-weight:700}
 .steps{margin:6px 0 14px;padding-left:22px;line-height:1.7}.steps b{color:var(--p-hv)}
+table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
+.vd-check{margin-top:12px;padding:10px 12px;border:1px dashed var(--warn);border-radius:10px;background:var(--warn-bg)}

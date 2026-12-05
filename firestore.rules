@@ -82,7 +82,8 @@ service cloud.firestore {
         && needCreateOk(request.resource.data.need);
       allow update: if isTeacher() && isManager()
         && dotEditable(resource.data.dotId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap'])
+        && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && needUpdateOk(request.resource.data.need, resource.data.need);
       allow delete: if false;
     }

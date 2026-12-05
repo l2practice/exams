@@ -759,6 +759,7 @@ function changeShift(req) {
     if (windowError) return shiftError(windowError);
     const dot = readDoc('dots/' + slot.dotId);
     if (!dot) return shiftError('dot');
+    if (slot.vanDap && mode !== 'exchange') return shiftError(mode === 'cancel' ? 'vandap_cancel' : 'vandap');   // ca vấn đáp: tổ trưởng phân công, GV chỉ đổi người gác
     if (mode === 'cancel' && dot.deadline && new Date(dot.deadline).getTime() <= Date.now()) return shiftError('cancel_closed');   // sau hạn chót chỉ được đổi ca
 
     if (mode === 'register') {
