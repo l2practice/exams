@@ -819,15 +819,16 @@ function syncDown(ma) {
 function backupAll() {
   const cfg = getCfg(true), ss = SpreadsheetApp.getActive(), at = Utilities.formatDate(new Date(), TZ, 'HH:mm dd/MM/yyyy');
   const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc), slots = new Map(fsList('slots').map((s) => [s._id, s]));
-  const dots = [...new Set(regs.map((r) => r.dotId))];
+  const dots = [...new Set(regs.map((r) => r.dotId))], byEmail = new Map(readTeachers().map((x) => [x.email, x]));   // tổ thật của GV lấy từ tab GiaoVien
   dots.forEach((ma) => {
     const list = regs.filter((r) => r.dotId === ma).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || String(a.name).localeCompare(String(b.name), 'vi'));
     const sh = ss.getSheetByName(TAB.REG + ma) || ss.insertSheet(TAB.REG + ma);
     sh.clear();
     sh.getRange(1, 1).setValue(`Sao lưu từ Firebase lúc ${at} – chỉ để dự phòng, sửa ở đây không thay đổi ứng dụng`).setFontStyle('italic');
-    sh.getRange(2, 1, 1, 8).setValues([['Ngày', 'Ca', 'Khoá - Ngành', 'Môn', 'Họ tên', 'Email', 'Tổ (chỉ tiêu)', 'Đăng ký lúc']]).setFontWeight('bold');
-    const rows = list.map((r) => { const s = slots.get(r.slotId) || {}; return [isoToVN(r.date), r.ca, s.date ? slotWho(s) : '', s.mon || '', r.name, r.email, TO_LABEL[r.to] || r.to, r.createdAt || '']; });
-    if (rows.length) sh.getRange(3, 1, rows.length, 8).setValues(rows);
+    sh.getRange(2, 1, 1, 9).setValues([['Ngày', 'Ca', 'Khoá - Ngành', 'Môn', 'Họ tên', 'Email', 'Tổ của GV', 'Tính vào chỉ tiêu tổ', 'Đăng ký lúc']]).setFontWeight('bold');
+    const rows = list.map((r) => { const s = slots.get(r.slotId) || {}, home = (byEmail.get(r.email) || {}).to || r.homeTo;
+      return [isoToVN(r.date), r.ca, s.date ? slotWho(s) : '', s.mon || '', r.name, r.email, TO_LABEL[home] || home || '', TO_LABEL[r.to] || r.to, r.createdAt || '']; });
+    if (rows.length) sh.getRange(3, 1, rows.length, 9).setValues(rows);
   });
   const ch = fsQuery('changes', 'namHoc', cfg.namHoc).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const sh = ss.getSheetByName('SaoLuu_DoiGioGiang') || ss.insertSheet('SaoLuu_DoiGioGiang');
