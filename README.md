@@ -132,7 +132,7 @@ Chưa vào được thì chạy menu **Gác thi → Kiểm tra đăng nhập c�
 - Danh sách khóa tự tăng một khóa (ví dụ 13–16 thành 14–17), cùng với khóa năm nhất. Tổ trưởng xác nhận trong hộp thoại trước khi chốt.
 
 ## 5. Mail
-- **Nhắc lịch:** gửi khi ca còn ≤ `nhacTruocGio` (mặc định 18) giờ tới giờ **có mặt**. Giờ bắt đầu nổi bật, giờ có mặt ghi nhỏ. Người gửi hiển thị là **tổ trưởng của GV đó** (tên "Họ tên – Tổ trưởng …") và GV bấm *Trả lời* là gửi tới tổ trưởng; địa chỉ gửi thật vẫn là tài khoản chạy script.
+- **Nhắc lịch:** gửi một thư lúc `nhacLuc` (mặc định 19:30, tab CauHinh) tối hôm trước ngày gác thi, gộp mọi ca của ngày hôm sau. Cài bằng menu *Gác thi → Cài lịch gửi mail nhắc*.
 - **Quên mật khẩu:** web gọi Apps Script, script đặt mật khẩu ngẫu nhiên mới trong Firebase và gửi tới đúng email đó (tối đa 1 lần/10 phút cho mỗi email, 80 thư/ngày). Luôn báo "đã gửi" dù email có trong danh sách hay không để không lộ danh sách GV.
 - Gmail thường giới hạn ~100 thư/ngày (Workspace ~1.500).
 

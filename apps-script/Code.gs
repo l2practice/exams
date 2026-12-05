@@ -61,7 +61,7 @@ function setupSheets() {
       ['coSo', 'cơ sở 1', 'Địa điểm coi thi (in trên mẫu và trong mail)'],
       ['khoaHopLe', '13,14,15,16', 'Các khoá đang học (hiện trong form thêm ca trên web)'],
       ['khoaNam1', '16', 'Khoá đang học năm 1 (16 → năm 1, 15 → năm 2…)'],
-      ['nhacTruocGio', '18', 'Gửi mail nhắc trước giờ CÓ MẶT bao nhiêu giờ'],
+      ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
       ['tenNguoiGui', 'Khoa Ngoại ngữ - ĐH Đồng Nai', 'Tên hiển thị khi gửi mail (nếu GV chưa có tổ trưởng)'],
       ['webUrl', '', 'Link web đăng ký (nút trong mail)'],
     ];
@@ -108,7 +108,8 @@ function getCfg(fresh) {
   sh.getDataRange().getValues().slice(1).forEach((r) => { if (r[0]) o[String(r[0]).trim()] = r[1]; });
   o.khoaHopLe = String(o.khoaHopLe || '13,14,15,16');
   o.toiThieu = Number(o.toiThieu || 20);
-  o.nhacTruocGio = Number(o.nhacTruocGio || 18);
+  const nl = String(hhmm(o.nhacLuc)).match(/^(\d{1,2})[:hH](\d{2})$/);
+  o.nhacLuc = nl ? `${nl[1].padStart(2, '0')}:${nl[2]}` : '19:30';                // so sánh dạng HH:mm
   o.namHoc = String(o.namHoc);
   o.geminiModel = String(o.geminiModel || 'gemini-2.5-flash');          // đổi trong CauHinh nếu Google đã ngừng model này
   o.FIREBASE_API_KEY = String(o.FIREBASE_API_KEY || 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM'); // khoá Web của Firebase (công khai), dùng để kiểm tra phiên đăng nhập
@@ -1009,8 +1010,10 @@ function buildReminder(cfg, name, items, stat, sender) {
 
 function installTriggers() {
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'sendReminders').forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('sendReminders').timeBased().everyHours(1).create();
-  SpreadsheetApp.getActive().toast('Đã cài: kiểm tra mỗi giờ và gửi mail nhắc.');
+  const [h, m] = getCfg().nhacLuc.split(':').map(Number);
+  ScriptApp.newTrigger('sendReminders').timeBased().everyDays(1).atHour(h).nearMinute(m).create();   // gửi đúng giờ nhacLuc (Google lệch tối đa ±15 phút)
+  ScriptApp.newTrigger('sendReminders').timeBased().everyHours(1).create();                           // bắt kịp người đăng ký muộn + nhắc tổ trưởng trước hạn chót
+  SpreadsheetApp.getActive().toast(`Đã cài: gửi mail nhắc lúc ${getCfg().nhacLuc} tối hôm trước (gộp các ca của ngày hôm sau).`);
 }
 
 /** Chạy mỗi giờ: ca nào còn ≤ N giờ nữa tới giờ CÓ MẶT (và chưa nhắc) → gửi mail, gộp các ca của cùng 1 GV vào 1 thư. Người gửi hiển thị là TỔ TRƯỞNG của GV đó. */
@@ -1020,7 +1023,10 @@ function sendReminders() {
   const log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
   if (log.getLastRow() < 1) log.appendRow(['Khoá', 'Gửi lúc', 'Email']);
   const sent = new Set(log.getLastRow() > 1 ? log.getRange(2, 1, log.getLastRow() - 1, 1).getValues().map((r) => r[0]) : []);
-  const now = Date.now(), limit = cfg.nhacTruocGio * 3600000;
+  // Nhắc một lần lúc nhacLuc (mặc định 19:30) tối hôm trước, gộp mọi ca của ngày hôm sau; lượt chạy sau đó vẫn bắt kịp người đăng ký muộn
+  const now = Date.now(), nowHm = Utilities.formatDate(new Date(), TZ, 'HH:mm'), tomorrow = Utilities.formatDate(new Date(now + 86400000), TZ, 'yyyy-MM-dd');
+  const [lh, lm] = cfg.nhacLuc.split(':').map(Number), early = Math.max(0, lh * 60 + lm - 15);   // lịch chạy của Google lệch ±15 phút
+  const due = nowHm >= `${String(Math.floor(early / 60)).padStart(2, '0')}:${String(early % 60).padStart(2, '0')}`;
 
   const allRegs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc);
   const yearCount = {}; allRegs.forEach((r) => (yearCount[r.email] = (yearCount[r.email] || 0) + 1));
@@ -1033,8 +1039,7 @@ function sendReminders() {
   const perUser = {};
   allRegs.forEach((r) => {
     const s = slotMap[r.slotId]; if (!s) return;
-    const left = arriveDate(cfg, s.date, s.ca).getTime() - now;
-    if (left <= 0 || left > limit || sent.has(r.slotId + '|' + r.email)) return;
+    if (!due || s.date !== tomorrow || sent.has(r.slotId + '|' + r.email)) return;
     (perUser[r.email] = perUser[r.email] || { name: r.name, items: [] }).items.push({ s, key: r.slotId + '|' + r.email, arrive: cfg.ca[s.ca].arrive, start: cfg.ca[s.ca].start });
   });
 
