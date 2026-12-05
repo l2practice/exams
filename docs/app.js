@@ -46,6 +46,7 @@ const authMsg = (code) => ({
   "auth/weak-password": "Mật khẩu mới quá ngắn (tối thiểu 6 ký tự).",
   "auth/operation-not-allowed": "Đăng nhập bằng email/mật khẩu chưa được bật trong Firebase. Hãy báo quản trị viên (Authentication → Sign-in method → Email/Password).",
   "auth/requires-recent-login": "Hãy đăng xuất, đăng nhập lại rồi đổi mật khẩu.",
+  "auth/unauthorized-domain": `Tên miền "${location.hostname}" chưa được cho phép. Quản trị viên vào Firebase → Authentication → Settings → Authorized domains, thêm đúng "${location.hostname}".`,
 }[code] || "Có lỗi xảy ra, hãy thử lại. (" + code + ")");
 
 function show(id) {
