@@ -979,7 +979,7 @@ function buildReminder(cfg, name, items, stat, sender) {
     ? `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}, còn thiếu <b>${short}</b> ca.`
     : `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}: đã đủ định mức.`;
   const button = cfg.webUrl
-    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch của tôi</a></td></tr>` : '';
+    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch gác thi</a></td></tr>` : '';
 
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
