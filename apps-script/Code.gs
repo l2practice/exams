@@ -40,6 +40,8 @@ function onOpen() {
     .addItem('Kiểm tra đăng nhập của một email…', 'menuCheckLogin')
     .addItem('Gửi thử mail nhắc cho tôi', 'menuTestMail')
     .addItem('Cài lịch gửi mail nhắc (mỗi giờ)', 'installTriggers')
+    .addItem('Cài sao lưu dữ liệu về Sheet (3 giờ/lần)', 'installBackup')
+    .addItem('Sao lưu ngay', 'menuBackupNow')
     .addItem('Tạo / cập nhật các tab cố định', 'setupSheets')
     .addToUi();
 }
@@ -98,6 +100,8 @@ const hhmm = (v) => (v instanceof Date ? Utilities.formatDate(v, TZ, 'HH:mm') : 
 let CFG_MEMO = null;                                                            // đọc tab CauHinh một lần mỗi lượt chạy (trước đây mỗi lệnh Firestore lại đọc lại Sheet)
 function getCfg(fresh) {
   if (CFG_MEMO && !fresh) return CFG_MEMO;
+  const cache = CacheService.getScriptCache(), hit = !fresh && cache.get('cfg');   // nhớ 10 phút: lượt bấm của GV không phải đọc Sheet
+  if (hit) return (CFG_MEMO = JSON.parse(hit));
   const sh = SpreadsheetApp.getActive().getSheetByName(SH.CFG);
   if (!sh) throw new Error('Chưa có tab CauHinh. Chạy menu "Tạo các tab cố định".');
   const o = {};
@@ -110,6 +114,7 @@ function getCfg(fresh) {
   o.FIREBASE_API_KEY = String(o.FIREBASE_API_KEY || 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM'); // khoá Web của Firebase (công khai), dùng để kiểm tra phiên đăng nhập
   o.ca = {};
   [1, 2, 3, 4].forEach((c) => (o.ca[c] = { start: hhmm(o[`ca${c}_batDau`]) || CA_DEFAULT[c][0], arrive: hhmm(o[`ca${c}_coMat`]) || CA_DEFAULT[c][1] }));
+  try { cache.put('cfg', JSON.stringify(o), 600); } catch (e) { /* bỏ qua */ }
   return (CFG_MEMO = o);
 }
 
@@ -269,6 +274,7 @@ function removeAutoSync(quiet) {
   if (quiet !== true) { logSync('TẮT', 'Đã tắt tự động đồng bộ.'); SpreadsheetApp.getActive().toast('Đã tắt tự động đồng bộ.', 'Gác thi', 5); }
 }
 function onSheetEdit(e) {
+  CacheService.getScriptCache().remove('cfg');                                 // sửa sheet (kể cả CauHinh): bỏ cấu hình đã nhớ
   try {
     const name = e && e.range && e.range.getSheet().getName();
     if ([SH.GV, SH.DOT, SH.CFG].indexOf(name) >= 0) scheduleAutoSync();
@@ -381,6 +387,7 @@ function syncUp(opts) {
   return { dots: dots.length, teachers: teachers.length, acct, removed, skipped: badT.map((t) => t.email || t.name || '(dòng trống tên)') };
 }
 function menuSyncUp() {
+  CacheService.getScriptCache().remove('cfg');                                 // vừa sửa CauHinh thì áp dụng ngay
   const r = syncUp(), a = r.acct;
   SpreadsheetApp.getUi().alert(`Đã đồng bộ ${r.dots} đợt thi và ${r.teachers} giảng viên lên Firebase.\nTài khoản đăng nhập: tạo mới ${a.created}, đã có ${a.existing}.` +
     (r.removed.length ? `\nĐã gỡ ${r.removed.length} giảng viên không còn trong sheet: ${r.removed.join(', ')}.` : '') +
@@ -801,6 +808,37 @@ function syncDown(ma) {
   sh.getRange(1, 1, 1, 7).setValues([['Mã ca', 'Ngày', 'Ca', 'Email', 'Họ tên', 'Tổ', 'Đăng ký lúc']]).setFontWeight('bold');
   if (rows.length) sh.getRange(2, 1, rows.length, 7).setValues(rows);
   return regs;
+}
+
+// ---------------------------------------------------------------- Sao lưu Firebase -> Sheet (3 giờ/lần)
+/** Firebase là nơi lưu chính; Sheet chỉ là bản sao lưu: mỗi đợt một tab DangKy_<mã đợt>, cộng tab SaoLuu_DoiGioGiang. */
+function backupAll() {
+  const cfg = getCfg(true), ss = SpreadsheetApp.getActive(), at = Utilities.formatDate(new Date(), TZ, 'HH:mm dd/MM/yyyy');
+  const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc), slots = new Map(fsList('slots').map((s) => [s._id, s]));
+  const dots = [...new Set(regs.map((r) => r.dotId))];
+  dots.forEach((ma) => {
+    const list = regs.filter((r) => r.dotId === ma).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || String(a.name).localeCompare(String(b.name), 'vi'));
+    const sh = ss.getSheetByName(TAB.REG + ma) || ss.insertSheet(TAB.REG + ma);
+    sh.clear();
+    sh.getRange(1, 1).setValue(`Sao lưu từ Firebase lúc ${at} – chỉ để dự phòng, sửa ở đây không thay đổi ứng dụng`).setFontStyle('italic');
+    sh.getRange(2, 1, 1, 8).setValues([['Ngày', 'Ca', 'Khoá - Ngành', 'Môn', 'Họ tên', 'Email', 'Tổ (chỉ tiêu)', 'Đăng ký lúc']]).setFontWeight('bold');
+    const rows = list.map((r) => { const s = slots.get(r.slotId) || {}; return [isoToVN(r.date), r.ca, s.date ? slotWho(s) : '', s.mon || '', r.name, r.email, TO_LABEL[r.to] || r.to, r.createdAt || '']; });
+    if (rows.length) sh.getRange(3, 1, rows.length, 8).setValues(rows);
+  });
+  const ch = fsQuery('changes', 'namHoc', cfg.namHoc).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const sh = ss.getSheetByName('SaoLuu_DoiGioGiang') || ss.insertSheet('SaoLuu_DoiGioGiang');
+  sh.clear();
+  sh.getRange(1, 1).setValue(`Sao lưu từ Firebase lúc ${at}`).setFontStyle('italic');
+  sh.getRange(2, 1, 1, 12).setValues([['Ghi lúc', 'Họ tên', 'Loại', 'Nội dung', 'Học phần', 'Lớp', 'Tiết', 'Phòng', 'Ngày', 'Đến ngày', 'Lý do', 'Dạy bù']]).setFontWeight('bold');
+  if (ch.length) sh.getRange(3, 1, ch.length, 12).setValues(ch.map((c) => [c.createdAt || '', c.name, c.type, c.chiTiet || '', c.hocPhan, c.lop, c.tiet, c.phong || '', c.ngay, c.denNgay || '', c.lyDo || '', c.buBaoSau ? 'Báo sau' : (c.buNgay || '')]));
+  return { dots: dots.length, regs: regs.length, changes: ch.length };
+}
+function menuBackupNow() { const r = backupAll(); SpreadsheetApp.getUi().alert(`Đã sao lưu ${r.regs} lượt đăng ký của ${r.dots} đợt và ${r.changes} ghi nhận đổi giờ giảng.`); }
+function installBackup() {
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'backupAll').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('backupAll').timeBased().everyHours(3).create();
+  const r = backupAll();
+  SpreadsheetApp.getUi().alert(`Đã cài sao lưu tự động 3 giờ/lần và sao lưu ngay: ${r.regs} lượt đăng ký của ${r.dots} đợt, ${r.changes} ghi nhận đổi giờ giảng.`);
 }
 
 // ---------------------------------------------------------------- Xuất MẪU
