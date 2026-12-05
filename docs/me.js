@@ -228,10 +228,10 @@ const posRows = (s) => {
 async function register(s) {
   const ci = caInfo(s.ca), total = totalNeed(s), taken = totalTaken(S.regsBy[s.dotId], s.id);
   if (!(await ask({ title: "Xác nhận đăng ký", text: "Bạn có chắc chắn muốn đăng ký ca thi sau không?", ok: "Đăng ký", cancel: "Huỷ", ic: "calendarCheck", warn: warnText(s),
-    rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · bắt đầu ${ci.start}`], ["Có mặt tại HĐ thi", ci.arrive], ["Khoá - Ngành", slotWho(s)], ["Môn", s.mon || ""], ["Số người", `${taken}/${total} · ưu tiên chỗ của tổ ${TO_SHORT[S.me.to]}`], ...posRows(s)] }))) return;
+    rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · bắt đầu ${ci.start}`], ["Có mặt tại HĐ thi", ci.arrive], ["Khoá - Ngành", slotWho(s)], ["Môn", s.mon || ""], ["Số người", `${taken}/${total}`], ...posRows(s)] }))) return;
   S.pending[s.id] = "reg"; S.render();                                      // hiện ✔ ngay, máy chủ xử lý ngầm
   const result = await shiftRequest({ mode: "register", slotId: s.id });
-  if (result.ok) toast(result.bucket === S.me.to ? "Đã đăng ký ca thi." : `Đã đăng ký (gác chéo, bổ sung chỉ tiêu tổ ${TO_SHORT[result.bucket]}).`);
+  if (result.ok) toast("Đã đăng ký ca thi.");
   else { delete S.pending[s.id]; S.render(); toast("Chưa đăng ký được: " + shiftMessage(result.error)); }
 }
 
@@ -326,7 +326,7 @@ async function assignOne(el, mode) {
     const res = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({ action: "assign", idToken: await auth.currentUser.getIdToken(), mode, items: [{ slotId: s.id, email: el.dataset.email }] }) });
     const j = await res.json(), why = j.skipped?.[0]?.why;
-    toast(j.ok && j.done ? (add ? "Đã ghi ca." : "Đã xoá ca.") : "Chưa làm được: " + ({ full: "ca đã đủ chỉ tiêu tổ bạn", overlap: "GV đã có ca trùng giờ", already: "GV đã có ca này", forbidden: "ngoài quyền của bạn", registration: "GV không có ca này" }[why] || j.error || "lỗi"));
+    toast(j.ok && j.done ? (add ? "Đã ghi ca." : "Đã xoá ca.") : "Chưa làm được: " + ({ full: "ca đã đủ người", overlap: "GV đã có ca trùng giờ", already: "GV đã có ca này", forbidden: "ngoài quyền của bạn", registration: "GV không có ca này" }[why] || j.error || "lỗi"));
   } catch { toast("Lỗi mạng, thử lại."); }
   delete S.pending[key]; S.render();
 }

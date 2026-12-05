@@ -45,13 +45,9 @@ function missingHtml() {
     if (statusOf(d) === "DONG") continue;
     const regs = S.regsBy[d.id] || [];
     for (const s of visibleSlots(d.id)) {
-      const miss = [];
-      for (const t of tos) {
-        const n = needOf(s, t); if (!n) continue;
-        const c = regs.filter((r) => r.slotId === s.id && r.to === t).length;
-        if (c < n) miss.push(`${TO_SHORT[t]} thiếu ${n - c}`);
-      }
-      if (miss.length) rows.push({ d, s, miss });
+      if (!tos.some((t) => needOf(s, t) > 0)) continue;                          // ca do tổ mình nhập; thiếu người tính chung cả ca
+      const n = needOf(s, 1) + needOf(s, 2) + needOf(s, 3), c = regs.filter((r) => r.slotId === s.id).length;
+      if (c < n) rows.push({ d, s, miss: [`thiếu ${n - c}/${n}`] });
     }
   }
   rows.sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
@@ -104,7 +100,7 @@ export function newsHtml() {
     const [cls, v] = verb[n.type] || ["", n.type];
     html += `<div class="news"><span class="small">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>
       <div><b>${esc(n.name)}</b> <span class="pill ${cls}">${v}</span>${n.type === "exchange" ? ` <b>${esc(n.toName)}</b>` : ""}
-      <div class="small">${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · chỉ tiêu tổ ${esc(TO_SHORT[n.bucket] || "")}</div></div></div>`;
+      <div class="small">${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div></div></div>`;
   }
   return `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
 }
@@ -224,6 +220,7 @@ const readForm = () => {
     cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
 };
 
+// số người đang giữ chỗ thuộc phần số lượng tổ t nhập (dùng để không giảm số cần xuống dưới số chỗ đã có người)
 const takenOf = (dotId, id, t) => (S.regsBy[dotId] || []).filter((r) => r.slotId === id && r.to === t).length;
 
 /** Từ danh sách ca {date,ca,khoa,nganh,mon} tính trước sẽ tạo mới / cập nhật những ca nào. Dùng chung cho nhập tay và quét ảnh. */
@@ -520,7 +517,7 @@ async function runAssign() {
   try {
     const j = await post("assign", { mode: "add", items });
     if (!j.ok) throw new Error(j.error);
-    const why = { full: "ca đã đủ chỉ tiêu", overlap: "trùng giờ", already: "đã có sẵn", forbidden: "ngoài quyền", slot: "chưa có ca", teacher: "không thuộc tổ nào" };
+    const why = { full: "ca đã đủ người", overlap: "trùng giờ", already: "đã có sẵn", forbidden: "ngoài quyền", slot: "chưa có ca", teacher: "không thuộc tổ nào" };
     const sk = {}; (j.skipped || []).forEach((s) => (sk[s.why] = (sk[s.why] || 0) + 1));
     $("assignBox").innerHTML = `<div class="card assignbox"><h2>✔ Đã ghi ${j.done} ca cho giảng viên</h2>${Object.keys(sk).length ? `<p>Bỏ qua: ${Object.entries(sk).map(([k, v]) => `${v} ca (${why[k] || k})`).join(", ")}.</p>` : ""}
       ${unknown ? `<div class="warnbox">Không có trong danh sách giảng viên: ${esc(unknown)}.</div>` : ""}<p class="small">Xem ở trang <b>Đăng ký ca thi</b>.</p></div>`;
@@ -569,10 +566,11 @@ export function refreshAddList() {
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
   const rows = slots.map((s) => `<tr>
     <td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}</td><td>${esc(s.mon || "")}</td>
-    ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> <span class="small">đã ĐK ${takenOf(dotId, s.id, t)}</span></td>`).join("")}
+    ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
+    <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
-  box.innerHTML = `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th></th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="${5 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
+  box.innerHTML = `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="${6 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
 }
 
 /** Refresh the current-year exam-period dropdown after a leader creates a new period. */

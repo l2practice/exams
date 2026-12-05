@@ -513,10 +513,10 @@ function endAcademicYear(req) {
     if (summary.length) sumSheet.getRange(5, 1, summary.length, 8).setValues(summary);
     sumSheet.setFrozenRows(4); sumSheet.autoResizeColumns(1, 8);
     const detail = report.insertSheet('Chi tiết ca');
-    detail.getRange(1, 1, 1, 10).setValues([['Ngày', 'Ca', 'Khóa', 'Ngành', 'Môn thi', 'Đợt thi', 'Email', 'Họ tên', 'Tổ chỉ tiêu', 'Năm học']]).setFontWeight('bold');
+    detail.getRange(1, 1, 1, 10).setValues([['Ngày', 'Ca', 'Khóa', 'Ngành', 'Môn thi', 'Đợt thi', 'Email', 'Họ tên', 'Tổ', 'Năm học']]).setFontWeight('bold');
     const detailRows = regs.map((r) => {
       const s = slots.get(r.slotId) || {}, d = dots.get(r.dotId) || {};
-      return [r.date || '', r.ca || '', s.khoa || '', (String(s.nganh || '').indexOf('KHAC') === 0 ? s.donVi : s.nganh) || '', s.mon || '', d.name || r.dotId || '', r.email || '', r.name || '', TO_LABEL[r.to] || r.to || '', year];
+      return [r.date || '', r.ca || '', s.khoa || '', (String(s.nganh || '').indexOf('KHAC') === 0 ? s.donVi : s.nganh) || '', s.mon || '', d.name || r.dotId || '', r.email || '', r.name || '', TO_LABEL[r.homeTo || r.to] || '', year];
     }).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || Number(a[1]) - Number(b[1]));
     if (detailRows.length) detail.getRange(2, 1, detailRows.length, 10).setValues(detailRows);
     detail.setFrozenRows(1); detail.autoResizeColumns(1, 10);
@@ -686,7 +686,7 @@ function newsOp(type, slot, who, bucket, other) {
   return { path: `news/${at.getTime()}_${Math.random().toString(36).slice(2, 8)}`, data: { at, type, email: who.email || '', name: who.name || '',
     toName: other ? other.name : '', date: slot.date, ca: slot.ca, what: slotWho(slot), dotId: slot.dotId, bucket: Number(bucket), homeTo: Number(who.to || 0), namHoc: slot.namHoc } };
 }
-/** Chỗ trống trong ca: ưu tiên chỉ tiêu tổ nhà, hết thì sang tổ khác. Trả {bucket, k}; bucket = 0 là ca đã đủ. */
+/** Chỗ trống trong ca (số người cần của ca chia theo tổ đã nhập; GV nào cũng lấy được chỗ còn trống). Trả {bucket, k}; bucket = 0 là ca đã đủ. */
 function pickSeat(slot, regs, homeTo, onlyTo = 0) {
   for (const t of onlyTo ? [onlyTo] : [Number(homeTo), ...[1, 2, 3].filter((x) => x !== Number(homeTo))]) {
     const used = new Set(regs.filter((r) => r.slotId === slot._id && Number(r.to) === t).map((r) => Number(r.k)));
@@ -715,18 +715,18 @@ function assignShifts(req) {
       const skip = (why) => skipped.push({ slotId: it.slotId, email: it.email, why });
       if (!slot) return skip('slot');
       if (!who || ![1, 2, 3].includes(who.to)) return skip('teacher');
-      const faculty = me.admin || me.mod;                                         // tổ trưởng: ghi hộ bất kỳ GV, nhưng chỉ vào chỉ tiêu tổ mình
+      const faculty = me.admin || me.mod;                                         // ca tính cho từng GV, không có chỉ tiêu tổ: ghi vào bất kỳ chỗ trống nào
       const cur = regs.find((r) => r.slotId === slot._id && r.email === who.email);
       if (mode === 'remove') {
         if (!cur) return skip('registration');
-        if (!faculty && Number(cur.to) !== me.leadTo && who.to !== me.leadTo) return skip('forbidden');
+        if (!faculty && who.to !== me.leadTo && cur.addedBy !== me.email) return skip('forbidden');   // tổ trưởng: xoá ca của GV tổ mình hoặc ca chính mình đã ghi hộ
         ops.push({ delete: true, path: 'regs/' + cur._id }, { delete: true, path: 'claims/' + (cur.claimId || `${slot._id}_t${cur.to}_${cur.k}`) },
           newsOp('cancel', slot, Object.assign({ name: who.name + ` (do ${me.name} huỷ)` }, who), cur.to));
         regs.splice(regs.indexOf(cur), 1); done++; return;
       }
       if (cur) return skip('already');
       if (regs.some((r) => r.email === who.email && r.date === slot.date && Number(r.ca) === Number(slot.ca))) return skip('overlap');
-      const { bucket, k } = pickSeat(slot, regs, who.to, faculty ? 0 : me.leadTo);
+      const { bucket, k } = pickSeat(slot, regs, who.to);
       if (!bucket) return skip('full');
       const regId = shiftRegId(slot, who.email), claimId = `${slot._id}_t${bucket}_${k}`;
       const row = { slotId: slot._id, dotId: slot.dotId, namHoc: slot.namHoc, date: slot.date, ca: slot.ca, email: who.email, name: who.name, to: bucket, homeTo: who.to, k, claimId, createdAt: new Date(), addedBy: me.email };
@@ -825,10 +825,10 @@ function backupAll() {
     const sh = ss.getSheetByName(TAB.REG + ma) || ss.insertSheet(TAB.REG + ma);
     sh.clear();
     sh.getRange(1, 1).setValue(`Sao lưu từ Firebase lúc ${at} – chỉ để dự phòng, sửa ở đây không thay đổi ứng dụng`).setFontStyle('italic');
-    sh.getRange(2, 1, 1, 9).setValues([['Ngày', 'Ca', 'Khoá - Ngành', 'Môn', 'Họ tên', 'Email', 'Tổ của GV', 'Tính vào chỉ tiêu tổ', 'Đăng ký lúc']]).setFontWeight('bold');
+    sh.getRange(2, 1, 1, 8).setValues([['Ngày', 'Ca', 'Khoá - Ngành', 'Môn', 'Họ tên', 'Email', 'Tổ', 'Đăng ký lúc']]).setFontWeight('bold');
     const rows = list.map((r) => { const s = slots.get(r.slotId) || {}, home = (byEmail.get(r.email) || {}).to || r.homeTo;
-      return [isoToVN(r.date), r.ca, s.date ? slotWho(s) : '', s.mon || '', r.name, r.email, TO_LABEL[home] || home || '', TO_LABEL[r.to] || r.to, r.createdAt || '']; });
-    if (rows.length) sh.getRange(3, 1, rows.length, 9).setValues(rows);
+      return [isoToVN(r.date), r.ca, s.date ? slotWho(s) : '', s.mon || '', r.name, r.email, TO_LABEL[home] || home || '', r.createdAt || '']; });
+    if (rows.length) sh.getRange(3, 1, rows.length, 8).setValues(rows);
   });
   const ch = fsQuery('changes', 'namHoc', cfg.namHoc).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const sh = ss.getSheetByName('SaoLuu_DoiGioGiang') || ss.insertSheet('SaoLuu_DoiGioGiang');
@@ -1073,7 +1073,8 @@ function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
     [1, 2, 3].forEach((to) => {
       const key = `lead48|${d._id}|${to}`;
       if (sent.has(key)) return;
-      const short = slots.map((s) => ({ s, need: Number((s.need || {})['t' + to] || 0), got: allRegs.filter((r) => r.slotId === s._id && Number(r.to) === to).length }))
+      const short = slots.filter((s) => Number((s.need || {})['t' + to] || 0) > 0)       // ca do tổ này nhập, còn thiếu người (tính chung cả ca)
+        .map((s) => ({ s, need: ['t1', 't2', 't3'].reduce((a, k) => a + Number((s.need || {})[k] || 0), 0), got: allRegs.filter((r) => r.slotId === s._id).length }))
         .filter((x) => x.need > x.got).sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
       const leads = teachers.filter((t) => t.leadTo === to);
       if (!short.length || !leads.length) return;
