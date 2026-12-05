@@ -76,21 +76,24 @@ function setupSheets() {
   }
 
   const have = new Set(cfg.getRange(1, 1, Math.max(cfg.getLastRow(), 1), 1).getValues().map((r) => String(r[0]).trim()));
-  [['geminiModel', 'gemini-2.5-flash', 'Model Gemini dùng để quét lịch thi từ ảnh (khoá API dán ở Script Properties: GEMINI_API_KEY)'],
+  [['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
+   ['geminiModel', 'gemini-2.5-flash', 'Model Gemini dùng để quét lịch thi từ ảnh (khoá API dán ở Script Properties: GEMINI_API_KEY)'],
    ['FIREBASE_API_KEY', 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM', 'Khoá Web của Firebase (công khai) để kiểm tra người gọi chức năng quét']]
     .filter((r) => !have.has(r[0])).forEach((r) => cfg.appendRow(r));
 
   const gv = get(SH.GV);
   gv.getRange(1, 1, 1, 5).setValues([['Email', 'Họ tên', 'Tổ (1=SPA, 2=NNA, 3=Cơ bản)', 'Số ca đã gác trước khi dùng app (cộng dồn trong năm học)', 'Vai trò (tt1, tt2, tt3 = tổ trưởng; x = quản trị toàn khoa; trống = tổ viên)']]).setFontWeight('bold');
   gv.setFrozenRows(1);
-  gv.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1', '2', '3'], true).build());
-  gv.getRange('D2:D500').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).build());
-  gv.getRange('E2:E500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['tt1', 'tt2', 'tt3', 'x'], true).setAllowInvalid(false).build());
+  try {                                                                          // tab đã chuyển thành Bảng (Table) có cột định kiểu thì Google không cho đặt lại danh sách chọn: bỏ qua
+    gv.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1', '2', '3'], true).build());
+    gv.getRange('D2:D500').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).build());
+    gv.getRange('E2:E500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['tt1', 'tt2', 'tt3', 'x', 'mod'], true).setAllowInvalid(false).build());
+  } catch (e) { /* bỏ qua */ }
 
   const dot = get(SH.DOT);
   dot.getRange(1, 1, 1, DOT_HEADERS.length).setValues([DOT_HEADERS]).setFontWeight('bold');
   dot.setFrozenRows(1); dot.setColumnWidths(1, DOT_HEADERS.length, 170);
-  dot.getRange('D2:D100').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(DOT_STATUS, true).setAllowInvalid(false).build());
+  try { dot.getRange('D2:D100').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(DOT_STATUS, true).setAllowInvalid(false).build()); } catch (e) { /* bảng có cột định kiểu */ }
   dot.getRange('E2:E100').setNumberFormat('dd/MM/yyyy HH:mm');
   ss.toast('Đã tạo/cập nhật tab. Điền CauHinh và GiaoVien, rồi dùng "0. Tạo đợt thi mới".');
 }
