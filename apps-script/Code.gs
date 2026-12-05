@@ -95,7 +95,9 @@ function setupSheets() {
 
 const hhmm = (v) => (v instanceof Date ? Utilities.formatDate(v, TZ, 'HH:mm') : String(v || '').trim());
 
-function getCfg() {
+let CFG_MEMO = null;                                                            // đọc tab CauHinh một lần mỗi lượt chạy (trước đây mỗi lệnh Firestore lại đọc lại Sheet)
+function getCfg(fresh) {
+  if (CFG_MEMO && !fresh) return CFG_MEMO;
   const sh = SpreadsheetApp.getActive().getSheetByName(SH.CFG);
   if (!sh) throw new Error('Chưa có tab CauHinh. Chạy menu "Tạo các tab cố định".');
   const o = {};
@@ -108,7 +110,7 @@ function getCfg() {
   o.FIREBASE_API_KEY = String(o.FIREBASE_API_KEY || 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM'); // khoá Web của Firebase (công khai), dùng để kiểm tra phiên đăng nhập
   o.ca = {};
   [1, 2, 3, 4].forEach((c) => (o.ca[c] = { start: hhmm(o[`ca${c}_batDau`]) || CA_DEFAULT[c][0], arrive: hhmm(o[`ca${c}_coMat`]) || CA_DEFAULT[c][1] }));
-  return o;
+  return (CFG_MEMO = o);
 }
 
 // ---------------------------------------------------------------- Đợt thi
@@ -473,7 +475,7 @@ function endAcademicYear(req) {
   if (!leader) return { ok: false, error: 'forbidden' };
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    cfg = getCfg();
+    cfg = getCfg(true);
     const year = cfg.namHoc, nextYear = nextSchoolYear(year);
     if (String(req.namHoc || '') !== year) return { ok: false, error: 'year_changed' };
     const priorClose = readDoc('yearClosures/' + year);
@@ -632,6 +634,11 @@ function fsCommitOps(ops) {
     ? { delete: root + op.path }
     : { update: { name: root + op.path, fields: fields(op.data) }, updateMask: { fieldPaths: Object.keys(op.data) } }) });
 }
+/** Truy vấn một collection theo field == value (Firestore runQuery). */
+function fsQuery(col, field, value) {
+  const r = fsFetch(fsBase() + ':runQuery', 'post', { structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: fv(value) } } } });
+  return (r || []).filter((x) => x.document).map((x) => Object.assign({ _id: x.document.name.split('/').pop() }, fromFields(x.document.fields || {})));
+}
 function fsDelete(paths) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
   for (let i = 0; i < paths.length; i += 400) fsFetch(fsBase() + ':commit', 'post', { writes: paths.slice(i, i + 400).map((p) => ({ delete: root + p })) });
@@ -732,9 +739,9 @@ function changeShift(req) {
   try {
     const mode = String(req.mode || ''), slotIdReq = String(req.slotId || '');
     if (!['register', 'exchange', 'cancel'].includes(mode)) return shiftError('mode');
-    const slot = fsList('slots').find((s) => s._id === slotIdReq && s.active !== false);
-    if (!slot) return shiftError('slot');
-    const regs = fsList('regs');
+    const slot = slotIdReq && !/[\/]/.test(slotIdReq) ? readDoc('slots/' + slotIdReq) : null;
+    if (!slot || slot.active === false) return shiftError('slot');
+    const regs = fsQuery('regs', 'date', slot.date);                            // đủ cho: đăng ký của ca này, trùng giờ cùng ngày, người thay đã có ca trùng
     const current = regs.find((r) => r.slotId === slot._id && r.email === email);
     if (mode !== 'register' && !current) return shiftError('registration');
     const windowError = validateShiftWindow(slot, mode, cfg);
@@ -1056,12 +1063,16 @@ const SCAN_MAX_B64 = 7 * 1024 * 1024;
 /** Kiểm tra idToken của Firebase, trả email (chữ thường) hoặc null. */
 function verifyIdToken(idToken, cfg) {
   if (!idToken) return null;
+  const cache = CacheService.getScriptCache(), key = 'tok:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken)).slice(0, 40);
+  const hit = cache.get(key); if (hit) return hit;                              // mã đăng nhập Firebase sống 1 giờ; nhớ 50 phút để khỏi hỏi Google mỗi lần bấm
   const res = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(cfg.FIREBASE_API_KEY), {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify({ idToken }),
   });
   if (res.getResponseCode() >= 300) return null;
   const u = (JSON.parse(res.getContentText() || '{}').users || [])[0];
-  return u && u.emailVerified && u.email ? String(u.email).toLowerCase() : null;
+  const email = u && u.emailVerified && u.email ? String(u.email).toLowerCase() : null;
+  if (email) cache.put(key, email, 3000);
+  return email;
 }
 
 function buildScanPrompt(cfg, namHoc) {

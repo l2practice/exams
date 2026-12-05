@@ -268,7 +268,7 @@ function shiftMessage(error) {
 async function shiftRequest(payload) {
   if (!scriptUrl) return { ok: false, error: "Chưa cấu hình Apps Script." };
   try {
-    const idToken = await auth.currentUser.getIdToken(true);
+    const idToken = await auth.currentUser.getIdToken();   // dùng mã còn hạn, không bắt làm mới mỗi lần bấm
     const res = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "shift", idToken, ...payload }) });
     return await res.json();
   } catch { return { ok: false, error: "Lỗi mạng, vui lòng thử lại." }; }
