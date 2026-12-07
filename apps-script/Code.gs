@@ -1052,9 +1052,8 @@ function sendReminders() {
     const u = perUser[email], t = byEmail[email];
     u.items.sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
     const lead = t && leadBy[t.to];
-    const sender = lead && lead.email !== email
-      ? { name: lead.name, replyTo: lead.email }   // chỉ ghi tên, không ghi chức danh
-      : { name: cfg.tenNguoiGui };
+    const sender = { name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai' };   // tên người gửi luôn là khoa
+    if (lead && lead.email !== email) sender.replyTo = lead.email;                  // GV trả lời thư thì tới tổ trưởng tổ mình
     const mail = buildReminder(cfg, u.name, u.items, { total: (t ? t.prior : 0) + (yearCount[email] || 0), min: cfg.toiThieu }, sender);
     const opt = { to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: sender.name };
     if (sender.replyTo) opt.replyTo = sender.replyTo;
@@ -1095,8 +1094,8 @@ function menuTestMail() {
   if (!slots.length) throw new Error('Đợt này chưa có ca nào (tổ trưởng thêm ca trên web).');
   const items = slots.map((s) => ({ s, arrive: cfg.ca[s.ca].arrive, start: cfg.ca[s.ca].start }));
   const to = Session.getEffectiveUser().getEmail();
-  const mail = buildReminder(cfg, 'Nguyễn Văn A (thư thử)', items, { total: 14, min: cfg.toiThieu }, { name: 'Nguyễn Văn B', replyTo: to });
-  MailApp.sendEmail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: 'Nguyễn Văn B', replyTo: to });
+  const mail = buildReminder(cfg, 'Nguyễn Văn A (thư thử)', items, { total: 14, min: cfg.toiThieu }, { name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', replyTo: to });
+  MailApp.sendEmail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', replyTo: to });
   SpreadsheetApp.getUi().alert('Đã gửi mail thử tới ' + to);
 }
 
