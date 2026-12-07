@@ -15,7 +15,7 @@ const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
 const scopeLabel = () => (isFaculty() ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[S.me.leadTo]}`);
 
 // =====================================================================  1. Thống kê giảng viên
-function peopleStats() {
+export function peopleStats() {
   const min = S.cfg.minCa || 20, tos = manageTos(), today = todayIso();
   const by = {};
   S.dots.flatMap((d) => S.regsBy[d.id] || []).forEach((r) => (by[r.email] ||= []).push(r));

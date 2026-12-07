@@ -129,6 +129,15 @@ service cloud.firestore {
     // Tin hoạt động (đăng ký / huỷ / đổi ca) do Apps Script ghi; quản lý đọc
     match /news/{n} { allow read: if isManager(); allow write: if false; }
 
+    // Việc cần làm của quản trị (trang Quản trị khoa) — chỉ role x
+    match /tasks/{t} {
+      allow read, delete: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 300
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
+    }
+
     match /regs/{r} {
       allow read: if isTeacher();
       allow create, update, delete: if false;

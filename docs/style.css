@@ -510,3 +510,28 @@ button svg{width:18px;height:18px;flex:none}
 .steps{margin:6px 0 14px;padding-left:22px;line-height:1.7}.steps b{color:var(--p-hv)}
 table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
 .vd-check{margin-top:12px;padding:10px 12px;border:1px dashed var(--warn);border-radius:10px;background:var(--warn-bg)}
+
+/* ---- Trang Quản trị khoa (role x) — theo bố cục Tổng quan của My Department ---- */
+.ad-hero{border-radius:24px;padding:20px 24px;margin-bottom:16px;background:linear-gradient(90deg,var(--info-bg),#fff 50%,var(--p-lt))}
+.ad-hero p{color:var(--ink-2);font-size:1rem}
+.mods{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.mod{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;text-align:left;border-radius:18px;padding:14px 16px;min-height:0;font-weight:400}
+.mod:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.mod-h{display:flex;align-items:center;gap:8px;font-weight:700}.mod-h svg{width:20px;height:20px}
+.mod b{margin-top:8px;font-size:1rem;color:var(--ink)}
+.mod .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.7);overflow:hidden}.mod .bar i{display:block;height:100%;background:currentColor}
+.mod.pink{background:#FBE8EE;color:#B0426A}.mod.blue{background:var(--info-bg);color:var(--info)}.mod.violet{background:#EEE9FA;color:#6A4FB0}
+.mod.green{background:var(--ok-bg);color:var(--ok)}.mod.cream{background:var(--warn-bg);color:var(--warn)}.mod.peach{background:var(--org-bg);color:#A3602A}
+.ad-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:16px;align-items:start}
+.ad-day{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line-2)}.ad-day:first-of-type{border-top:0}
+.ad-date{font-size:.8rem;color:var(--ink-3);text-align:center}.ad-date b{display:block;font-size:1.15rem;color:var(--ink)}
+.ad-ev{font-size:.9rem;padding:6px 10px;border-radius:10px;margin-bottom:5px;border-left:4px solid}
+.ad-ev.ok{background:var(--ok-bg);border-color:var(--ok)}.ad-ev.warn{background:var(--warn-bg);border-color:var(--warn)}.ad-ev.info{background:var(--info-bg);border-color:var(--info)}.ad-ev.p{background:var(--p-lt);border-color:var(--p)}
+.ad-nav{display:flex;align-items:center}
+.ad-tasks{list-style:none;padding:0;margin:4px 0 10px}.ad-tasks li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 0}
+.strike{text-decoration:line-through}
+.ad-add{display:flex;gap:8px}.ad-add .field{flex:1;min-width:0}
+@media (max-width:1500px){.mods{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:1100px){.ad-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.mods{grid-template-columns:repeat(2,1fr)}}
+.warnc{color:var(--warn);font-weight:600}
