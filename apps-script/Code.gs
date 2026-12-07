@@ -76,7 +76,8 @@ function setupSheets() {
   }
 
   const have = new Set(cfg.getRange(1, 1, Math.max(cfg.getLastRow(), 1), 1).getValues().map((r) => String(r[0]).trim()));
-  [['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
+  [['guiTu', 'dnu.khoangoaingu@gmail.com', 'Địa chỉ gửi mail (phải thêm làm "Send mail as" trong Gmail của tài khoản chạy script)'],
+   ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
    ['geminiModel', 'gemini-2.5-flash', 'Model Gemini dùng để quét lịch thi từ ảnh (khoá API dán ở Script Properties: GEMINI_API_KEY)'],
    ['FIREBASE_API_KEY', 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM', 'Khoá Web của Firebase (công khai) để kiểm tra người gọi chức năng quét']]
     .filter((r) => !have.has(r[0])).forEach((r) => cfg.appendRow(r));
@@ -540,7 +541,7 @@ function endAcademicYear(req) {
 
     let mailSent = true;
     try {
-      MailApp.sendEmail({ to: 'duongthanhtu.dnu@gmail.com', name: cfg.tenNguoiGui || 'Gác thi DNU',
+      sendMail({ to: 'duongthanhtu.dnu@gmail.com', name: cfg.tenNguoiGui || 'Gác thi DNU',
         subject: `Thống kê và kết thúc năm học ${year} – Gác thi DNU`,
         body: `Đã kết thúc năm học ${year}. Báo cáo thống kê ${teachers.length} giảng viên và ${regs.length} lượt gác thi: ${reportUrl}\n\nNăm học tiếp theo đã chuyển sang ${nextYear}; danh sách khóa học đã nâng lên ${cohorts.join(', ')}. Số ca gác trước ứng dụng đã được đặt lại về 0. Lịch sử năm cũ vẫn được giữ trong báo cáo và Firestore.` });
     } catch (mailError) { mailSent = false; }
@@ -582,7 +583,7 @@ function resetPassword(email) {
     fsCommit([{ path: 'teachers/' + email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, pwTemp: true } }]);
 
     const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#168F89;font-weight:bold">Mở trang đăng ký gác thi</a></p>` : '';
-    MailApp.sendEmail({
+    sendMail({
       to: email, name: cfg.tenNguoiGui, subject: 'Mật khẩu mới cho hệ thống đăng ký gác thi',
       body: `Chào ${t.name},\n\nMật khẩu mới của thầy/cô: ${pw}\n\nHãy đăng nhập bằng email này và mật khẩu trên, rồi vào Cài đặt để đổi mật khẩu.\nNếu thầy/cô không yêu cầu, hãy báo cho khoa.\n\n${cfg.tenNguoiGui}`,
       htmlBody: `<div style="font-family:Arial,sans-serif;font-size:17px;line-height:1.5;color:#18202c"><p>Chào <b>${esc(t.name)}</b>,</p>` +
@@ -680,6 +681,20 @@ function validateShiftWindow(slot, mode, cfg) {
 }
 function validTeacherEmail(email) { return /^[^@\s]+@[^@\s]+$/.test(email); }
 function shiftRegId(slot, email) { return `${slot.date}_${slot.ca}__${email}`; }
+/** Gửi mail: nếu CauHinh có "guiTu" và địa chỉ đó đã được thêm làm "Send mail as" trong Gmail của tài khoản chạy script thì gửi bằng địa chỉ đó; không thì gửi như cũ. */
+function sendMail(opt) {
+  const from = String(getCfg().guiTu || '').trim().toLowerCase();
+  if (from) {
+    try {
+      if (GmailApp.getAliases().map((a) => a.toLowerCase()).indexOf(from) >= 0) {
+        GmailApp.sendEmail(opt.to, opt.subject, opt.body || '', { from, name: opt.name, htmlBody: opt.htmlBody, replyTo: opt.replyTo });
+        return;
+      }
+    } catch (e) { /* chưa cấp quyền Gmail: gửi như cũ */ }
+  }
+  MailApp.sendEmail(opt);
+}
+
 /** Tin "Hoạt động" cho tổ trưởng / thư ký: ai đăng ký, huỷ, đổi ca nào. */
 function newsOp(type, slot, who, bucket, other) {
   const at = new Date();
@@ -1057,7 +1072,7 @@ function sendReminders() {
     const mail = buildReminder(cfg, u.name, u.items, { total: (t ? t.prior : 0) + (yearCount[email] || 0), min: cfg.toiThieu }, sender);
     const opt = { to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: sender.name };
     if (sender.replyTo) opt.replyTo = sender.replyTo;
-    MailApp.sendEmail(opt);
+    sendMail(opt);
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
   remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
@@ -1079,7 +1094,7 @@ function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
       const leads = teachers.filter((t) => t.leadTo === to);
       if (!short.length || !leads.length) return;
       const lines = short.map((x) => `- ${dateLongVN(x.s.date)}, Ca ${x.s.ca} (${cfg.ca[x.s.ca].start}) · ${slotWho(x.s)}: còn thiếu ${x.need - x.got}/${x.need}`).join('\n');
-      MailApp.sendEmail({ to: leads.map((t) => t.email).join(','), name: cfg.tenNguoiGui || 'Gác thi DNU',
+      sendMail({ to: leads.map((t) => t.email).join(','), name: cfg.tenNguoiGui || 'Gác thi DNU',
         subject: `[Gác thi] Còn ${short.length} ca thiếu người – hạn chót ${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}`,
         body: `Đợt "${d.name}" sắp hết hạn đăng ký (${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}). Các ca của tổ ${TO_LABEL[to]} còn thiếu người:\n\n${lines}\n\nXem và nhắc giảng viên tại: ${cfg.webUrl || ''}` });
       log.appendRow([key, new Date(), leads.map((t) => t.email).join(',')]);
@@ -1095,7 +1110,7 @@ function menuTestMail() {
   const items = slots.map((s) => ({ s, arrive: cfg.ca[s.ca].arrive, start: cfg.ca[s.ca].start }));
   const to = Session.getEffectiveUser().getEmail();
   const mail = buildReminder(cfg, 'Nguyễn Văn A (thư thử)', items, { total: 14, min: cfg.toiThieu }, { name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', replyTo: to });
-  MailApp.sendEmail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', replyTo: to });
+  sendMail({ to, subject: '[THỬ] ' + mail.subject, body: mail.text, htmlBody: mail.html, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', replyTo: to });
   SpreadsheetApp.getUi().alert('Đã gửi mail thử tới ' + to);
 }
 
