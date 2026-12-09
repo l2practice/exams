@@ -121,10 +121,11 @@ export function addHtml() {
   const tos = manageTos();
   const createPeriod = `<details class="card more" ${dots.length ? "" : "open"}>
       <summary><b>+ Tạo đợt thi mới</b> <span class="small">(chỉ khi bắt đầu một đợt thi mới)</span></summary>
-      <p class="small">Đợt mới thuộc năm học ${esc(S.cfg.namHoc || "")}, bắt đầu ở trạng thái soạn lịch.</p>
+      <p class="small">Đợt mới thuộc năm học ${esc(S.cfg.namHoc || "")} và <b>mở đăng ký ngay</b>: ca nào bạn thêm vào, giảng viên thấy liền.</p>
       <label for="newDotName">Tên đợt thi</label>
       <input class="field" id="newDotName" maxlength="100" placeholder="Ví dụ: Thi học kỳ 1 năm học 2026–2027">
-      <label for="newDotDeadline">Hạn chót đăng ký <span class="small">(sau hạn này GV không đăng ký hay huỷ được, chỉ đổi ca)</span></label>
+      <label class="check"><input type="checkbox" id="newDotRemind"> Lịch đã phân công xong (chỉ để nhắc GV lịch gác, không cho đăng ký thêm)</label>
+      <div id="newDotDlBox"><label for="newDotDeadline">Hạn chót đăng ký <span class="small">(sau hạn này GV không đăng ký hay huỷ được, chỉ đổi ca)</span></label></div>
       <div class="create-dot-row"><input class="field" id="newDotDeadline" type="datetime-local"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
       <div class="err" id="dotErr" role="alert"></div><div class="okmsg" id="dotMsg" role="status"></div>
     </details>`;
@@ -442,13 +443,16 @@ async function saveDeadline(dotId) {
 
 async function setDotStatus(dotId, status) {
   const d = S.dots.find((x) => x.id === dotId); if (!d) return;
-  const open = status === "MO";
-  if (!(await ask({ title: open ? "Mở đăng ký đợt này?" : "Đóng đăng ký đợt này?", rows: [["Đợt thi", d.name]], danger: !open, ok: open ? "Mở đăng ký" : "Đóng đăng ký", cancel: "Quay lại",
+  const open = status === "MO", remind = !open && statusOf(d) === "SOAN";   // lịch đã phân công xong ở nơi khác: GV chỉ xem và được nhắc
+  if (remind) {
+    if (!(await ask({ title: "Chỉ nhắc lịch, không mở đăng ký?", rows: [["Đợt thi", d.name]], ok: "Đồng ý", cancel: "Quay lại",
+      text: "Giảng viên thấy các ca đã được phân công và nhận mail nhắc như thường, nhưng không đăng ký thêm được. Muốn thêm ca sau này thì bấm Mở đăng ký." }))) return;
+  } else if (!(await ask({ title: open ? "Mở đăng ký đợt này?" : "Đóng đăng ký đợt này?", rows: [["Đợt thi", d.name]], danger: !open, ok: open ? "Mở đăng ký" : "Đóng đăng ký", cancel: "Quay lại",
     text: open ? "Giảng viên sẽ thấy các ca của đợt và đăng ký được ngay." : "Giảng viên sẽ không đăng ký thêm được. Các ca đã đăng ký vẫn giữ nguyên." }))) return;
   try {
     const j = await post("dotStatus", { dotId, status });
     if (!j.ok) throw new Error(j.error);
-    toast(open ? "Đã mở đăng ký." : "Đã đóng đăng ký.");
+    toast(open ? "Đã mở đăng ký." : remind ? "Đã chuyển sang chỉ nhắc lịch." : "Đã đóng đăng ký.");
   } catch (e) { toast(({ deadline: "Hạn chót đăng ký đã qua. Đặt hạn chót mới rồi mở lại.", forbidden: "Chỉ quản lý được mở / đóng đợt.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa đổi được trạng thái đợt. Thử lại."); }
 }
 
@@ -546,6 +550,7 @@ async function applyScan() {
 export function manageChange(e) {
   const t = e.target;
   if (t.id === "slotDot") { refreshAddList(); return true; }
+  if (t.id === "newDotRemind") { $("newDotDlBox").hidden = $("newDotDeadline").hidden = t.checked; return true; }
   if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
   if (t.id === "scanAll") { scanRows.forEach((r) => (r.on = t.checked)); renderScan(); return true; }
@@ -561,7 +566,7 @@ export function refreshAddList() {
   const box = $("addList"); if (!box) return;
   const cur = S.dots.find((d) => d.id === $("slotDot")?.value);
   for (const o of $("slotDot").options) { const d = S.dots.find((x) => x.id === o.value); if (d) o.textContent = `${d.name} (${STATUS_LABEL[statusOf(d)]})`; }   // trạng thái đổi realtime
-  if (!$("dotAct").contains(document.activeElement)) $("dotAct").innerHTML = !cur ? "" : deadlineHtml(cur) + (statusOf(cur) === "MO" ? `<button class="danger" data-dotst="DONG">Đóng đăng ký</button>` : `<button class="primary" data-dotst="MO">Mở đăng ký cho giảng viên</button>`);
+  if (!$("dotAct").contains(document.activeElement)) $("dotAct").innerHTML = !cur ? "" : deadlineHtml(cur) + (statusOf(cur) === "MO" ? `<button class="danger" data-dotst="DONG">Đóng đăng ký</button>` : `<button class="primary" data-dotst="MO">Mở đăng ký cho giảng viên</button>` + (statusOf(cur) === "SOAN" ? ` <button data-dotst="DONG">Chỉ nhắc lịch (không mở đăng ký)</button>` : ""));
   if (document.activeElement && box.contains(document.activeElement)) return;
   const dotId = $("slotDot")?.value, tos = manageTos();
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
@@ -590,18 +595,19 @@ async function createExamPeriod() {
   const name = $("newDotName")?.value.trim() || "";
   $("dotErr").textContent = ""; $("dotMsg").textContent = "";
   if (!name) { $("dotErr").textContent = "Nhập tên đợt thi trước."; return; }
+  const remindOnly = $("newDotRemind").checked;
   const dl = $("newDotDeadline").value ? new Date($("newDotDeadline").value) : null;
-  if (!dl || dl <= new Date()) { $("dotErr").textContent = "Chọn hạn chót đăng ký (ngày giờ ở tương lai)."; return; }
+  if (!remindOnly && (!dl || dl <= new Date())) { $("dotErr").textContent = "Chọn hạn chót đăng ký (ngày giờ ở tương lai)."; return; }
   const button = $("btnCreateDot"); button.disabled = true; button.textContent = "Đang tạo…";
   try {
     if (!scriptUrl) throw new Error("no_url");
     const idToken = await auth.currentUser.getIdToken();
     const response = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "createDot", idToken, name, deadline: dl.toISOString() }) });
+      body: JSON.stringify({ action: "createDot", idToken, name, remindOnly, ...(remindOnly ? {} : { deadline: dl.toISOString() }) }) });
     const result = await response.json();
     if (!result.ok) throw new Error(result.error || "failed");
     $("newDotName").value = ""; $("newDotDeadline").value = "";
-    $("dotMsg").textContent = `Đã tạo “${result.name}” cho năm học ${result.namHoc}.`;
+    $("dotMsg").textContent = `Đã tạo “${result.name}” cho năm học ${result.namHoc}. ` + (remindOnly ? "Thêm ca từ file có dấu x: GV được nhắc lịch, không đăng ký thêm." : "Đợt đã mở: thêm ca bên dưới, GV thấy và đăng ký được ngay.");
     refreshAddPeriods(result.id);
     setTimeout(() => refreshAddPeriods(result.id), 700);
   } catch (e) {
