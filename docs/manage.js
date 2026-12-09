@@ -225,13 +225,13 @@ const readForm = () => {
 const takenOf = (dotId, id, t) => (S.regsBy[dotId] || []).filter((r) => r.slotId === id && r.to === t).length;
 
 /** Từ danh sách ca {date,ca,khoa,nganh,mon} tính trước sẽ tạo mới / cập nhật những ca nào. Dùng chung cho nhập tay và quét ảnh. */
-function planCombos(dotId, combos, need) {
+function planCombos(dotId, combos, need, allowPast = false) {
   const tos = manageTos();
   if (tos.some((t) => !Number.isInteger(need[t]) || need[t] < 0 || need[t] > 20)) throw new Error("Số giảng viên cần phải là số nguyên từ 0 đến 20.");
   if (combos.some((c) => !(c.need > 0)) && tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
   const dot = S.dots.find((d) => d.id === dotId);
   if (!dot || !canEditCa(dot)) throw new Error("Đợt này không còn cho thêm ca.");
-  const pastDays = [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // chung cho nhập tay và quét AI
+  const pastDays = allowPast ? [] : [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // nhập tay / quét AI; file có sẵn dấu "x" thì được ghi lại ca đã gác
   if (pastDays.length) throw new Error("Không thêm được ca vào ngày đã qua: " + pastDays.slice(0, 3).map((d) => fmtLong(d)).join("; ") + ". Hãy chọn ngày từ hôm nay trở đi.");
   const have = new Map((S.slotsBy[dotId] || []).map((s) => [s.id, s]));
   const creates = [], updates = [], seen = new Set();
@@ -532,7 +532,7 @@ async function applyScan() {
   const rows = scanRows.filter((r) => r.on && rowOk(r));
   const dotId = $("addDot").value, sel = rows.map((r) => ({ ...r }));
   let p;
-  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim() })), readNeed()); }
+  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim() })), readNeed(), fileAssign.length > 0); }
   catch (e) { $("scanErr").textContent = e.message; return; }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();
