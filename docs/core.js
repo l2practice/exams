@@ -24,7 +24,7 @@ export const S = {
   dots: [], slotsBy: {}, regsBy: {}, roster: [], teachersAll: [], myYear: [],
   pending: {},                                   // slotId -> "reg" | "cancel": hiện ngay trên bảng trong lúc máy chủ xử lý
   pick: null,                                   // ca đang chọn để xem trước
-  route: "me:overview",                        // trang đang mở (mục trên thanh bên trái)
+  route: "me:overview", scope: "to",                        // trang đang mở (mục trên thanh bên trái)
   fDot: "all", fKhoa: "all", fNganh: "all", gvFilter: "all", openGv: null,
   unsub: [], unsubDots: {},
   render: () => {},                            // app.js gán hàm vẽ lại
@@ -32,7 +32,9 @@ export const S = {
 
 // ---- Vai trò (do admin đặt ở cột E của tab GiaoVien) ----
 export const isFaculty = () => !!(S.me?.admin || S.me?.mod);   // quản trị hoặc thư ký khoa: quản lý cả 3 tổ
-export const manageTos = () => (isFaculty() ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
+export const dualRole = () => !!(S.me?.admin && S.me?.leadTo);   // quản trị kiêm tổ trưởng ("x,tt1")
+export const manageTos = () => (dualRole() && S.scope !== "all" ? [S.me.leadTo] : isFaculty() ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
+export const allScope = () => manageTos().length === 3;            // trang quản lý đang xem cả 3 tổ
 export const isManager = () => manageTos().length > 0;
 
 // ---- Đợt thi ----

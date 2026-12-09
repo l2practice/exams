@@ -6,17 +6,17 @@ import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
-  statusOf, canEditCa, isFaculty, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
+  statusOf, canEditCa, isFaculty, allScope, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
 } from "./core.js";
 
 const dmy = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 function sampleDates() { const a = new Date(); a.setDate(a.getDate() + 14); const b = new Date(a); b.setDate(b.getDate() + 4); return `${dmy(a)}\n${dmy(a)}-${dmy(b)}`; }
 const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
-const scopeLabel = () => (isFaculty() ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[S.me.leadTo]}`);
+const scopeLabel = () => (allScope() ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[manageTos()[0]]}`);
 
 // =====================================================================  1. Thống kê giảng viên
-export function peopleStats() {
-  const min = S.cfg.minCa || 20, tos = manageTos(), today = todayIso();
+export function peopleStats(tos = manageTos()) {
+  const min = S.cfg.minCa || 20, today = todayIso();
   const by = {};
   S.dots.flatMap((d) => S.regsBy[d.id] || []).forEach((r) => (by[r.email] ||= []).push(r));
   return S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => {
@@ -66,12 +66,12 @@ export function statsHtml() {
   const min = S.cfg.minCa || 20, all = peopleStats();
   const nShort = all.filter((p) => p.short > 0).length, nOk = all.length - nShort, sumDone = all.reduce((a, p) => a + p.total, 0);
   const shown = all.filter((p) => S.gvFilter === "all" || (S.gvFilter === "short" ? p.short > 0 : p.short === 0));
-  const cols = isFaculty() ? 7 : 6;
+  const cols = allScope() ? 7 : 6;
   const rows = shown.map((p, i) => `
     <tr class="gv-row ${S.openGv === p.email ? "open" : ""}" data-gv="${esc(p.email)}">
       <td class="m-hide">${i + 1}</td>
       <td><button class="link">${S.openGv === p.email ? "▾" : "▸"} ${esc(p.name)}</button></td>
-      ${isFaculty() ? `<td class="m-hide">${esc(TO_SHORT[p.to] || "")}</td>` : ""}
+      ${allScope() ? `<td class="m-hide">${esc(TO_SHORT[p.to] || "")}</td>` : ""}
       <td><b>${p.total}</b> / ${min}</td><td class="m-hide">${p.done}</td><td class="m-hide">${p.upcoming}</td>
       <td>${p.short}</td>
       <td><span class="pill ${p.short ? "bad" : "ok"}">${p.short ? "Chưa đủ" : "Đủ"}</span></td></tr>
@@ -82,7 +82,7 @@ export function statsHtml() {
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
     <p class="small">Bấm vào tên giảng viên để xem chi tiết từng ca (ngày, giờ, khoá, ngành, môn).</p>
-    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th><th>Giảng viên</th>${isFaculty() ? `<th class="m-hide">Tổ</th>` : ""}<th>Tổng ca</th><th class="m-hide">Đã gác</th><th class="m-hide">Sắp tới</th><th>Còn thiếu</th><th>Tình trạng</th></tr></thead>
+    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th><th>Giảng viên</th>${allScope() ? `<th class="m-hide">Tổ</th>` : ""}<th>Tổng ca</th><th class="m-hide">Đã gác</th><th class="m-hide">Sắp tới</th><th>Còn thiếu</th><th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
     ${missingHtml()}`;
 }
@@ -90,7 +90,7 @@ export function statsHtml() {
 // =====================================================================  Hoạt động: ai đăng ký / huỷ / đổi ca (Apps Script ghi, mới nhất trước)
 export function newsHtml() {
   const tos = manageTos(), today = todayIso();
-  const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (isFaculty() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
+  const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (allScope() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
   if (!items.length) return `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
   const verb = { register: ["ok", "đã đăng ký"], cancel: ["bad", "đã huỷ"], exchange: ["warn", "đã đổi ca cho"] };
   let last = "", html = "";

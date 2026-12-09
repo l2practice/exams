@@ -88,7 +88,7 @@ function setupSheets() {
   try {                                                                          // tab đã chuyển thành Bảng (Table) có cột định kiểu thì Google không cho đặt lại danh sách chọn: bỏ qua
     gv.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1', '2', '3'], true).build());
     gv.getRange('D2:D500').setDataValidation(SpreadsheetApp.newDataValidation().requireNumberGreaterThanOrEqualTo(0).build());
-    gv.getRange('E2:E500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['tt1', 'tt2', 'tt3', 'x', 'mod'], true).setAllowInvalid(false).build());
+    gv.getRange('E2:E500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['tt1', 'tt2', 'tt3', 'x', 'x,tt1', 'x,tt2', 'x,tt3', 'mod'], true).setAllowInvalid(false).build());
   } catch (e) { /* bỏ qua */ }
 
   const dot = get(SH.DOT);
@@ -206,10 +206,10 @@ function readTeachers() {
   return sh.getRange(2, 1, last - 1, 5).getValues()
     .filter((r) => String(r[0]).trim())
     .map((r) => {
-      const role = String(r[4] || '').trim().toLowerCase();
-      const m = role.match(/^tt([123])$/);
+      const roles = String(r[4] || '').trim().toLowerCase().split(/[\s,;+\/]+/);   // có thể ghép: "x,tt1" = quản trị và kiêm tổ trưởng tổ 1
+      const m = roles.map((x) => x.match(/^tt([123])$/)).find(Boolean);
       return { email: String(r[0]).trim().toLowerCase(), name: String(r[1]).trim(), to: Number(r[2]) || 0, prior: Number(r[3] || 0),
-        leadTo: m ? Number(m[1]) : 0, admin: role === 'x' || role === 'admin', mod: role === 'mod' };
+        leadTo: m ? Number(m[1]) : 0, admin: roles.includes('x') || roles.includes('admin'), mod: roles.includes('mod') };
     });
 }
 
@@ -326,7 +326,7 @@ function menuCheckLogin() {
   if (a.getSelectedButton() !== ui.Button.OK) return;
   const email = a.getResponseText().trim().toLowerCase();
   const cfg = getCfg(), pid = cfg.FIREBASE_PROJECT_ID, lines = [];
-  const role = (t) => (t.admin ? 'x (quản trị toàn khoa)' : t.mod ? 'mod (thư ký khoa)' : t.leadTo ? `tt${t.leadTo} (tổ trưởng)` : 'tổ viên');
+  const role = (t) => (t.admin ? 'x (quản trị toàn khoa)' + (t.leadTo ? ` + tt${t.leadTo}` : '') : t.mod ? 'mod (thư ký khoa)' : t.leadTo ? `tt${t.leadTo} (tổ trưởng)` : 'tổ viên');
   const t = readTeachers().find((x) => x.email === email);
   lines.push(t ? `✔ Có trong tab GiaoVien: ${t.name}, tổ ${t.to}, vai trò ${role(t)}.` : '✘ KHÔNG có trong tab GiaoVien → thêm một dòng cho email này (cột E: tt1/tt2/tt3 hoặc x nếu là quản lý).');
   const dots = fsList('dots');

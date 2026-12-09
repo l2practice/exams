@@ -1,7 +1,7 @@
 // Đổi giờ giảng: GV tự ghi lại đổi phòng / nghỉ / về sớm / học online / đổi lịch để khoa làm báo cáo (không cần duyệt).
 // Ghi thẳng Firestore (collection "changes"); thư ký khoa (mod) và quản trị xem tất cả và xuất Excel theo mẫu của khoa.
 import { collection, doc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL } from "./core.js";
+import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL, allScope, manageTos } from "./core.js";
 import { myTkbOn, thuOf, THU } from "./tkb.js";
 import { icon } from "./icons.js";
 import { exportChangesXlsx } from "./xlsx-export.js";
@@ -116,8 +116,8 @@ export function changesHtml() {
   const mine = [...(S.changesMine || [])].sort((a, b) => atOf(b) - atOf(a));
   let html = "";
   if (isManager()) {
-    const all = [...(S.changesAll || [])].sort((a, b) => atOf(b) - atOf(a));
-    const scope = isFaculty() ? "Toàn khoa" : `Tổ ${TO_LABEL[S.me.leadTo]}`;
+    const all = (S.changesAll || []).filter((c) => allScope() || manageTos().includes(c.to)).sort((a, b) => atOf(b) - atOf(a));
+    const scope = allScope() ? "Toàn khoa" : `Tổ ${TO_LABEL[manageTos()[0]]}`;
     html += statsCard(all, scope) + `<details class="card more" ${S.changesOpen ? "open" : ""} id="cAll"><summary><b>${scope}: ${all.length} ghi nhận</b> <span class="small">(xem chi tiết, xuất báo cáo)</span></summary>
       <div class="toolbar" style="margin-top:10px"><span class="grow"></span><button id="cXlsx">${icon("download")} Tải Excel (mẫu của khoa)</button></div>
       ${all.slice(0, 200).map((c) => rowHtml(c, true)).join("") || `<p class="muted">Chưa có ghi nhận nào.</p>`}</details>`;
@@ -145,9 +145,9 @@ async function send() {
 // Cột "ĐỔI PHÒNG / NGHỈ / VỀ SỚM" viết như trong file của khoa
 const colH = (c) => ({ PHONG: `Đổi qua ${c.chiTiet}`, NGHI: "Nghỉ", VESOM: c.chiTiet || "Về sớm", ONLINE: "Học online", DOILICH: c.chiTiet || "Đổi lịch dạy", KHAC: c.chiTiet || "" })[c.type] ?? kindText(c);
 async function exportXlsx() {
-  const rows = [...(S.changesAll || [])].sort((a, b) => atOf(a) - atOf(b)).map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, colH(c), whenOf(c), c.lyDo,
+  const rows = (S.changesAll || []).filter((c) => allScope() || manageTos().includes(c.to)).sort((a, b) => atOf(a) - atOf(b)).map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, colH(c), whenOf(c), c.lyDo,
     TYPES[c.type]?.makeup ? makeupText(c) : "", c.buHinhThuc || "", c.buPhong || "", [c.type === "ONLINE" ? c.chiTiet : "", c.ghiChu].filter(Boolean).join(" · ")]);
-  try { await exportChangesXlsx({ namHoc: S.cfg.namHoc || "", rows, scope: isFaculty() ? "" : `Tổ ${TO_LABEL[S.me.leadTo]}` }); }
+  try { await exportChangesXlsx({ namHoc: S.cfg.namHoc || "", rows, scope: allScope() ? "" : `Tổ ${TO_LABEL[manageTos()[0]]}` }); }
   catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
 }
 

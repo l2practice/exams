@@ -1,7 +1,7 @@
 // Thời khoá biểu: tổ trưởng / thư ký nhập (tay hoặc từ Excel); dùng để điền sẵn form "Đổi giờ giảng" của GV.
 // Mỗi dòng = một buổi dạy lặp hằng tuần: GV, thứ, tiết, học phần, lớp, phòng, áp dụng từ ngày – đến ngày.
 import { collection, doc, writeBatch, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, ask, TO_SHORT, isFaculty, manageTos } from "./core.js";
+import { db, S, $, esc, toast, ask, TO_SHORT, isFaculty, manageTos, allScope } from "./core.js";
 
 export const THU = { 2: "Thứ 2", 3: "Thứ 3", 4: "Thứ 4", 5: "Thứ 5", 6: "Thứ 6", 7: "Thứ 7", 8: "Chủ nhật" };
 export const thuOf = (iso) => { const d = new Date(iso + "T00:00:00").getDay(); return d === 0 ? 8 : d + 1; };
@@ -13,7 +13,7 @@ export const tkbKey = (t) => `${THU[t.thu]} · tiết ${t.tiet} · ${t.hocPhan} 
 export const myTkbOn = (iso) => (S.tkbMine || []).filter((t) => t.thu === thuOf(iso) && (!t.tuNgay || t.tuNgay <= iso) && (!t.denNgay || iso <= t.denNgay))
   .sort((a, b) => parseInt(a.tiet) - parseInt(b.tiet));
 
-const teachersMine = () => S.roster.filter((r) => isFaculty() || manageTos().includes(Number(r.to))).sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"));
+const teachersMine = () => S.roster.filter((r) => allScope() || manageTos().includes(Number(r.to))).sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"));
 let pickGv = "", importRows = [];
 
 export function tkbHtml() {

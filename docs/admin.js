@@ -11,7 +11,7 @@ const greet = () => { const h = new Date().getHours(); return h < 11 ? "Chào bu
 const changeDate = (c) => c.createdAt?.toDate ? c.createdAt.toDate() : new Date();
 let day = "";                                                 // ngày đang xem ở khung việc cần làm
 
-const card = (go, tone, ic, title, sub, main, foot, pct) => `<button class="mod ${tone}" data-go="${go}">
+const card = (go, tone, ic, title, sub, main, foot, pct) => `<button class="mod ${tone}" data-go="${go}" data-scope="all">
   <span class="mod-h">${icon(ic)}${title}</span><span class="small">${sub}</span><b>${main}</b>
   ${pct === undefined ? "" : `<span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span>`}<span class="small">${foot}</span></button>`;
 
@@ -23,7 +23,7 @@ export function adminHtml() {
   const open = soon.reduce((a, s) => a + Math.max(0, totalNeed(s) - s.taken), 0);
   const openDots = S.dots.filter((d) => statusOf(d) === "MO");
   const dl = openDots.map((d) => d.deadline?.toDate?.()).filter(Boolean).sort((a, b) => a - b)[0];
-  const ppl = peopleStats(), short = ppl.filter((p) => p.short > 0).length;
+  const ppl = peopleStats([1, 2, 3]), short = ppl.filter((p) => p.short > 0).length;
   const ch = S.changesAll || [], ch7 = ch.filter((c) => Date.now() - changeDate(c) < 7 * 864e5).length;
   const teachToday = (S.tkbAll || []).filter((t) => t.thu === thuOf(today) && (!t.tuNgay || t.tuNgay <= today) && (!t.denNgay || today <= t.denNgay));
   const tasks = S.tasks || [], done = tasks.filter((t) => t.done).length, late = tasks.filter((t) => !t.done && t.due && t.due < today).length;
@@ -60,7 +60,7 @@ export function adminHtml() {
     ${card("mg:tkb", "cream", "calendar", "Thời khoá biểu", "Buổi dạy hằng tuần", `${teachToday.length} buổi dạy hôm nay`, `${(S.tkbAll || []).length} buổi trong TKB`)}
     ${card("ad:home", "peach", "listCheck", "Việc cần làm", "To-do của quản trị", `${done} / ${tasks.length} đã xong`, `${late} quá hạn`, tasks.length ? (done / tasks.length) * 100 : 0)}
   </div>
-  <div class="card"><div class="card-h"><h2>So sánh 3 tổ</h2><button class="link" data-go="mg:stats">Xem chi tiết GV</button></div>
+  <div class="card"><div class="card-h"><h2>So sánh 3 tổ</h2><button class="link" data-go="mg:stats" data-scope="all">Xem chi tiết GV</button></div>
     <div class="tbl-wrap"><table class="list"><thead><tr><th>Tổ</th><th>Số GV</th><th>Tổng ca gác</th><th>TB ca/GV</th><th>Chưa đủ ${min} ca</th><th>Đổi giờ giảng</th><th>Buổi TKB</th></tr></thead><tbody>${tos}</tbody></table></div></div>
   <div class="ad-grid">
     <div class="card"><div class="card-h"><h2>7 ngày tới</h2><span class="small">ca thi · đổi giờ giảng · việc</span></div>${days || `<p class="muted">Không có gì trong 7 ngày tới.</p>`}</div>

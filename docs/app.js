@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel, dualRole, allScope } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy } from "./changes.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
@@ -128,10 +128,12 @@ function go(route) {
   window.scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => {
+  const sc = e.target.closest("[data-scope-set]");
+  if (sc) { S.scope = sc.dataset.scopeSet; render(); return; }
   const g = e.target.closest("[data-go]");
-  if (g) { go(g.dataset.go); return; }
+  if (g) { if (g.dataset.scope) S.scope = g.dataset.scope; go(g.dataset.go); return; }
   const n = e.target.closest("[data-nav]");
-  if (n) { go(n.dataset.nav); return; }
+  if (n) { if (n.dataset.scope) S.scope = n.dataset.scope; go(n.dataset.nav); return; }
   if (!e.target.closest("#userBtn,#userMenu")) $("userMenu").hidden = true;
 });
 $("userBtn").onclick = () => { $("userMenu").hidden = !$("userMenu").hidden; };
@@ -139,21 +141,21 @@ $("btnPwNow").onclick = () => go("settings");
 $("btnSetClose").onclick = () => go(S.me.admin ? "ad:home" : isManager() ? "mg:stats" : "me:overview");
 
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(-2).map((w) => w[0] || "").join("").toUpperCase();
-const scopeText = () => (isFaculty() ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
+const scopeText = () => (allScope() ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
 
 function navHtml() {
   const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
   // Chia vùng rõ ràng: vùng quản lý (cả 3 tổ hoặc tổ mình) → vùng cá nhân → cài đặt
-  const head = (t, ic) => `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
+  // Quản trị kiêm tổ trưởng ("x,tt1"): 3 vùng — Quản trị khoa · Quản lý tổ · Cá nhân. Quản trị riêng (trưởng khoa): Quản trị khoa · Cá nhân.
+  let n = 0;
+  const head = (t, ic) => (n++ ? `<div class="nav-sep d-only"></div>` : "") + `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
+  const mg = (scope) => ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-in d-only").replace("data-nav=", `data-scope="${scope}" data-nav=`)).join("");
   let h = "";
-  if (isManager()) {
-    h += head(isFaculty() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users")
-      + (S.me.admin ? full("ad:home", "nav-in") : "")
-      + ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-in d-only")).join("");
-    h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
-    h += head("Cá nhân", "home");
-  }
+  if (S.me.admin) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + (dualRole() ? "" : mg("all"));
+  if (dualRole() || (isManager() && !S.me.admin)) h += head(isFaculty() && !dualRole() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(dualRole() ? "to" : "all");
+  if (isManager()) h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
+  if (isManager()) h += head("Cá nhân", "home");
   h += full("me:overview", isManager() ? "nav-in" : "") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:changes", "nav-in");   // thư ký không thuộc tổ: không gác thi
   return h + `<div class="nav-sep d-only"></div>` + full("settings");
 }
@@ -167,7 +169,9 @@ function render() {
 
   $("awNav").innerHTML = navHtml();
   $("awPageTitle").textContent = r.title;
-  $("awSub").textContent = S.route.startsWith("mg:") ? `${roleLabel()} · ${scopeText()}` : "";
+  $("awSub").innerHTML = !S.route.startsWith("mg:") ? "" : dualRole()   // quản trị kiêm tổ trưởng: chuyển nhanh giữa tổ mình và cả 3 tổ
+    ? `<span class="seg scope-seg"><button class="${allScope() ? "" : "on"}" data-scope-set="to">Tổ ${esc(TO_LABEL[S.me.leadTo] || "")}</button><button class="${allScope() ? "on" : ""}" data-scope-set="all">Cả 3 tổ</button></span>`
+    : esc(`${roleLabel()} · ${scopeText()}`);
   $("awYearBadge").textContent = S.cfg.namHoc ? `Năm học ${S.cfg.namHoc}` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
