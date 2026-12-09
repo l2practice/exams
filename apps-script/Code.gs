@@ -1148,6 +1148,9 @@ Với mỗi ca thi trả về các trường:
 - nganh: "SPA" nếu là Sư phạm Tiếng Anh / Sư phạm Anh, "NNA" nếu là Ngôn ngữ Anh; nếu không chắc để chuỗi rỗng.
 - mon: tên môn thi (giữ nguyên chữ trong ảnh).
 - note: ghi chú khác (phòng thi, hình thức thi...) nếu có, nếu không để chuỗi rỗng.
+- ca: số ca (1-4) nếu ảnh ghi "Ca 1", "Ca 2"...; nếu không có để null.
+- need: số cán bộ coi thi Khoa Ngoại ngữ cần cho ca đó nếu ảnh có ghi (thường ở dòng "Khoa Ngoại ngữ"), nếu không để null.
+Ảnh có thể là BẢNG NGANG (bảng phân công coi thi): hàng tiêu đề là các ngày (ô gộp, ví dụ "Thứ Hai (07/12/2026)"), hàng dưới là "Ca 1", "Ca 2"; dòng "Khoa Ngoại ngữ" là số cán bộ cần; các dòng sau là tên giảng viên với dấu x. Khi đó mỗi cột ngày-ca là một phần tử (bỏ cột có số cán bộ = 0), không cần môn.
 Quy tắc: tuyệt đối không bịa. Nếu một ô không đọc được thì để trống thay vì đoán. Mỗi dòng của bảng là một phần tử; nếu một ô ghi nhiều ngày hoặc nhiều lớp thì tách thành nhiều phần tử. Chỉ trả JSON đúng định dạng yêu cầu.`;
 }
 
@@ -1176,7 +1179,7 @@ function normalizeScanRows(rows, cfg) {
     const okDate = !!ym && new Date(Date.UTC(+ym[1], +ym[2] - 1, +ym[3])).getUTCDate() === +ym[3];   // loại ngày không có thật (31/02…)
     const ng = String(r.nganh || '').trim().toUpperCase();
     const khoa = Number(r.khoa);
-    return { date: okDate ? date : '', time: String(r.time || '').trim(), ca: timeToCa(r.time, cfg),
+    return { date: okDate ? date : '', time: String(r.time || '').trim() || ([1, 2, 3, 4].includes(Number(r.ca)) ? 'Ca ' + Number(r.ca) : ''), ca: timeToCa(r.time, cfg) || ([1, 2, 3, 4].includes(Number(r.ca)) ? Number(r.ca) : null), need: Number(r.need) > 0 ? Number(r.need) : null,
       khoa: khoaOK.includes(khoa) ? khoa : null, nganh: NGANH.includes(ng) ? ng : '', mon: String(r.mon || '').trim(), note: String(r.note || '').trim() };
   });
 }
@@ -1203,37 +1206,38 @@ function tableToRows(table, cfg) {
   return normalizeScanRows(raw, cfg).map((n, i) => Object.assign(n, { need: raw[i].need }, raw[i].ca ? { ca: raw[i].ca, time: 'Ca ' + raw[i].ca } : {}));
 }
 
-/** Bảng ngang theo mẫu phân công của trường: một hàng ngày (dd/mm, ô gộp), hàng dưới là ca; năm lấy theo năm học (tháng 8–12 là năm đầu). */
+/** Bảng ngang theo mẫu phân công của trường: một hàng ngày (ô gộp; "07/12", "Thứ Hai (07/12/2026)"...), hàng dưới là ca ("1" hoặc "Ca 1");
+ * năm lấy theo năm học nếu ô chỉ có ngày/tháng (tháng 8–12 là năm đầu). Cột có số CBCT = 0 thì bỏ qua. */
 function wideTableToRows(table, cfg, norm) {
-  const dm = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/;
+  const dm = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/;
   const di = table.findIndex((r) => (r || []).filter((c) => dm.test(norm(c))).length >= 3);
   if (di < 0) return null;
-  const caRow = table.slice(di + 1, di + 4).find((r) => (r || []).some((c) => /^ca/i.test(norm(c)))) || table[di + 1] || [];
+  const caOf = (v) => Number((norm(v).match(/^(?:ca\s*)?([1-4])$/i) || [])[1]) || 0;
+  const caRow = table.slice(di + 1, di + 4).find((r) => (r || []).some((c) => caOf(c))) || [];
   const y = String(cfg.namHoc || '').split('-').map(Number);
   const text = table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');
-  const nganh = /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
+  const nganh = /ngoài sư phạm/i.test(text) ? '' : /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
   const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ/i.test(norm(c))));
   const ptRow = table.slice(di + 1, di + 5).find((r) => (r || []).some((c) => /^số pt$|phòng thi/i.test(norm(c))));   // số phòng thi, lưu vào ghi chú của ca
   let cur = null;
-  const raw = [];
+  const raw = [], cols = [];
   table[di].forEach((c, j) => {
     const m = norm(c).match(dm);
     if (m) cur = m;                                                            // ô ngày gộp: các cột sau dùng ngày của ô đầu
-    const ca = Number(norm(caRow[j]));
-    if (!cur || ![1, 2, 3, 4].includes(ca)) return;
+    const ca = caOf(caRow[j]), n = need ? norm(need[j]) : '';
+    if (!cur || !ca || n === '0') return;
     const mo = Number(cur[2]), yr = cur[3] || (mo >= 8 ? y[0] : y[1]);
-    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: need ? Number(norm(need[j])) || null : null, note: ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
+    cols.push(j);
+    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: Number(n) || null, note: ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
   });
   const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
   // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó
-  const colOf = {}; let ci = 0, cur2 = null;
-  table[di].forEach((c, j) => { if (norm(c).match(dm)) cur2 = true; if (cur2 && [1, 2, 3, 4].includes(Number(norm(caRow[j])))) colOf[j] = ci++; });
   const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;
   const assign = [];
   table.slice(start).forEach((r) => {
     const name = (r || []).map(norm).find((c, j) => j <= 2 && c && !/^\d+$/.test(c));
     if (!name) return;
-    Object.keys(colOf).forEach((j) => { if (/^x$/i.test(norm(r[j])) && rows[colOf[j]]) assign.push({ name, date: rows[colOf[j]].date, ca: rows[colOf[j]].ca }); });
+    cols.forEach((j, i) => { if (/^x$/i.test(norm(r[j])) && rows[i]) assign.push({ name, date: rows[i].date, ca: rows[i].ca }); });
   });
   rows.assign = assign;
   return rows;
@@ -1279,7 +1283,7 @@ function scanSchedule(req) {
   const body = {
     contents: [{ parts: [{ text: buildScanPrompt(cfg, req.namHoc) }, { inline_data: { mime_type: req.mime, data: b64 } }] }],
     generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', required: ['rows'], properties: { rows: { type: 'ARRAY', items: {
-      type: 'OBJECT', required: ['date'], properties: { date: { type: 'STRING' }, time: { type: 'STRING' }, khoa: { type: 'INTEGER' }, nganh: { type: 'STRING' }, mon: { type: 'STRING' }, note: { type: 'STRING' } } } } } } },
+      type: 'OBJECT', required: ['date'], properties: { date: { type: 'STRING' }, time: { type: 'STRING' }, ca: { type: 'INTEGER' }, need: { type: 'INTEGER' }, khoa: { type: 'INTEGER' }, nganh: { type: 'STRING' }, mon: { type: 'STRING' }, note: { type: 'STRING' } } } } } } },
   };
   const res = UrlFetchApp.fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.geminiModel)}:generateContent`, {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: JSON.stringify(body),
