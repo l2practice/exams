@@ -128,8 +128,6 @@ function go(route) {
   window.scrollTo({ top: 0 });
 }
 document.addEventListener("click", (e) => {
-  const sc = e.target.closest("[data-scope-set]");
-  if (sc) { S.scope = sc.dataset.scopeSet; render(); return; }
   const g = e.target.closest("[data-go]");
   if (g) { if (g.dataset.scope) S.scope = g.dataset.scope; go(g.dataset.go); return; }
   const n = e.target.closest("[data-nav]");
@@ -144,16 +142,20 @@ const initials = (n) => String(n || "?").trim().split(/\s+/).slice(-2).map((w) =
 const scopeText = () => (allScope() ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
 
 function navHtml() {
-  const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
-  const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
+  const on = (k, sc) => S.route === k && (!sc || !dualRole() || (sc === "all") === (S.scope === "all"));   // quản trị kiêm tổ trưởng: cùng trang, khác vùng
+  const item = (k, cls = "", sc = "") => `<button class="nav-item ${cls} ${on(k, sc) ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" ${sc ? `data-scope="${sc}" ` : ""}data-nav="${k}" ${on(k, sc) ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
+  const full = (k, cls = "", sc = "") => item(k, cls, sc).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
   // Chia vùng rõ ràng: vùng quản lý (cả 3 tổ hoặc tổ mình) → vùng cá nhân → cài đặt
-  // Quản trị kiêm tổ trưởng ("x,tt1"): 3 vùng — Quản trị khoa · Quản lý tổ · Cá nhân. Quản trị riêng (trưởng khoa): Quản trị khoa · Cá nhân.
+  // Quản trị kiêm tổ trưởng ("x,tt1"): 3 vùng — Quản trị khoa (số liệu cả 3 tổ) · Quản lý tổ (chỉ GV tổ mình) · Cá nhân.
+  // Quản trị riêng (trưởng khoa): Quản trị khoa · Cá nhân. Thư ký: Quản lý cả 3 tổ. Tổ trưởng: Quản lý tổ.
   let n = 0;
   const head = (t, ic) => (n++ ? `<div class="nav-sep d-only"></div>` : "") + `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
-  const mg = (scope) => ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-in d-only").replace("data-nav=", `data-scope="${scope}" data-nav=`)).join("");
+  const mg = (keys, sc) => keys.map((k) => full(k, "nav-in d-only", sc)).join("");
+  const ALL = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"];
   let h = "";
-  if (S.me.admin) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + (dualRole() ? "" : mg("all"));
-  if (dualRole() || (isManager() && !S.me.admin)) h += head(isFaculty() && !dualRole() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(dualRole() ? "to" : "all");
+  if (S.me.admin) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + mg(ALL, "all");
+  if (dualRole()) h += head(`Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(["mg:stats", "mg:slots", "mg:tkb", "mg:news"], "to");   // thêm ca: ở vùng Quản trị khoa (lịch thi chung cả khoa)
+  else if (isManager() && !S.me.admin) h += head(isFaculty() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(ALL);
   if (isManager()) h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   if (isManager()) h += head("Cá nhân", "home");
   h += full("me:overview", isManager() ? "nav-in" : "") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:changes", "nav-in");   // thư ký không thuộc tổ: không gác thi
@@ -169,9 +171,7 @@ function render() {
 
   $("awNav").innerHTML = navHtml();
   $("awPageTitle").textContent = r.title;
-  $("awSub").innerHTML = !S.route.startsWith("mg:") ? "" : dualRole()   // quản trị kiêm tổ trưởng: chuyển nhanh giữa tổ mình và cả 3 tổ
-    ? `<span class="seg scope-seg"><button class="${allScope() ? "" : "on"}" data-scope-set="to">Tổ ${esc(TO_LABEL[S.me.leadTo] || "")}</button><button class="${allScope() ? "on" : ""}" data-scope-set="all">Cả 3 tổ</button></span>`
-    : esc(`${roleLabel()} · ${scopeText()}`);
+  $("awSub").textContent = !S.route.startsWith("mg:") ? "" : dualRole() ? (allScope() ? "Quản trị khoa · cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""} · chỉ GV trong tổ`) : `${roleLabel()} · ${scopeText()}`;
   $("awYearBadge").textContent = S.cfg.namHoc ? `Năm học ${S.cfg.namHoc}` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
