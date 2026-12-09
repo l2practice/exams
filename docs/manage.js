@@ -367,7 +367,7 @@ async function runScan(file) {
       body: JSON.stringify({ action: "scan", idToken, geminiKey: aiKey(), image: b64, mime, namHoc: dot?.namHoc || S.cfg.namHoc }) });
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || "fail");
-    scanRows = (j.rows || []).map((r) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true }));
+    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true, src: i }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
     scanRows.forEach((r) => (r.on = rowOk(r)));                        // dòng thiếu thông tin: mặc định bỏ tick, chờ sửa
     if (!scanRows.length) { $("scanMsg").textContent = ""; $("scanErr").textContent = "AI không tìm thấy ca thi nào trong ảnh. Hãy chụp rõ hơn (đủ sáng, không bị nghiêng) hoặc nhập tay."; return; }
     $("scanMsg").textContent = `AI đọc được ${scanRows.length} dòng. Ô màu đỏ là chỗ AI chưa chắc: hãy sửa, hoặc bỏ tick dòng không cần.`;
@@ -399,7 +399,7 @@ async function runImport(src) {
     }
     const j = await post("importTable", payload);
     if (!j.ok) throw Object.assign(new Error(j.error || "fail"), { owner: j.owner });
-    scanRows = (j.rows || []).map((r) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true }));
+    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true, src: i }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
     scanRows.forEach((r) => (r.on = rowOk(r)));
     fileAssign = j.assign || []; $("assignBox").innerHTML = "";
     if (!scanRows.length) throw new Error("empty");
@@ -502,9 +502,9 @@ function showAssign(dotId, rows) {
   const byName = new Map(S.roster.map((r) => [nameKey(r.name), r]));
   const items = [], unknown = new Set();
   for (const a of fileAssign) {
-    const who = byName.get(nameKey(a.name)), r = rows.find((x) => x.date === a.date && Number(x.ca) === Number(a.ca));
+    const who = byName.get(nameKey(a.name)), r = rows.find((x) => (a.row != null ? x.src === a.row : x.date === a.date && Number(x.ca) === Number(a.ca)));
     if (!who) { unknown.add(a.name); continue; }
-    if (r) items.push({ email: who.email, slotId: slotId(dotId, a.date, Number(a.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
+    if (r) items.push({ email: who.email, slotId: slotId(dotId, r.date, Number(r.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
   }
   const people = new Set(items.map((i) => i.email)).size;
   $("assignBox").innerHTML = `<div class="card assignbox"><h2>Đang ghi tên giảng viên…</h2><p>${items.length} ca của ${people} giảng viên theo dấu "x" trong file. Chờ khoảng 10–30 giây.</p>

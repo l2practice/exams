@@ -1217,27 +1217,35 @@ function wideTableToRows(table, cfg, norm) {
   const y = String(cfg.namHoc || '').split('-').map(Number);
   const text = table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');
   const nganh = /ngoài sư phạm/i.test(text) ? '' : /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
-  const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ/i.test(norm(c))));
+  const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ|^số lượng$/i.test(norm(c))));
+  const need2 = need ? table[table.indexOf(need) + 1] || [] : [];             // ô số lượng gộp 2 dòng: dòng trên ghi chữ ("coi nói 3, 8 phòng"), dòng dưới ghi số
+  const THU = { 'hai': 1, 'ba': 2, 'tư': 3, 'năm': 4, 'sáu': 5, 'bảy': 6 };
   const ptRow = table.slice(di + 1, di + 5).find((r) => (r || []).some((c) => /^số pt$|phòng thi/i.test(norm(c))));   // số phòng thi, lưu vào ghi chú của ca
-  let cur = null;
+  let cur = null, thu = null;
   const raw = [], cols = [];
   table[di].forEach((c, j) => {
     const m = norm(c).match(dm);
-    if (m) cur = m;                                                            // ô ngày gộp: các cột sau dùng ngày của ô đầu
-    const ca = caOf(caRow[j]), n = need ? norm(need[j]) : '';
+    if (m) { cur = m; thu = (norm(c).toLowerCase().replace(/\s+/g, ' ').match(/thứ (hai|ba|tư|năm|sáu|bảy)/) || [])[1] || null; }   // ô ngày gộp: các cột sau dùng ngày của ô đầu
+    const ca = caOf(caRow[j]);
+    let n = need ? norm(need[j]) : '', txt = '';
+    if (n && !/^\d+$/.test(n)) { txt = n.replace(/\s+/g, ' '); n = norm(need2[j]); }
     if (!cur || !ca || n === '0') return;
-    const mo = Number(cur[2]), yr = cur[3] || (mo >= 8 ? y[0] : y[1]);
+    const mo = Number(cur[2]), yr = Number(cur[3] || (mo >= 8 ? y[0] : y[1]));
+    const wrong = thu && new Date(yr, mo - 1, Number(cur[1])).getDay() !== THU[thu];   // file gõ nhầm ngày (vd. "Thứ Hai 7/11" thay vì 7/12): để trống cho người nhập sửa
     cols.push(j);
-    raw.push({ date: `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: '', need: Number(n) || null, note: ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
+    raw.push({ date: wrong ? '' : `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: txt && !/coi|phòng/i.test(txt) ? txt : '', need: Number(n) || null,
+      note: wrong ? `File ghi "${(norm(table[di][j]) || cur[0]).replace(/\s+/g, " ")}" – sai thứ, kiểm tra lại ngày` : txt && /coi|phòng/i.test(txt) ? txt : ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
   });
   const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
+  const first = cols[0] || 3;
   // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó
   const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;
   const assign = [];
   table.slice(start).forEach((r) => {
-    const name = (r || []).map(norm).find((c, j) => j <= 2 && c && !/^\d+$/.test(c));
+    const name = (r || []).slice(0, first).map(norm).filter((c) => c && !/^[\d=]/.test(c) && !/^(tổ|khoa|cộng|số lượng)\b/i.test(c) && c.toLowerCase() !== 'x')
+      .sort((a, b) => b.length - a.length)[0];                                // cột tên GV (bỏ STT, "Tổ NNA" ở ô gộp bên cạnh)
     if (!name) return;
-    cols.forEach((j, i) => { if (/^x$/i.test(norm(r[j])) && rows[i]) assign.push({ name, date: rows[i].date, ca: rows[i].ca }); });
+    cols.forEach((j, i) => { if (/^x$/i.test(norm(r[j])) && rows[i]) assign.push({ name, row: i, date: rows[i].date, ca: rows[i].ca }); });
   });
   rows.assign = assign;
   return rows;
