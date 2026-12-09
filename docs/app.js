@@ -134,6 +134,12 @@ document.addEventListener("click", (e) => {
   if (n) { if (n.dataset.scope) S.scope = n.dataset.scope; go(n.dataset.nav); return; }
   if (!e.target.closest("#userBtn,#userMenu")) $("userMenu").hidden = true;
 });
+// Thanh cuộn chỉ hiện trong lúc cuộn rồi tự ẩn
+document.addEventListener("scroll", (e) => {
+  const el = e.target === document ? document.documentElement : e.target;
+  if (!el.classList) return;
+  el.classList.add("scrolling"); clearTimeout(el._st); el._st = setTimeout(() => el.classList.remove("scrolling"), 800);
+}, true);
 $("userBtn").onclick = () => { $("userMenu").hidden = !$("userMenu").hidden; };
 $("btnPwNow").onclick = () => go("settings");
 $("btnSetClose").onclick = () => go(S.me.admin ? "ad:home" : isManager() ? "mg:stats" : "me:overview");

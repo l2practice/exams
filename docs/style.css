@@ -539,8 +539,9 @@ table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
 @media (max-width:640px){.mods{grid-template-columns:repeat(2,1fr)}}
 .warnc{color:var(--warn);font-weight:600}
 
-/* Thanh cuộn mảnh, nhạt (macOS "luôn hiện thanh cuộn" mặc định rất to và đen) */
-html,.side,.tbl-wrap{scrollbar-width:thin;scrollbar-color:rgba(26,76,68,.18) transparent}
-::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(26,76,68,.18);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
-::-webkit-scrollbar-thumb:hover{background-color:rgba(26,76,68,.32)}
+/* Thanh cuộn: ẩn hẳn, chỉ hiện một vạch mảnh trong suốt khi đang cuộn (app.js gắn class .scrolling trong lúc cuộn) */
+::-webkit-scrollbar{width:4px;height:4px;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:transparent;border-radius:4px}
+.scrolling::-webkit-scrollbar-thumb{background:rgba(26,76,68,.22)}
+@supports not selector(::-webkit-scrollbar){html,.side,.tbl-wrap{scrollbar-width:thin;scrollbar-color:transparent transparent}html.scrolling,.side.scrolling,.tbl-wrap.scrolling{scrollbar-color:rgba(26,76,68,.22) transparent}}
