@@ -448,7 +448,7 @@ async function setDotStatus(dotId, status) {
     if (!(await ask({ title: "Chỉ nhắc lịch, không mở đăng ký?", rows: [["Đợt thi", d.name]], ok: "Đồng ý", cancel: "Quay lại",
       text: "Giảng viên thấy các ca đã được phân công và nhận mail nhắc như thường, nhưng không đăng ký thêm được. Muốn thêm ca sau này thì bấm Mở đăng ký." }))) return;
   } else if (!(await ask({ title: open ? "Mở đăng ký đợt này?" : "Đóng đăng ký đợt này?", rows: [["Đợt thi", d.name]], danger: !open, ok: open ? "Mở đăng ký" : "Đóng đăng ký", cancel: "Quay lại",
-    text: open ? "Giảng viên sẽ thấy các ca của đợt và đăng ký được ngay." : "Giảng viên sẽ không đăng ký thêm được. Các ca đã đăng ký vẫn giữ nguyên." }))) return;
+    text: open ? "Giảng viên sẽ thấy các ca của đợt và đăng ký được ngay." : "Giảng viên không đăng ký thêm được nữa. Các ca đã đăng ký vẫn giữ nguyên, GV vẫn xem được lịch và nhận mail nhắc." }))) return;
   try {
     const j = await post("dotStatus", { dotId, status });
     if (!j.ok) throw new Error(j.error);
