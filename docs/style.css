@@ -245,6 +245,9 @@ table.scan input[type=checkbox]{width:20px;height:20px;accent-color:var(--p)}
 .nav-group{display:flex;align-items:center;gap:12px;padding:14px 14px 5px;margin-top:6px;color:var(--nv);font-weight:700;font-size:.95rem}
 .nav-group svg{width:21px;height:21px}
 .nav-sub{padding-left:46px;min-height:38px;font-size:.9rem}
+.nav-group{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);padding:16px 14px 6px;margin-top:4px}.nav-group svg{width:16px;height:16px}
+.nav-in{min-height:42px}
+.nav-sep{height:1px;background:var(--line);margin:12px 14px}
 .nav-sub svg{display:none}
 .nav-sub::before{content:'+';opacity:.7;margin-left:-16px;margin-right:2px;font-weight:700}
 .m-only{display:none}

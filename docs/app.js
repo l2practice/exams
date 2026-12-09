@@ -144,12 +144,18 @@ const scopeText = () => (isFaculty() ? "Phạm vi: cả 3 tổ" : "Phạm vi: t�
 function navHtml() {
   const item = (k, cls = "") => `<button class="nav-item ${cls} ${S.route === k ? "active" : k === "me:mine" && S.route === "me:history" ? "also" : ""}" data-nav="${k}" ${S.route === k ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`;
   const full = (k, cls = "") => item(k, cls).replace(`<span>${esc(ROUTES[k].short)}</span>`, `<span>${esc(ROUTES[k].label)}</span>`);
-  let h = (S.me.admin ? full("ad:home") : "") + full("me:overview") + (S.me.to ? full("me:register") + full("me:mine") + full("me:history", "d-only") : "") + full("me:changes");   // thư ký không thuộc tổ: không gác thi
+  // Chia vùng rõ ràng: vùng quản lý (cả 3 tổ hoặc tổ mình) → vùng cá nhân → cài đặt
+  const head = (t, ic) => `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
+  let h = "";
   if (isManager()) {
-    h += `<div class="nav-group d-only">${icon("users")}Quản lý</div>` + ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-sub d-only")).join("");
+    h += head(isFaculty() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users")
+      + (S.me.admin ? full("ad:home", "nav-in") : "")
+      + ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => full(k, "nav-in d-only")).join("");
     h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
+    h += head("Cá nhân", "home");
   }
-  return h + full("settings");
+  h += full("me:overview", isManager() ? "nav-in" : "") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:changes", "nav-in");   // thư ký không thuộc tổ: không gác thi
+  return h + `<div class="nav-sep d-only"></div>` + full("settings");
 }
 
 function render() {
