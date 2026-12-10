@@ -184,8 +184,8 @@ function dateLongVN(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return `${DOW_SHORT[new Date(y, m - 1, d).getDay()]} ngày ${d}/${m}/${y}`;
 }
-const slotWho = (s) => (Number(s.khoa) ? 'K' + s.khoa : (s.khoas || []).length ? s.khoas.map((k) => 'K' + k).join(', ') : 'Các khoá') + ' · '
-  + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : s.nganh === 'CHUNG' ? ((s.nganhs || []).length ? s.nganhs.join(', ') : 'Các ngành') : s.nganh)
+const slotWho = (s) => ((s.khoas || []).length ? s.khoas.map((k) => (typeof k === 'number' ? 'K' + k : k)).join(', ') : Number(s.khoa) ? 'K' + s.khoa : 'Các khoá') + ' · '
+  + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : (s.nganhs || []).length ? s.nganhs.join(', ') : s.nganh === 'CHUNG' ? 'Các ngành' : s.nganh)
   + (Number(s.coSo) ? ' · CƠ SỞ ' + s.coSo : '');   // địa điểm thi ghi hoa để GV khỏi đi nhầm cơ sở
 const slotId = (ma, iso, ca, khoa, nganh) => `${ma}-${iso.replace(/-/g, '')}-c${ca}-k${khoa}-${nganh}`;
 const startDate = (cfg, iso, ca) => new Date(`${iso}T${cfg.ca[ca].start}:00+07:00`);
@@ -1273,10 +1273,10 @@ function tableToRows(table, cfg) {
     let date = (g(cDate).match(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d{2}-\d{2}/) || [''])[0];
     if (date) lastDate = date; else if (caTxt || mon) date = lastDate;      // ô ngày gộp nhiều dòng: chỉ dòng đầu có giá trị
     const ngSrc = g(cNganh) || r.map(norm).join(' ');
-    return { date, time: (caTxt.match(/\d{1,2}[:hH.]\d{2}/) || [''])[0], ca: cm ? Number(cm[1]) : null, khoa: (g(cKhoa).match(/\d{2}/) || [''])[0],
+    return { txt: r.map(norm).join(' '), date, time: (caTxt.match(/\d{1,2}[:hH.]\d{2}/) || [''])[0], ca: cm ? Number(cm[1]) : null, khoa: (g(cKhoa).match(/\d{2}/) || [''])[0],
       nganh: /SPA|sư phạm/i.test(ngSrc) ? 'SPA' : /NNA|ngôn ngữ/i.test(ngSrc) ? 'NNA' : '', mon, need: Number(g(cNeed)) || null };
   }).filter((r) => r.date).slice(0, 300);
-  return normalizeScanRows(raw, cfg).map((n, i) => Object.assign(n, { need: raw[i].need }, raw[i].ca ? { ca: raw[i].ca, time: 'Ca ' + raw[i].ca } : {}));
+  return normalizeScanRows(raw, cfg).map((n, i) => Object.assign(n, { need: raw[i].need, txt: raw[i].txt }, raw[i].ca ? { ca: raw[i].ca, time: 'Ca ' + raw[i].ca } : {}));
 }
 
 /** Bảng ngang theo mẫu phân công của trường: một hàng ngày (ô gộp; "07/12", "Thứ Hai (07/12/2026)"...), hàng dưới là ca ("1" hoặc "Ca 1");
@@ -1306,10 +1306,11 @@ function wideTableToRows(table, cfg, norm) {
     const mo = Number(cur[2]), yr = Number(cur[3] || (mo >= 8 ? y[0] : y[1]));
     const wrong = thu && new Date(yr, mo - 1, Number(cur[1])).getDay() !== THU[thu];   // file gõ nhầm ngày (vd. "Thứ Hai 7/11" thay vì 7/12): để trống cho người nhập sửa
     cols.push(j);
-    raw.push({ date: wrong ? '' : `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: txt && !/coi|phòng/i.test(txt) ? txt : '', need: Number(n) || null,
+    const colTxt = table.slice(Math.max(0, di - 3), table.indexOf(need) >= 0 ? table.indexOf(need) + 2 : di + 4).map((r) => norm((r || [])[j])).join(' ');   // chữ của cột này (khoá, ngành, môn…)
+    raw.push({ txt: text.slice(-400) + ' | ' + colTxt, date: wrong ? '' : `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: txt && !/coi|phòng/i.test(txt) ? txt : '', need: Number(n) || null,
       note: wrong ? `File ghi "${(norm(table[di][j]) || cur[0]).replace(/\s+/g, " ")}" – sai thứ, kiểm tra lại ngày` : txt && /coi|phòng/i.test(txt) ? txt : ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
   });
-  const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need }));
+  const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need, txt: raw[i].txt }));
   const first = cols[0] || 3;
   // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó
   const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;

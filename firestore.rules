@@ -89,8 +89,8 @@ service cloud.firestore {
       allow update: if isTeacher() && isManager()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs', 'coSo'])
         && (!('coSo' in request.resource.data) || request.resource.data.coSo in [0, 1, 2, 3])
-        && (!('khoas' in request.resource.data) || (request.resource.data.khoas is list && request.resource.data.khoas.size() <= 12))
-        && (!('nganhs' in request.resource.data) || (request.resource.data.nganhs is list && request.resource.data.nganhs.size() <= 6));
+        && (!('khoas' in request.resource.data) || (request.resource.data.khoas is list && request.resource.data.khoas.size() <= 20))
+        && (!('nganhs' in request.resource.data) || (request.resource.data.nganhs is list && request.resource.data.nganhs.size() <= 30));
       allow delete: if false;
     }
 

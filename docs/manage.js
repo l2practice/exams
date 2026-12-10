@@ -4,6 +4,7 @@ import { doc, writeBatch, updateDoc, serverTimestamp } from "https://www.gstatic
 import { scriptUrl } from "./firebase-config.js";
 import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
+import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush, brushBar, brushBtns, KHOA_OPTS, NGANH_GROUPS } from "./kn.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
   statusOf, canEditCa, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
@@ -152,11 +153,9 @@ export function addHtml() {
       <label>Ca</label>
       <div class="row">${[1, 2, 3, 4].map((c) => `<label class="check"><input type="checkbox" name="addCa" value="${c}"> Ca ${c} (${caInfo(c).start})</label>`).join("")}</div>
       <div id="ownBox">
-      <label>Khoá</label>
-      <div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" name="addKhoa" value="${k}"> Khoá ${k}${khoaNam(k) ? ` (năm ${khoaNam(k)})` : ""}</label>`).join("")}</div>
-      <label>Ngành</label>
-      <div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" name="addNganh" value="${n}"> ${n}</label>`).join("")}<button type="button" class="chip-add" id="btnAddOther">+ Add others</button></div>
-      <label class="check"><input type="checkbox" id="addGop" checked> <b>Gộp các khoá / ngành đã chọn thành 1 ca thi chung</b> <span class="small">(thi cùng giờ, cùng hội đồng; bỏ tick nếu mỗi khoá × ngành là một ca riêng)</span></label>
+      <label>Khoá – Ngành dự thi <span class="small">(chọn nhiều khoá, nhiều ngành nếu thi chung)</span></label>
+      <div id="addKn">${knPicker("m", { khoas: [], nganhs: [] }).replace('<details class="knp"', '<details class="knp" open')}</div>
+      <button type="button" class="chip-add" id="btnAddOther">+ Gác cho khoa khác</button>
       <div id="otherBox" hidden>
         <label for="addDonVi">Tên khoa khác <span class="small">(chỉ dùng khi đi gác cho khoa khác: chọn Khoá ở trên, còn Ngành thì bỏ qua)</span></label>
         <input class="field" id="addDonVi" type="text" maxlength="60" placeholder="Ví dụ: Khoa Kinh tế">
@@ -222,7 +221,7 @@ const readNeed = () => { const n = {}; manageTos().forEach((t) => (n[t] = Number
 const readForm = () => {
   const checked = (name) => [...document.querySelectorAll(`#addForm input[name=${name}]:checked`)].map((e) => e.value);
   return { dotId: $("addDot").value, dates: $("addDates").value, skipSun: $("addSkipSun").checked,
-    cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), vanDap: $("addVanDap").checked, gop: $("addGop").checked, coSo: Number($("addCoSo").value) || 0, donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
+    cas: checked("addCa").map(Number), ...readPicker(document.querySelector('#addKn [data-knp-done]')), vanDap: $("addVanDap").checked, coSo: Number($("addCoSo").value) || 0, donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
 };
 
 // số người đang giữ chỗ thuộc phần số lượng tổ t nhập (dùng để không giảm số cần xuống dưới số chỗ đã có người)
@@ -241,8 +240,12 @@ function planCombos(dotId, combos, need, allowPast = false) {
   const creates = [], updates = [], seen = new Set();
   let same = 0, blocked = 0;
   const tgt = tos.length === 1 ? tos[0] : (tos.includes(S.me.to) ? S.me.to : tos[0]);   // số theo từng ca (từ file) ghi vào tổ của người nhập
+  const sameTime = (c) => [...have.values()].filter((s) => s.date === c.date && Number(s.ca) === Number(c.ca) && !isOther(s));
   for (const c of combos) {
-    const id = slotId(dotId, c.date, c.ca, c.khoa, c.nganh);
+    let id = slotId(dotId, c.date, c.ca, c.khoa, c.nganh);
+    // Khoá / ngành vừa nhận dạng khác mã ca cũ (vd. ca cũ "Các khoá"): cùng ngày, cùng ca và chỉ có 1 ca thì coi là ca đó
+    if (!have.has(id) && !isOther(c) && sameTime(c).length === 1) id = sameTime(c)[0].id;
+    c._id = id;
     const nd = c.need > 0 ? Object.fromEntries(tos.map((t) => [t, t === tgt ? c.need : 0])) : need;
     if (seen.has(id)) continue;                           // quét ảnh có thể ra trùng dòng
     seen.add(id);
@@ -263,15 +266,19 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (c.mon && !ex.mon) upd.mon = c.mon;
     if (c.note && c.note !== (ex.note || "")) upd.note = c.note;
     if (c.vanDap && !ex.vanDap) upd.vanDap = true;   // số phòng thi từ file
-    if (c.khoas && String(c.khoas) !== String(ex.khoas || [])) upd.khoas = c.khoas;
-    if (c.nganhs && String(c.nganhs) !== String(ex.nganhs || [])) upd.nganhs = c.nganhs;
+    if (c.khoas?.length && String(c.khoas) !== String(knOf(ex).khoas)) upd.khoas = c.khoas;
+    if (c.nganhs?.length && String(c.nganhs) !== String(knOf(ex).nganhs)) upd.nganhs = c.nganhs;
     if (c.coSo && c.coSo !== Number(ex.coSo || 0)) upd.coSo = c.coSo;
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   let skippedNew = [];
   if (!canEditCa(dot)) {                                 // đợt đã đóng: chỉ ghi thêm tên GV vào ca đã có (vd. GV mới có email), không thêm / sửa ca
     skippedNew = creates.splice(0);
-    same += updates.length; updates.length = 0;
+    const ALLOW = ["khoas", "nganhs", "coSo"];          // đợt đóng vẫn được ghi rõ khoá, ngành, địa điểm
+    for (const u of updates.splice(0)) {
+      const keep = Object.fromEntries(Object.entries(u.upd).filter(([k]) => ALLOW.includes(k)));
+      if (Object.keys(keep).length) updates.push({ id: u.id, upd: keep }); else same++;
+    }
   }
   return { dot, creates, updates, same, blocked, skippedNew };
 }
@@ -285,20 +292,14 @@ function plan(f) {
   if (f.donVi) {
     if (!otherCode(f.donVi)) throw new Error("Tên khoa cần có chữ cái hoặc chữ số.");
     if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
-    if (!f.khoas.length) f.khoas = [0];
-    for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) combos.push({ date, ca, khoa, nganh: otherCode(f.donVi), donVi: f.donVi, vanDap: f.vanDap, mon: f.mon, coSo: f.coSo });
+    const ks = f.khoas.filter((k) => /^K\d+$/.test(k)).map((k) => Number(k.slice(1)));
+    if (!ks.length) ks.push(0);
+    for (const date of days) for (const ca of f.cas) for (const khoa of ks) combos.push({ date, ca, khoa, nganh: otherCode(f.donVi), donVi: f.donVi, vanDap: f.vanDap, mon: f.mon, coSo: f.coSo });
     return planCombos(f.dotId, combos, f.need);
   }
   if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
-  if (!f.khoas.length) f.khoas = [0];            // bỏ trống = thi chung các khoá
-  if (!f.nganhs.length) f.nganhs = ["CHUNG"];    // bỏ trống = chung các ngành
-  if (f.gop && (f.khoas.length > 1 || f.nganhs.length > 1)) {   // một ca chung, ghi rõ các khoá / ngành dự thi
-    const khoa = f.khoas.length === 1 ? f.khoas[0] : 0, nganh = f.nganhs.length === 1 ? f.nganhs[0] : "CHUNG";
-    const extra = { ...(khoa ? {} : { khoas: f.khoas.filter(Boolean).sort((a, b) => a - b) }), ...(nganh === "CHUNG" ? { nganhs: f.nganhs.filter((n) => n !== "CHUNG") } : {}) };
-    for (const date of days) for (const ca of f.cas) combos.push({ date, ca, khoa, nganh, vanDap: f.vanDap, mon: f.mon, coSo: f.coSo, ...extra });
-    return planCombos(f.dotId, combos, f.need);
-  }
-  for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) for (const nganh of f.nganhs) combos.push({ date, ca, khoa, nganh, vanDap: f.vanDap, mon: f.mon, coSo: f.coSo });
+  const k = slotKeys(f.khoas, f.nganhs);            // một ca / ngày × ca; nhiều khoá, ngành thi chung thì ghi cả danh sách
+  for (const date of days) for (const ca of f.cas) combos.push({ date, ca, ...k, vanDap: f.vanDap, mon: f.mon, coSo: f.coSo });
   return planCombos(f.dotId, combos, f.need);
 }
 
@@ -343,7 +344,7 @@ const aiKey = () => { try { return localStorage.getItem(AI_KEY) || ""; } catch {
 function showAiKey(has) { $("aiKeyBox").hidden = has; $("aiKeyOk").hidden = !has; $("scanPick").hidden = !has; if (!has) $("aiKeyIn").focus(); }                                           // các dòng AI đọc được; tổ trưởng sửa trực tiếp ở bản xem trước
 
 const isoOk = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return !!m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDate() === +m[3]; };
-const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), khoa: !!r.khoa && !khoaList().includes(Number(r.khoa)), nganh: !!r.nganh && !NGANH.includes(r.nganh), need: r.need !== "" && r.need != null && !(Number.isInteger(Number(r.need)) && r.need >= 1 && r.need <= 20) });   // khoá / ngành trống = thi chung
+const rowErr = (r) => ({ date: !isoOk(r.date), ca: ![1, 2, 3, 4].includes(Number(r.ca)), need: r.need !== "" && r.need != null && !(Number.isInteger(Number(r.need)) && r.need >= 1 && r.need <= 20) });   // khoá / ngành trống = thi chung
 const rowOk = (r) => !Object.values(rowErr(r)).some(Boolean);
 
 const SCAN_ERR = {
@@ -385,7 +386,7 @@ async function runScan(file) {
       body: JSON.stringify({ action: "scan", idToken, geminiKey: aiKey(), image: b64, mime, namHoc: dot?.namHoc || S.cfg.namHoc }) });
     const j = await res.json();
     if (!j.ok) throw new Error(j.error || "fail");
-    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true, src: i }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
+    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", on: true, src: i, ...fileKn(r) }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
     scanRows.forEach((r) => (r.on = rowOk(r)));                        // dòng thiếu thông tin: mặc định bỏ tick, chờ sửa
     if (!scanRows.length) { $("scanMsg").textContent = ""; $("scanErr").textContent = "AI không tìm thấy ca thi nào trong ảnh. Hãy chụp rõ hơn (đủ sáng, không bị nghiêng) hoặc nhập tay."; return; }
     $("scanMsg").textContent = `AI đọc được ${scanRows.length} dòng. Ô màu đỏ là chỗ AI chưa chắc: hãy sửa, hoặc bỏ tick dòng không cần.`;
@@ -405,6 +406,11 @@ export async function post(action, payload) {
 }
 
 /** Nhập từ Excel (đọc trong trình duyệt bằng SheetJS) hoặc link Google Sheet (Apps Script mở); kết quả vào cùng bảng xem trước với quét AI. */
+/** Khoá / ngành của một dòng file: chữ trong file (tiêu đề, cột, môn, ghi chú) + khoá/ngành server đã đọc. */
+function fileKn(r) {
+  const d = detectKN([r.txt, r.mon, r.note].join(" | ")), o = knOf({ khoa: r.khoa, nganh: r.nganh });
+  return { khoas: [...new Set([...o.khoas, ...d.khoas])], nganhs: [...new Set([...o.nganhs, ...d.nganhs])] };
+}
 async function runImport(src) {
   $("scanErr").textContent = ""; $("scanMsg").textContent = "Đang đọc bảng…"; $("scanPreview").innerHTML = ""; scanRows = [];
   try {
@@ -417,7 +423,7 @@ async function runImport(src) {
     }
     const j = await post("importTable", payload);
     if (!j.ok) throw Object.assign(new Error(j.error || "fail"), { owner: j.owner });
-    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", khoa: r.khoa || "", on: true, src: i }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
+    scanRows = (j.rows || []).map((r, i) => ({ ...r, ca: r.ca || "", on: true, src: i, ...fileKn(r) }));   // src: dòng gốc, để dấu "x" theo đúng ca kể cả khi sửa ngày
     scanRows.forEach((r) => (r.on = rowOk(r)));
     fileAssign = j.assign || []; $("assignBox").innerHTML = "";
     if (!scanRows.length) throw new Error("empty");
@@ -481,17 +487,14 @@ function renderScan() {
       <td><input type="checkbox" data-scan="${i}" data-f="on" ${r.on ? "checked" : ""} aria-label="Thêm dòng ${i + 1}"></td>
       <td class="${e.date ? "bad" : ""}"><input type="date" data-scan="${i}" data-f="date" value="${esc(r.date)}"></td>
       <td class="${e.ca ? "bad" : ""}">${sel(i, "ca", [1, 2, 3, 4].map((c) => [c, `Ca ${c} · ${caInfo(c).start}`]), r.ca)}</td>
-      <td class="${e.khoa ? "bad" : ""}">${sel(i, "khoa", khoaList().map((k) => [k, `K${k}`]), r.khoa, "Các khoá")}</td>
-      <td class="${e.nganh ? "bad" : ""}">${sel(i, "nganh", NGANH.map((n) => [n, n]), r.nganh, "Chung")}</td>
+      <td class="kncell">${knPicker("s" + i, r)}${brushBtns("s" + i)}</td>
       <td class="${e.need ? "bad" : ""}"><input class="num" type="number" min="1" max="20" data-scan="${i}" data-f="need" value="${esc(r.need ?? "")}" placeholder="${esc(String(readNeed()[manageTos()[0]] || ""))}" aria-label="Số GV cần"></td>
       <td>${sel(i, "coSo", COSO.map((c) => [c, `Cơ sở ${c}`]), r.coSo, "Chưa rõ")}</td>
       <td><input type="text" data-scan="${i}" data-f="mon" value="${esc(r.mon)}" placeholder="Môn thi"></td>
       <td class="small">${esc([r.time, r.note].filter(Boolean).join(" · "))}</td></tr>`;
   }).join("");
-  const noKhoa = scanRows.filter((r) => !Number(r.khoa)).length;
-  $("scanPreview").innerHTML = `<div class="toolbar"><label for="bulkCoSo" style="margin:0"><b>Địa điểm thi cho tất cả dòng:</b></label>
-    <select class="sel" id="bulkCoSo"><option value="">Chọn cơ sở</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div>` + (noKhoa > 1 ? `<div class="toolbar"><label for="bulkKhoa" style="margin:0">Gán khoá cho ${noKhoa} dòng đang để trống (trống = thi chung các khoá):</label>
-    <select class="sel" id="bulkKhoa"><option value="">Chọn khoá</option>${khoaList().map((k) => `<option value="${k}">Khoá ${k}</option>`).join("")}</select></div>` : "") + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Số GV cần</th><th>Địa điểm</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
+  $("scanPreview").innerHTML = brushBar("data-paste-all") + `<div class="toolbar"><label for="bulkCoSo" style="margin:0"><b>Địa điểm thi cho tất cả dòng:</b></label>
+    <select class="sel" id="bulkCoSo"><option value="">Chọn cơ sở</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div><p class="small">Khoá – Ngành: app tự đọc từ chữ trong file; bấm vào ô để sửa (chọn nhiều nếu thi chung). Sửa xong 1 dòng, bấm <b>🖌 Chép</b> rồi <b>Dán</b> sang các dòng giống vậy.</p>` + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá – Ngành</th><th>Số GV cần</th><th>Địa điểm</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="okmsg" id="scanSum"></div>
     <div class="two"><button type="button" id="btnScanClear">Bỏ kết quả</button><button type="button" class="primary" id="btnScanAdd">Thêm</button></div>`;
   updateScanSummary();
@@ -527,7 +530,7 @@ function showAssign(dotId, rows) {
   for (const a of fileAssign) {
     const who = byName.get(nameKey(a.name)), r = rows.find((x) => (a.row != null ? x.src === a.row : x.date === a.date && Number(x.ca) === Number(a.ca)));
     if (!who) { unknown.add(a.name); continue; }
-    if (r) items.push({ email: who.email, slotId: slotId(dotId, r.date, Number(r.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
+    if (r) { const k = slotKeys(r.khoas, r.nganhs); items.push({ email: who.email, slotId: r._id || slotId(dotId, r.date, Number(r.ca), k.khoa, k.nganh) }); }
   }
   const people = new Set(items.map((i) => i.email)).size;
   if (!items.length) {                                   // không ghép được ai: báo rõ thay vì treo "Đang ghi…"
@@ -562,7 +565,8 @@ async function applyScan() {
   const rows = scanRows.filter((r) => r.on && rowOk(r));
   const dotId = $("addDot").value, sel = rows.map((r) => ({ ...r }));
   let p;
-  try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim(), coSo: Number(r.coSo) || 0 })), readNeed(), fileAssign.length > 0); }
+  const combos = rows.map((r) => ({ date: r.date, ca: Number(r.ca), ...slotKeys(r.khoas, r.nganhs), need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim(), coSo: Number(r.coSo) || 0 }));
+  try { p = planCombos($("addDot").value, combos, readNeed(), fileAssign.length > 0); sel.forEach((x, i) => (x._id = combos[i]._id)); }
   catch (e) { $("scanErr").textContent = e.message; $("scanErr").scrollIntoView({ behavior: "smooth", block: "center" }); toast(e.message); return; }   // lỗi hiện ở đầu bảng: cuộn lên cho thấy
   if (p.skippedNew.length) {
     const ok = await ask({ title: `Đợt "${p.dot.name}" đã đóng`, ic: "calendarPlus", ok: fileAssign.length ? "Vẫn ghi tên GV cho ca đã có" : "Đồng ý", cancel: "Xem lại",
@@ -598,7 +602,7 @@ const isShared = (s) => !isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG");
 const knSel = new Set();   // các ca đang chọn để ghi rõ khoá / ngành hàng loạt (giữ khi vẽ lại)
 const knCount = () => { const b = document.querySelector("[data-knapply]"); if (b) b.textContent = `Áp dụng cho ${document.querySelectorAll(".kn-pick:checked").length} ca đã chọn`; };
 async function knApply() {
-  const khoas = [...document.querySelectorAll("[data-bk]:checked")].map((x) => Number(x.dataset.bk)), nganhs = [...document.querySelectorAll("[data-bn]:checked")].map((x) => x.dataset.bn);
+  const { khoas, nganhs } = readPicker(document.querySelector('#knBulk [data-knp-done]'));
   const coSo = Number($("bCoSo")?.value) || 0;
   const list = [...knSel].map(findSlot).filter(Boolean);
   if (!list.length) return toast("Tick chọn các ca ở cột Ngày trước.");
@@ -606,18 +610,16 @@ async function knApply() {
   try {
     for (let i = 0; i < list.length; i += 400) {
       const b = writeBatch(db);
-      list.slice(i, i + 400).forEach((s) => { const u = {}; if (isShared(s) && !Number(s.khoa) && khoas.length) u.khoas = khoas; if (isShared(s) && s.nganh === "CHUNG" && nganhs.length) u.nganhs = nganhs; if (coSo) u.coSo = coSo; if (Object.keys(u).length) b.update(doc(db, "slots", s.id), u); });
+      list.slice(i, i + 400).forEach((s) => { const u = {}; if (!isOther(s) && khoas.length) u.khoas = khoas; if (!isOther(s) && nganhs.length) u.nganhs = nganhs; if (coSo) u.coSo = coSo; if (Object.keys(u).length) b.update(doc(db, "slots", s.id), u); });
       await b.commit();
     }
     knSel.clear(); document.activeElement?.blur(); toast(`Đã cập nhật ${list.length} ca.`); refreshAddList();
   } catch (er) { toast("Chưa lưu được (" + (er.code || er.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."); }
 }
 
-/** Ca chung (nhiều khoá / ngành): ghi rõ khoá, ngành nào thi để GV và mail dễ hiểu. Sửa được cả khi đợt đã đóng. */
-const knEdit = (s) => `<details class="kn"><summary>Ghi rõ khoá / ngành</summary>
-  ${!Number(s.khoa) ? `<div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" data-knk="${k}" ${(s.khoas || []).includes(k) ? "checked" : ""}> K${k}</label>`).join("")}</div>` : ""}
-  ${s.nganh === "CHUNG" ? `<div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" data-knn="${n}" ${(s.nganhs || []).includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div>` : ""}
-  <button class="primary" data-knsave="${esc(s.id)}">Lưu</button></details>`;
+/** Ghi khoá / ngành / địa điểm cho một ca đã có (sửa được cả khi đợt đã đóng). */
+const saveKn = (id, u) => updateDoc(doc(db, "slots", id), u).then(() => toast("Đã lưu.")).catch((er) => toast("Chưa lưu được (" + (er.code || er.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."));
+const knCell = (s) => (isOther(s) ? esc(slotWho(s)) : `<div class="kncell">${knPicker("l" + s.id, knOf(s))}${brushBtns("l" + s.id)}</div>${s.coSo ? `<div class="small"><b>${esc(coSoTxt(s))}</b></div>` : ""}`);
 
 export function refreshAddList() {
   const box = $("addList"); if (!box) return;
@@ -629,21 +631,20 @@ export function refreshAddList() {
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
-  const shared = slots.filter(isShared);
   const rows = slots.map((s) => `<tr>
-    <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}${!isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG") ? knEdit(s) : ""}</td><td>${esc(s.mon || "")}</td>
+    <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td>${esc(s.mon || "")}</td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""} ${editable ? "" : "disabled"}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
-  box.innerHTML = (slots.length ? `<div class="card kn-bulk"><h3>Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</h3>
-      <p class="small"><b>1.</b> Chọn địa điểm và/hoặc tick khoá, ngành · <b>2.</b> Tick các ca ở cột Ngày (hoặc "Chọn tất cả") · <b>3.</b> Bấm Áp dụng. Khoá / ngành chỉ ghi vào ca chung (đang ghi "Các khoá", "Các ngành").</p>
+  box.innerHTML = brushBar("") + (slots.length ? `<div class="card kn-bulk"><h3>Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</h3>
+      <p class="small"><b>Cách nhanh nhất:</b> sửa 1 ca cho đúng → bấm <b>🖌 Chép</b> ở ca đó → bấm <b>Dán</b> ở các ca giống vậy.<br>
+      <b>Hoặc:</b> chọn địa điểm và khoá – ngành dưới đây → tick các ca ở cột Ngày (hoặc "Chọn tất cả") → bấm Áp dụng.</p>
       <div class="row"><label for="bCoSo" style="margin:0"><b>Địa điểm thi</b></label><select class="sel" id="bCoSo"><option value="">Giữ nguyên</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div>
-      ${shared.length ? `<div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" data-bk="${k}"> K${k}</label>`).join("")}</div>
-      <div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" data-bn="${n}"> ${n}</label>`).join("")}</div>` : ""}
+      <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>
         <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></div>` : "")
-    + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
+    + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
 }
 
@@ -777,14 +778,31 @@ export function manageClick(e) {
   if (e.target.closest("[data-knall]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = true; knSel.add(x.dataset.knpick); }); knCount(); return true; }
   if (e.target.closest("[data-knnone]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = false; }); knSel.clear(); knCount(); return true; }
   if (e.target.closest("[data-knapply]")) { knApply(); return true; }
-  if ((el = e.target.closest("[data-knsave]"))) {
-    const box = el.closest("details"), s = findSlot(el.dataset.knsave), upd = {};
-    if (!s) return true;
-    if (!Number(s.khoa)) upd.khoas = [...box.querySelectorAll("[data-knk]:checked")].map((x) => Number(x.dataset.knk));
-    if (s.nganh === "CHUNG") upd.nganhs = [...box.querySelectorAll("[data-knn]:checked")].map((x) => x.dataset.knn);
-    updateDoc(doc(db, "slots", s.id), upd).then(() => toast("Đã lưu khoá / ngành.")).catch((er) => toast("Chưa lưu được (" + (er.code || er.message) + ")."));
+  if ((el = e.target.closest("[data-knp-done]"))) {            // "Xong" trong ô chọn khoá – ngành
+    const key = el.dataset.knpDone, kn = readPicker(el); el.closest("details").open = false;
+    if (key.startsWith("s")) { Object.assign(scanRows[Number(key.slice(1))] || {}, kn); renderScan(); }
+    else if (key.startsWith("l")) { document.activeElement?.blur(); saveKn(key.slice(1), kn); }
+    else el.closest("details").querySelector("summary").textContent = knText(kn);
     return true;
   }
+  if ((el = e.target.closest("[data-brush]"))) {                // 🖌 Chép
+    const key = el.dataset.brush;
+    if (key.startsWith("s")) { const r0 = scanRows[Number(key.slice(1))]; setBrush({ khoas: [...r0.khoas], nganhs: [...r0.nganhs], coSo: Number(r0.coSo) || 0 }); renderScan(); }
+    else { const s0 = findSlot(key.slice(1)); setBrush({ ...knOf(s0), coSo: Number(s0.coSo) || 0 }); document.activeElement?.blur(); refreshAddList(); }
+    toast("Đã chép. Bấm Dán ở các dòng cần giống vậy.");
+    return true;
+  }
+  if ((el = e.target.closest("[data-paste]")) && brush) {     // Dán
+    const key = el.dataset.paste;
+    if (key.startsWith("s")) { Object.assign(scanRows[Number(key.slice(1))], { khoas: [...brush.khoas], nganhs: [...brush.nganhs] }, brush.coSo ? { coSo: brush.coSo } : {}); renderScan(); }
+    else { document.activeElement?.blur(); const s0 = findSlot(key.slice(1)); if (s0 && !isOther(s0)) saveKn(s0.id, { khoas: brush.khoas, nganhs: brush.nganhs, ...(brush.coSo ? { coSo: brush.coSo } : {}) }); }
+    return true;
+  }
+  if (e.target.closest("[data-paste-all]") && brush) {
+    scanRows.forEach((r0) => { if (r0.on) Object.assign(r0, { khoas: [...brush.khoas], nganhs: [...brush.nganhs] }, brush.coSo ? { coSo: brush.coSo } : {}); });
+    renderScan(); return true;
+  }
+  if (e.target.closest("[data-brush-off]")) { setBrush(null); if ($("scanPreview")?.innerHTML) renderScan(); document.activeElement?.blur(); refreshAddList(); return true; }
   if ((el = e.target.closest("[data-del]"))) { delRow(el.dataset.del); return true; }
   return false;
 }

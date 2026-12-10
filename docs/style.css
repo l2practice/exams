@@ -588,3 +588,18 @@ details.kn summary{font-size:.85rem;color:var(--brand,#168F89);cursor:pointer}
 details.kn .row{flex-wrap:wrap;gap:4px 10px;margin:6px 0}
 .kn-bulk{background:#f3faf8}.kn-bulk .row{flex-wrap:wrap;gap:6px 14px;margin:6px 0}
 .kn-pick{width:20px;height:20px;vertical-align:middle;margin-right:6px}
+/* Ô chọn khoá – ngành, Chép / Dán */
+.knp summary{cursor:pointer;font-weight:600;color:var(--ink,#1a4c44);list-style:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;min-width:150px}
+.knp summary::after{content:" ▾";color:var(--brand,#168F89)}
+.knp[open] summary{border-color:var(--brand,#168F89)}
+.knp-pop{margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fbfdfc;min-width:320px;max-width:560px}
+.knp-h{font-size:.8rem;font-weight:700;text-transform:uppercase;color:var(--muted,#667);margin:6px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:.92rem;cursor:pointer;margin:0;background:#fff}
+.chip:has(input:checked){background:#e3f3ef;border-color:var(--brand,#168F89);font-weight:600}
+.chip input{width:16px;height:16px;margin:0}
+.knp-pop .primary{margin-top:10px}
+.kncell{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.brushbtns{display:inline-flex;gap:4px}
+button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
+.brushbar{position:sticky;top:70px;z-index:40;background:#fff7e0;border:1px solid #f0c36d;border-radius:10px;padding:10px 14px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}

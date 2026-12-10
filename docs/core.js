@@ -59,8 +59,9 @@ export const otherCode = (name) => {
 /** "K12 · SPA" hoặc "K14 · Khoa Kinh tế" */
 // Ca thi chung nhiều khoá: khoa = 0; chung các ngành: nganh = "CHUNG"
 // Ca chung có thể ghi rõ các khoá / ngành dự thi (khoas, nganhs) để GV và mail dễ hiểu: "K13, K14 · SPA, NNA"
-export const khoaTxt = (s) => (Number(s.khoa) ? `K${s.khoa}` : s.khoas?.length ? s.khoas.map((k) => "K" + k).join(", ") : "Các khoá");
-export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganh === "CHUNG" ? (s.nganhs?.length ? s.nganhs.join(", ") : "Các ngành") : s.nganh);
+// khoas: ["K13", "Hè", …] (dữ liệu cũ: số 13); nganhs: ["SP Toán", …] (dữ liệu cũ: "SPA"/"NNA"). Có danh sách thì ưu tiên hiện danh sách.
+export const khoaTxt = (s) => (s.khoas?.length ? s.khoas.map((k) => (typeof k === "number" ? "K" + k : k)).join(", ") : Number(s.khoa) ? `K${s.khoa}` : "Các khoá");
+export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? s.nganhs.join(", ") : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
 export const COSO = [1, 2, 3];   // địa điểm thi: cơ sở 1, 2, 3 của trường
 export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");
 export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Number(s.coSo) ? ` · ${coSoTxt(s)}` : ""}`);
