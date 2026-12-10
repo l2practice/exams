@@ -67,6 +67,9 @@ export function statsHtml() {
   const min = S.cfg.minCa || 20, all = peopleStats();
   const nShort = all.filter((p) => p.short > 0).length, nOk = all.length - nShort, sumDone = all.reduce((a, p) => a + p.total, 0);
   const shown = all.filter((p) => S.gvFilter === "all" || (S.gvFilter === "short" ? p.short > 0 : p.short === 0));
+  const gs = S.gvSort;                                      // bấm tiêu đề cột để sắp xếp; bấm lại để đảo chiều
+  if (gs) shown.sort((a, b) => gs.dir * (gs.k === "name" ? a.name.localeCompare(b.name, "vi") : (a[gs.k] - b[gs.k]) || a.name.localeCompare(b.name, "vi")));
+  const th = (k, l, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button class="th-sort" data-gvsort="${k}">${l}${gs?.k === k ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   const cols = allScope() ? 7 : 6;
   const rows = shown.map((p, i) => `
     <tr class="gv-row ${S.openGv === p.email ? "open" : ""}" data-gv="${esc(p.email)}">
@@ -83,7 +86,7 @@ export function statsHtml() {
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
     <p class="small">Bấm vào tên giảng viên để xem chi tiết từng ca (ngày, giờ, khoá, ngành, môn).</p>
-    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th><th>Giảng viên</th>${allScope() ? `<th class="m-hide">Tổ</th>` : ""}<th>Tổng ca</th><th class="m-hide">Đã gác</th><th class="m-hide">Sắp tới</th><th>Còn thiếu</th><th>Tình trạng</th></tr></thead>
+    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("total", "Tổng ca")}${th("done", "Đã gác", "m-hide")}${th("upcoming", "Sắp tới", "m-hide")}${th("short", "Còn thiếu")}<th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
     ${missingHtml()}`;
 }
@@ -94,14 +97,24 @@ export function newsHtml() {
   const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (allScope() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
   if (!items.length) return `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
   const verb = { register: ["ok", "đã đăng ký"], cancel: ["bad", "đã huỷ"], exchange: ["warn", "đã đổi ca cho"] };
-  let last = "", html = "";
+  const hm = (at) => at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  // Gom các thao tác liền nhau của cùng một người, cùng loại, cùng phút thành 1 dòng gọn; bấm vào mới bung chi tiết
+  const groups = [];
   for (const n of items) {
-    const at = n.at?.toDate ? n.at.toDate() : new Date(n.at), day = isoOf(at);
+    const at = n.at?.toDate ? n.at.toDate() : new Date(n.at), m = String(n.name || "").match(/^(.*) \(do (.+) ghi\)$/);
+    const it = { ...n, at, who: m ? m[1] : n.name, actor: m ? m[2] : n.name, byMgr: !!m };
+    const g = groups[groups.length - 1], key = `${it.actor}|${n.type}|${isoOf(at)} ${hm(at)}|${it.byMgr}`;
+    if (g && g.key === key) g.list.push(it); else groups.push({ key, list: [it] });
+  }
+  let last = "", html = "";
+  for (const { list } of groups) {
+    const f = list[0], day = isoOf(f.at), [cls, v] = verb[f.type] || ["", f.type];
     if (day !== last) { last = day; html += `<div class="dayhead2"><b>${day === today ? "Hôm nay" : esc(fmtLong(day))}</b></div>`; }
-    const [cls, v] = verb[n.type] || ["", n.type];
-    html += `<div class="news"><span class="small">${at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</span>
-      <div><b>${esc(n.name)}</b> <span class="pill ${cls}">${v}</span>${n.type === "exchange" ? ` <b>${esc(n.toName)}</b>` : ""}
-      <div class="small">${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div></div></div>`;
+    const days = [...new Set(list.map((x) => dmOf(x.date)))], gv = new Set(list.map((x) => x.who)).size;
+    const what = f.byMgr ? `<b>${esc(f.actor)}</b> <span class="pill ${cls}">${f.type === "register" ? "ghi tên" : v}</span> ${list.length === 1 ? `<b>${esc(f.who)}</b>` : `${gv} GV · ${list.length} lượt`}`
+      : `<b>${esc(f.actor)}</b> <span class="pill ${cls}">${v}</span>${f.type === "exchange" ? ` <b>${esc(f.toName)}</b>` : ""}${list.length > 1 ? ` ${list.length} ca` : ""}`;
+    html += `<details class="news"><summary><span class="small">${hm(f.at)}</span><div>${what} <span class="small">· ${days.slice(0, 4).join(", ")}${days.length > 4 ? "…" : ""}</span></div></summary>
+      <div class="news-d">${list.map((n) => `<div class="small">${f.byMgr || list.length > 1 ? `<b>${esc(n.who)}</b> · ` : ""}${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div>`).join("")}</div></details>`;
   }
   return `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
 }
@@ -769,6 +782,7 @@ export function manageClick(e) {
     el.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === el));
     return true;
   }
+  if ((el = e.target.closest("[data-gvsort]"))) { const k = el.dataset.gvsort; S.gvSort = { k, dir: S.gvSort?.k === k ? -S.gvSort.dir : k === "name" || k === "to" ? 1 : -1 }; S.render(); return true; }
   if ((el = e.target.closest("[data-gv]"))) { S.openGv = S.openGv === el.dataset.gv ? null : el.dataset.gv; S.render(); return true; }
   if ((el = e.target.closest("[data-gf]"))) { S.gvFilter = el.dataset.gf; S.render(); return true; }
   if (e.target.closest("#btnCsv")) { downloadCsv(); return true; }

@@ -4,6 +4,8 @@ import { THU, thuOf } from "./tkb.js";
 import { tietTime } from "./mytkb.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+// khớp đầu từ: "hà" không lẫn vào "nhâm", "thanh"
+const hasWords = (text, words) => { const toks = norm(text).split(/[^a-z0-9]+/); return words.flatMap((w) => w.split(/[^a-z0-9]+/)).filter(Boolean).every((w) => toks.some((t) => t.startsWith(w))); };
 
 /** Hàm thuần (thử được): trả các ca khớp câu tra cứu, mỗi ca kèm danh sách người gác. */
 export function searchSlots(q, slots, regs, nameOf) {
@@ -16,14 +18,17 @@ export function searchSlots(q, slots, regs, nameOf) {
   if (!dates.length && !caM && !words.length) return [];
   const bySlot = {};
   regs.forEach((r) => (bySlot[r.slotId] ||= []).push(r));
+  const whoOf = (s) => (bySlot[s.id] || []).map((r) => nameOf(r.email) || r.name || r.email);
+  // Gõ họ tên đầy đủ: chỉ lấy ca có đúng người đó (không ghép chữ của nhiều người khác nhau, vd. "Hồng" của người này + "Khanh" của người kia)
+  const isName = (n) => words.length > 0 && words.every((w) => norm(n).split(/\s+/).includes(w));
+  const byName = words.length > 1 && slots.some((s) => whoOf(s).some(isName));
   return slots.map((s) => {
-    const who = (bySlot[s.id] || []).map((r) => nameOf(r.email) || r.name || r.email);
+    const who = whoOf(s);
     const [, m, d] = s.date.split("-").map(Number);
     if (dates.length && !dates.some(([dd, mm]) => dd === d && mm === m)) return null;
     if (caM && Number(s.ca) !== Number(caM[1])) return null;
-    const hay = norm([s.mon, s.note, slotWho(s), s.dotName, ...who].join(" "));
-    if (!words.every((w) => hay.includes(w))) return null;
-    return { s, who };
+    if (byName ? !who.some(isName) : !hasWords([s.mon, s.note, slotWho(s), s.dotName, ...who].join(" "), words)) return null;
+    return { s, who, hit: who.filter(isName) };
   }).filter(Boolean).sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
 }
 
@@ -43,7 +48,7 @@ export function searchTkb(q, rows, year) {
   if (!dates.length && !thu && !words.length) return [];
   return rows.filter((r) => (!thu || r.thu === thu)
       && (!dates.length || dates.some((d) => r.thu === thuOf(d) && (!r.tuNgay || r.tuNgay <= d) && (!r.denNgay || d <= r.denNgay)))
-      && words.every((w) => norm([r.name, r.hocPhan, r.lop, r.phong, r.phong ? "phong " + r.phong : ""].join(" ")).includes(w)))
+      && hasWords([r.name, r.hocPhan, r.lop, r.phong, r.phong ? "phong " + r.phong : ""].join(" "), words))
     .sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
 }
 
@@ -54,21 +59,26 @@ function results(q) {
   return searchSlots(q, slots, regs, (e) => names.get(e));
 }
 
+let qMode = "all";
 function render() {
   const q = $("qSearch").value.trim(), box = $("qResults");
   if (!q) { box.hidden = true; return; }
   const list = results(q);
   const tkb = searchTkb(q, (S.tkbAll || []).filter((t) => allScope() || manageTos().includes(Number(t.to))), S.cfg.namHoc);
-  const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
+  const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy (thời khoá biểu)</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
       <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
       <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
-  if (!list.length && tkbHtml) { box.innerHTML = tkbHtml; box.hidden = false; return; }
-  box.innerHTML = (list.length
-    ? `<div class="small qr-h"><b>Ca thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who }) => `<div class="qr">
+  // 2 loại tra cứu: lịch gác thi và thời khoá biểu (lịch dạy); bấm nút để chỉ xem một loại
+  const mode = qMode === "thi" && !list.length ? "all" : qMode === "day" && !tkb.length ? "all" : qMode;
+  const tabs = `<div class="qtabs">${[["all", "Tất cả"], ["thi", `Lịch gác thi (${list.length})`], ["day", `Lịch dạy (${tkb.length})`]].map(([k, l]) => `<button type="button" class="${mode === k ? "on" : ""}" data-qmode="${k}">${l}</button>`).join("")}</div>`;
+  const thiHtml = list.length
+    ? `<div class="small qr-h"><b>Lịch gác thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who, hit }) => `<div class="qr">
         <div><b>${esc(dowOf(s.date))} ${dmOf(s.date)}</b> · Ca ${s.ca} (${caInfo(s.ca).start}) · ${esc(slotWho(s))}${s.mon ? ` · <b>${esc(s.mon)}</b>` : ""}</div>
         <div class="small">${esc(s.dotName)} · ${who.length}/${totalNeed(s)} GV</div>
-        <div class="qr-who">${who.length ? who.map(esc).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("")
-    : `<div class="qr muted">Không thấy ca thi hay buổi dạy nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, <b>thứ 3 D104</b>, hoặc tên giảng viên.</div>`) + tkbHtml;
+        <div class="qr-who">${who.length ? who.map((n) => (hit.includes(n) ? `<mark>${esc(n)}</mark>` : esc(n))).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("") : "";
+  box.innerHTML = !list.length && !tkb.length
+    ? `<div class="qr muted">Không thấy ca thi hay buổi dạy nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, <b>thứ 3 D104</b>, hoặc tên giảng viên.</div>`
+    : tabs + (mode !== "day" ? thiHtml : "") + (mode !== "thi" ? tkbHtml : "");
   box.hidden = false;
 }
 
@@ -81,4 +91,5 @@ export function initSearch() {
   inp.addEventListener("focus", render);
   inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { inp.value = ""; $("qResults").hidden = true; inp.blur(); } });
   document.addEventListener("click", (e) => { if (!e.target.closest(".qsearch")) $("qResults").hidden = true; });
+  $("qResults").addEventListener("click", (e) => { const b = e.target.closest("[data-qmode]"); if (b) { qMode = b.dataset.qmode; render(); } });
 }
