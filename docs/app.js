@@ -110,7 +110,7 @@ $("btnOut").onclick = $("btnOut2").onclick = $("btnOutSet").onclick = () => { $(
 // =====================================================================  Điều hướng
 const MG_LIST = ["mg:stats", "mg:tkb", "mg:team", "mg:changes", "mg:rade", "mg:add", "mg:slots", "mg:news"];   // thứ tự trong vùng quản lý
 const ROUTES = {
-  "ad:home": { label: "Quản trị khoa", short: "Quản trị", title: "Quản trị khoa", icon: "overview" },
+  "ad:home": { label: "Tổng quan khoa", short: "Tổng quan", title: "Tổng quan khoa", icon: "overview" },
   "me:overview": { label: "Tổng quan", short: "Tổng quan", title: "Tổng quan", icon: "home" },
   "me:register": { label: "Đăng ký coi thi", short: "Đăng ký", title: "Đăng ký coi thi", icon: "calendarCheck" },
   "me:mine": { label: "Thống kê coi thi", short: "Coi thi", title: "Thống kê coi thi", icon: "listCheck" },
