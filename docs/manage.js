@@ -265,11 +265,12 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (c.nganhs && String(c.nganhs) !== String(ex.nganhs || [])) upd.nganhs = c.nganhs;
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
+  let skippedNew = [];
   if (!canEditCa(dot)) {                                 // đợt đã đóng: chỉ ghi thêm tên GV vào ca đã có (vd. GV mới có email), không thêm / sửa ca
-    if (creates.length) throw new Error(`Đợt "${dot.name}" đã đóng nên không thêm được ${creates.length} ca mới (${creates.slice(0, 3).map((c) => `${dmOf(c.date)} ca ${c.ca}`).join(", ")}${creates.length > 3 ? "…" : ""}). Chọn đúng đợt, bỏ tick các dòng đó, hoặc mở lại đợt.`);
+    skippedNew = creates.splice(0);
     same += updates.length; updates.length = 0;
   }
-  return { dot, creates, updates, same, blocked };
+  return { dot, creates, updates, same, blocked, skippedNew };
 }
 
 /** Nhập tay: ngày × ca × khoá × ngành. */
@@ -557,7 +558,12 @@ async function applyScan() {
   const dotId = $("addDot").value, sel = rows.map((r) => ({ ...r }));
   let p;
   try { p = planCombos($("addDot").value, rows.map((r) => ({ date: r.date, ca: Number(r.ca), khoa: Number(r.khoa) || 0, nganh: r.nganh || "CHUNG", need: Number(r.need) || 0, note: String(r.note || "").trim(), mon: (r.mon || "").trim() })), readNeed(), fileAssign.length > 0); }
-  catch (e) { $("scanErr").textContent = e.message; return; }
+  catch (e) { $("scanErr").textContent = e.message; $("scanErr").scrollIntoView({ behavior: "smooth", block: "center" }); toast(e.message); return; }   // lỗi hiện ở đầu bảng: cuộn lên cho thấy
+  if (p.skippedNew.length) {
+    const ok = await ask({ title: `Đợt "${p.dot.name}" đã đóng`, ic: "calendarPlus", ok: fileAssign.length ? "Vẫn ghi tên GV cho ca đã có" : "Đồng ý", cancel: "Xem lại",
+      text: `${p.skippedNew.length} dòng chưa có ca trong đợt này nên sẽ bỏ qua (đợt đã đóng không thêm ca mới): ${p.skippedNew.slice(0, 5).map((c) => `${dmOf(c.date)} ca ${c.ca} (${slotWho(c)})`).join("; ")}${p.skippedNew.length > 5 ? "…" : ""}. Nếu chọn nhầm đợt, bấm Xem lại và chọn đúng đợt; muốn thêm ca mới thì mở lại đợt.` });
+    if (!ok) return;
+  }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();
   const ok = await ask({ title: `Lưu ca vào "${p.dot.name}"?`, text: fileAssign.length ? "Sau khi lưu ca, app ghi luôn tên giảng viên theo dấu \"x\" trong file." : "", ok: fileAssign.length ? "Lưu và ghi tên GV" : "Lưu", cancel: "Xem lại", ic: "calendarPlus",
