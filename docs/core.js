@@ -61,7 +61,9 @@ export const otherCode = (name) => {
 // Ca chung có thể ghi rõ các khoá / ngành dự thi (khoas, nganhs) để GV và mail dễ hiểu: "K13, K14 · SPA, NNA"
 export const khoaTxt = (s) => (Number(s.khoa) ? `K${s.khoa}` : s.khoas?.length ? s.khoas.map((k) => "K" + k).join(", ") : "Các khoá");
 export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganh === "CHUNG" ? (s.nganhs?.length ? s.nganhs.join(", ") : "Các ngành") : s.nganh);
-export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}`);
+export const COSO = [1, 2, 3];   // địa điểm thi: cơ sở 1, 2, 3 của trường
+export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");
+export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Number(s.coSo) ? ` · ${coSoTxt(s)}` : ""}`);
 export const slotId = (dot, iso, ca, khoa, nganh) => `${dot}-${iso.replace(/-/g, "")}-c${ca}-k${khoa}-${nganh}`;
 export const visibleSlots = (dotId) => (S.slotsBy[dotId] || []).filter((s) => totalNeed(s) > 0);
 export const findSlot = (id) => Object.values(S.slotsBy).flat().find((s) => s.id === id);
