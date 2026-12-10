@@ -184,7 +184,8 @@ function dateLongVN(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return `${DOW_SHORT[new Date(y, m - 1, d).getDay()]} ngày ${d}/${m}/${y}`;
 }
-const slotWho = (s) => (Number(s.khoa) ? 'K' + s.khoa : 'Các khoá') + ' · ' + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : s.nganh === 'CHUNG' ? 'Chung' : s.nganh);
+const slotWho = (s) => (Number(s.khoa) ? 'K' + s.khoa : (s.khoas || []).length ? s.khoas.map((k) => 'K' + k).join(', ') : 'Các khoá') + ' · '
+  + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : s.nganh === 'CHUNG' ? ((s.nganhs || []).length ? s.nganhs.join(', ') : 'Các ngành') : s.nganh);
 const slotId = (ma, iso, ca, khoa, nganh) => `${ma}-${iso.replace(/-/g, '')}-c${ca}-k${khoa}-${nganh}`;
 const startDate = (cfg, iso, ca) => new Date(`${iso}T${cfg.ca[ca].start}:00+07:00`);
 const arriveDate = (cfg, iso, ca) => new Date(`${iso}T${cfg.ca[ca].arrive}:00+07:00`);
@@ -1064,7 +1065,7 @@ function sendReminders() {
   teachers.forEach((t) => { byEmail[t.email] = t; if (t.leadTo && !leadBy[t.leadTo]) leadBy[t.leadTo] = t; });
 
   const slotMap = {};
-  fsList('slots').forEach((d) => { if (d.active !== false) slotMap[d._id] = { id: d._id, date: d.date, ca: d.ca, khoa: d.khoa, nganh: d.nganh, donVi: d.donVi || '', mon: d.mon || '', note: d.note || '' }; });
+  fsList('slots').forEach((d) => { if (d.active !== false) slotMap[d._id] = { id: d._id, date: d.date, ca: d.ca, khoa: d.khoa, nganh: d.nganh, khoas: d.khoas || [], nganhs: d.nganhs || [], donVi: d.donVi || '', mon: d.mon || '', note: d.note || '' }; });
 
   const perUser = {};
   allRegs.forEach((r) => {

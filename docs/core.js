@@ -58,8 +58,9 @@ export const otherCode = (name) => {
 };
 /** "K12 · SPA" hoặc "K14 · Khoa Kinh tế" */
 // Ca thi chung nhiều khoá: khoa = 0; chung các ngành: nganh = "CHUNG"
-export const khoaTxt = (s) => (Number(s.khoa) ? `K${s.khoa}` : "Các khoá");
-export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganh === "CHUNG" ? "Chung" : s.nganh);
+// Ca chung có thể ghi rõ các khoá / ngành dự thi (khoas, nganhs) để GV và mail dễ hiểu: "K13, K14 · SPA, NNA"
+export const khoaTxt = (s) => (Number(s.khoa) ? `K${s.khoa}` : s.khoas?.length ? s.khoas.map((k) => "K" + k).join(", ") : "Các khoá");
+export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganh === "CHUNG" ? (s.nganhs?.length ? s.nganhs.join(", ") : "Các ngành") : s.nganh);
 export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}`);
 export const slotId = (dot, iso, ca, khoa, nganh) => `${dot}-${iso.replace(/-/g, "")}-c${ca}-k${khoa}-${nganh}`;
 export const visibleSlots = (dotId) => (S.slotsBy[dotId] || []).filter((s) => totalNeed(s) > 0);

@@ -559,3 +559,30 @@ table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
 .rade-tbl input[type=date]{min-width:140px}
 .rade-tbl tr.grp td{background:var(--soft,#eef5f3);font-size:1rem}
 .rade-tbl td:nth-child(2){min-width:170px;font-weight:600}
+/* Lịch dạy của tôi */
+.cal-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.cal-nav .seg{margin-left:auto}
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.cal-day{border:1px solid var(--line);border-radius:12px;padding:8px;min-height:120px;background:var(--card)}
+.cal-day.today,.cal-cell.today{border-color:var(--brand,#168F89);box-shadow:0 0 0 2px rgba(22,143,137,.15)}
+.cal-h{font-weight:700;margin-bottom:6px}.cal-h span{font-weight:400;color:var(--muted,#667)}
+.ev{background:#eef6f4;border-left:3px solid var(--brand,#168F89);border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:.95rem;line-height:1.35}
+.ev-thi{background:#fff4e5;border-left-color:#e08a00}
+.ev-off{opacity:.6;text-decoration:line-through}
+.ev-ch{color:#b35c00;font-size:.85rem;font-weight:600;text-decoration:none}
+.cal-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-mh{text-align:center;font-weight:700;font-size:.9rem;padding:4px}
+.cal-cell{border:1px solid var(--line);border-radius:8px;min-height:84px;padding:4px;overflow:hidden}
+.cal-cell.out{opacity:.45}.cal-n{font-weight:700;font-size:.9rem}
+.cal-cell .ev{padding:2px 4px;font-size:.78rem;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:860px){.cal-week{grid-template-columns:1fr}.cal-day{min-height:0}.cal-cell .ev .small{display:none}}
+/* Theo dõi đổi lịch dạy */
+.ct-filter{display:grid;grid-template-columns:minmax(160px,1fr) auto auto auto;gap:8px;align-items:end;margin:10px 0}
+.ct-filter #ctQ{grid-column:1/-1}
+.ct-filter .field{margin:0}
+@media(max-width:860px){.ct-filter{grid-template-columns:1fr 1fr}}
+.th-sort{background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer;color:inherit;white-space:nowrap}
+.ctrack td{vertical-align:top}
+/* Ghi rõ khoá / ngành của ca chung */
+details.kn summary{font-size:.85rem;color:var(--brand,#168F89);cursor:pointer}
+details.kn .row{flex-wrap:wrap;gap:4px 10px;margin:6px 0}

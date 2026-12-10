@@ -114,15 +114,7 @@ function statsCard(all, scope) {
 
 export function changesHtml() {
   const mine = [...(S.changesMine || [])].sort((a, b) => atOf(b) - atOf(a));
-  let html = "";
-  if (isManager()) {
-    const all = (S.changesAll || []).filter((c) => allScope() || manageTos().includes(c.to)).sort((a, b) => atOf(b) - atOf(a));
-    const scope = allScope() ? "Toàn khoa" : `Tổ ${TO_LABEL[manageTos()[0]]}`;
-    html += statsCard(all, scope) + `<details class="card more" ${S.changesOpen ? "open" : ""} id="cAll"><summary><b>${scope}: ${all.length} ghi nhận</b> <span class="small">(xem chi tiết, xuất báo cáo)</span></summary>
-      <div class="toolbar" style="margin-top:10px"><span class="grow"></span><button id="cXlsx">${icon("download")} Tải Excel (mẫu của khoa)</button></div>
-      ${all.slice(0, 200).map((c) => rowHtml(c, true)).join("") || `<p class="muted">Chưa có ghi nhận nào.</p>`}</details>`;
-  }
-  return html + formHtml() + `<h2 style="margin:18px 0 10px">Tôi đã ghi</h2>` + (mine.map((c) => rowHtml(c, false)).join("") || `<div class="card center muted">Bạn chưa ghi thay đổi nào.</div>`);
+  return formHtml() + `<h2 style="margin:18px 0 10px">Tôi đã ghi</h2>` + (mine.map((c) => rowHtml(c, false)).join("") || `<div class="card center muted">Bạn chưa ghi thay đổi nào.</div>`);
 }
 
 const val = (id) => ($(id)?.value || "").trim();
@@ -145,11 +137,50 @@ async function send() {
 // Cột "ĐỔI PHÒNG / NGHỈ / VỀ SỚM" viết như trong file của khoa
 const colH = (c) => ({ PHONG: `Đổi qua ${c.chiTiet}`, NGHI: "Nghỉ", VESOM: c.chiTiet || "Về sớm", ONLINE: "Học online", DOILICH: c.chiTiet || "Đổi lịch dạy", KHAC: c.chiTiet || "" })[c.type] ?? kindText(c);
 async function exportXlsx() {
-  const rows = (S.changesAll || []).filter((c) => allScope() || manageTos().includes(c.to)).sort((a, b) => atOf(a) - atOf(b)).map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, colH(c), whenOf(c), c.lyDo,
+  const rows = tracked().sort((a, b) => atOf(a) - atOf(b)).map((c, i) => [i + 1, atOf(c).toLocaleDateString("vi-VN"), c.name, c.hocPhan, c.lop, c.tiet, c.phong, colH(c), whenOf(c), c.lyDo,
     TYPES[c.type]?.makeup ? makeupText(c) : "", c.buHinhThuc || "", c.buPhong || "", [c.type === "ONLINE" ? c.chiTiet : "", c.ghiChu].filter(Boolean).join(" · ")]);
   try { await exportChangesXlsx({ namHoc: S.cfg.namHoc || "", rows, scope: allScope() ? "" : `Tổ ${TO_LABEL[manageTos()[0]]}` }); }
   catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
 }
+
+// ---------------------------------------------------------------- Theo dõi đổi lịch dạy (quản trị, thư ký, tổ trưởng)
+const normS = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+const tf = { q: "", type: "", from: "", to: "", sort: "at", dir: -1 };
+const COLS = [["at", "Ghi lúc"], ["name", "Giảng viên"], ["type", "Loại"], ["hocPhan", "Học phần"], ["lop", "Lớp"], ["tiet", "Tiết"], ["phong", "Phòng"], ["ngay", "Ngày áp dụng"], ["chiTiet", "Nội dung"], ["lyDo", "Lý do"], ["bu", "Dạy bù"]];
+const scopeAll = () => (S.changesAll || []).filter((c) => allScope() || manageTos().includes(c.to));
+function tracked() {
+  const words = normS(tf.q).split(/\s+/).filter(Boolean);
+  const key = (c) => (tf.sort === "at" ? atOf(c).getTime() : tf.sort === "type" ? TYPES[c.type]?.label || "" : tf.sort === "bu" ? c.buNgay || "" : String(c[tf.sort] || ""));
+  return scopeAll().filter((c) => (!tf.type || c.type === tf.type) && (!tf.from || (c.denNgay || c.ngay) >= tf.from) && (!tf.to || c.ngay <= tf.to)
+      && words.every((w) => normS([c.name, c.hocPhan, c.lop, c.tiet, c.phong, c.chiTiet, c.lyDo, c.ghiChu, c.buPhong, TYPES[c.type]?.label, whenOf(c)].join(" ")).includes(w)))
+    .sort((a, b) => { const x = key(a), y = key(b); return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "vi", { numeric: true })) * tf.dir; });
+}
+function trackRows() {
+  const list = tracked();
+  return `<p class="small">${list.length} / ${scopeAll().length} ghi nhận</p><div class="tbl-wrap"><table class="list ctrack"><thead><tr>${COLS.map(([k, l]) => `<th><button class="th-sort" data-csort="${k}">${l}${tf.sort === k ? (tf.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("")}</tr></thead><tbody>
+    ${list.slice(0, 500).map((c) => `<tr><td class="small">${atOf(c).toLocaleDateString("vi-VN")}</td><td><b>${esc(c.name)}</b></td><td>${esc(TYPES[c.type]?.label || c.type)}</td><td>${esc(c.hocPhan)}</td><td>${esc(c.lop)}</td><td>${esc(c.tiet)}</td><td>${esc(c.phong || "")}</td>
+      <td>${esc(whenOf(c))}</td><td>${esc(c.chiTiet || "")}${c.ghiChu ? `<div class="small">${esc(c.ghiChu)}</div>` : ""}</td><td>${esc(c.lyDo || "")}</td>
+      <td>${TYPES[c.type]?.makeup ? esc([makeupText(c), c.buHinhThuc, c.buPhong].filter(Boolean).join(" · ") || "—") : ""}</td></tr>`).join("") || `<tr><td colspan="${COLS.length}" class="muted">Không có ghi nhận nào khớp.</td></tr>`}
+  </tbody></table></div>`;
+}
+export function trackHtml() {
+  const all = scopeAll(), scope = allScope() ? "Toàn khoa" : `Tổ ${TO_LABEL[manageTos()[0]]}`;
+  return statsCard(all, scope) + `<div class="card" id="ctPage"><h2>Theo dõi đổi lịch dạy · ${esc(scope)}</h2>
+    <p class="small">Tìm theo tên GV, học phần, lớp, phòng, nội dung, lý do… Bấm tiêu đề cột để sắp xếp.</p>
+    <div class="ct-filter">
+      <input class="field" id="ctQ" type="search" placeholder="Ví dụ: Diệp D104, Nói 3, ốm…" value="${esc(tf.q)}">
+      <select class="sel field" id="ctType"><option value="">Mọi loại</option>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${tf.type === k ? "selected" : ""}>${esc(t.label)}</option>`).join("")}</select>
+      <label class="small">Từ <input class="field" id="ctFrom" type="date" value="${tf.from}"></label><label class="small">Đến <input class="field" id="ctTo" type="date" value="${tf.to}"></label>
+      <button id="cXlsx">${icon("download")} Tải Excel (theo bộ lọc)</button></div>
+    <div id="ctRows">${trackRows()}</div></div>`;
+}
+const redrawRows = () => { if ($("ctRows")) $("ctRows").innerHTML = trackRows(); };
+export function trackInput(e) {
+  const t = e.target, k = { ctQ: "q", ctType: "type", ctFrom: "from", ctTo: "to" }[t.id];
+  if (!k) return false;
+  tf[k] = t.value; redrawRows(); return true;
+}
+export const trackBusy = () => !!document.activeElement?.closest?.("#ctPage .ct-filter");
 
 /** Cú bấm trong trang Đổi giờ giảng; trả true nếu đã xử lý. */
 export function changesClick(e) {
@@ -172,7 +203,7 @@ export function changesClick(e) {
     ask({ title: "Xoá ghi nhận này?", text: "Chỉ xoá khi bạn ghi nhầm.", ok: "Xoá", cancel: "Giữ lại", danger: true }).then((ok) => ok && deleteDoc(doc(db, "changes", id)).then(() => toast("Đã xoá.")).catch((er) => toast("Không xoá được (" + er.code + ").")));
     return true;
   }
-  if (e.target.closest("#cAll > summary")) { S.changesOpen = !$("cAll").open; return false; }
+  if ((el = e.target.closest("[data-csort]"))) { const k = el.dataset.csort; tf.dir = tf.sort === k ? -tf.dir : k === "at" ? -1 : 1; tf.sort = k; redrawRows(); return true; }
   if (e.target.closest("#cXlsx")) { exportXlsx(); return true; }
   return false;
 }

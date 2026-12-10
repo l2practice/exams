@@ -156,6 +156,7 @@ export function addHtml() {
       <div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" name="addKhoa" value="${k}"> Khoá ${k}${khoaNam(k) ? ` (năm ${khoaNam(k)})` : ""}</label>`).join("")}</div>
       <label>Ngành</label>
       <div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" name="addNganh" value="${n}"> ${n}</label>`).join("")}<button type="button" class="chip-add" id="btnAddOther">+ Add others</button></div>
+      <label class="check"><input type="checkbox" id="addGop" checked> <b>Gộp các khoá / ngành đã chọn thành 1 ca thi chung</b> <span class="small">(thi cùng giờ, cùng hội đồng; bỏ tick nếu mỗi khoá × ngành là một ca riêng)</span></label>
       <div id="otherBox" hidden>
         <label for="addDonVi">Tên khoa khác <span class="small">(chỉ dùng khi đi gác cho khoa khác: chọn Khoá ở trên, còn Ngành thì bỏ qua)</span></label>
         <input class="field" id="addDonVi" type="text" maxlength="60" placeholder="Ví dụ: Khoa Kinh tế">
@@ -219,7 +220,7 @@ const readNeed = () => { const n = {}; manageTos().forEach((t) => (n[t] = Number
 const readForm = () => {
   const checked = (name) => [...document.querySelectorAll(`#addForm input[name=${name}]:checked`)].map((e) => e.value);
   return { dotId: $("addDot").value, dates: $("addDates").value, skipSun: $("addSkipSun").checked,
-    cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), vanDap: $("addVanDap").checked, donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
+    cas: checked("addCa").map(Number), khoas: checked("addKhoa").map(Number), nganhs: checked("addNganh"), vanDap: $("addVanDap").checked, gop: $("addGop").checked, donVi: $("addDonVi").value.trim().replace(/\s+/g, " "), mon: $("addMon").value.trim(), need: readNeed() };
 };
 
 // số người đang giữ chỗ thuộc phần số lượng tổ t nhập (dùng để không giảm số cần xuống dưới số chỗ đã có người)
@@ -247,7 +248,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (!ex) {
       const n = { t1: 0, t2: 0, t3: 0 };
       tos.forEach((t) => (n["t" + t] = nd[t]));
-      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "", note: c.note || "", vanDap: !!c.vanDap });
+      creates.push({ id, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, donVi: c.donVi || "", need: n, mon: c.mon || "", note: c.note || "", vanDap: !!c.vanDap, ...(c.khoas ? { khoas: c.khoas } : {}), ...(c.nganhs ? { nganhs: c.nganhs } : {}) });
       continue;
     }
     const upd = {};
@@ -260,6 +261,8 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (c.mon && !ex.mon) upd.mon = c.mon;
     if (c.note && c.note !== (ex.note || "")) upd.note = c.note;
     if (c.vanDap && !ex.vanDap) upd.vanDap = true;   // số phòng thi từ file
+    if (c.khoas && String(c.khoas) !== String(ex.khoas || [])) upd.khoas = c.khoas;
+    if (c.nganhs && String(c.nganhs) !== String(ex.nganhs || [])) upd.nganhs = c.nganhs;
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   if (!canEditCa(dot)) {                                 // đợt đã đóng: chỉ ghi thêm tên GV vào ca đã có (vd. GV mới có email), không thêm / sửa ca
@@ -285,6 +288,12 @@ function plan(f) {
   if (!days.length || !f.cas.length) throw new Error("Chọn ít nhất 1 ngày và 1 ca.");
   if (!f.khoas.length) f.khoas = [0];            // bỏ trống = thi chung các khoá
   if (!f.nganhs.length) f.nganhs = ["CHUNG"];    // bỏ trống = chung các ngành
+  if (f.gop && (f.khoas.length > 1 || f.nganhs.length > 1)) {   // một ca chung, ghi rõ các khoá / ngành dự thi
+    const khoa = f.khoas.length === 1 ? f.khoas[0] : 0, nganh = f.nganhs.length === 1 ? f.nganhs[0] : "CHUNG";
+    const extra = { ...(khoa ? {} : { khoas: f.khoas.filter(Boolean).sort((a, b) => a - b) }), ...(nganh === "CHUNG" ? { nganhs: f.nganhs.filter((n) => n !== "CHUNG") } : {}) };
+    for (const date of days) for (const ca of f.cas) combos.push({ date, ca, khoa, nganh, vanDap: f.vanDap, mon: f.mon, ...extra });
+    return planCombos(f.dotId, combos, f.need);
+  }
   for (const date of days) for (const ca of f.cas) for (const khoa of f.khoas) for (const nganh of f.nganhs) combos.push({ date, ca, khoa, nganh, vanDap: f.vanDap, mon: f.mon });
   return planCombos(f.dotId, combos, f.need);
 }
@@ -294,7 +303,7 @@ const summary = (p) => `${p.creates.length} ca mới · ${p.updates.length} ca c
 /** Ghi kế hoạch lên Firestore (chia lô ≤ 400). Trả true nếu xong. */
 async function commit(p, dotId, errId, msgId) {
   const ops = [
-    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: c.note || "", vanDap: !!c.vanDap, need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
+    ...p.creates.map((c) => ({ id: c.id, set: { dotId, namHoc: p.dot.namHoc, date: c.date, ca: c.ca, khoa: c.khoa, nganh: c.nganh, ...(isOther(c) ? { donVi: c.donVi } : {}), mon: c.mon, note: c.note || "", vanDap: !!c.vanDap, ...(c.khoas ? { khoas: c.khoas } : {}), ...(c.nganhs ? { nganhs: c.nganhs } : {}), need: c.need, active: true, createdBy: S.me.email, createdAt: serverTimestamp() } })),
     ...p.updates.map((u) => ({ id: u.id, upd: u.upd })),
   ];
   try {
@@ -515,6 +524,13 @@ function showAssign(dotId, rows) {
     if (r) items.push({ email: who.email, slotId: slotId(dotId, r.date, Number(r.ca), Number(r.khoa) || 0, r.nganh || "CHUNG") });
   }
   const people = new Set(items.map((i) => i.email)).size;
+  if (!items.length) {                                   // không ghép được ai: báo rõ thay vì treo "Đang ghi…"
+    $("assignBox").innerHTML = `<div class="card assignbox"><h2>Chưa ghi được tên GV nào</h2><div class="warnbox">${unknown.size
+      ? `Các tên trong file chưa có trong danh sách giảng viên của app: <b>${[...unknown].map(esc).join(", ")}</b>.<br>Kiểm tra tab GiaoVien: đúng họ tên như trong file, có email, có tổ (1/2/3); rồi bấm <b>Đồng bộ lên Firebase</b> và nhập lại file.`
+      : "Không khớp được dấu \"x\" nào với ca trong bảng (có thể đã bỏ tick các dòng đó)."}</div></div>`;
+    $("assignBox").scrollIntoView({ behavior: "smooth", block: "center" });
+    fileAssign = []; return;
+  }
   $("assignBox").innerHTML = `<div class="card assignbox"><h2>Đang ghi tên giảng viên…</h2><p>${items.length} ca của ${people} giảng viên theo dấu "x" trong file. Chờ khoảng 10–30 giây.</p>
     ${unknown.size ? `<div class="warnbox">Không có trong danh sách giảng viên (bỏ qua): ${[...unknown].map(esc).join(", ")}. Thêm hoặc sửa tên trong tab GiaoVien, đồng bộ, rồi nhập lại file.</div>` : ""}</div>`;
   $("assignBox").dataset.items = JSON.stringify(items);
@@ -566,6 +582,12 @@ export function manageChange(e) {
 }
 
 /** Danh sách ca của tổ mình trong đợt đang chọn: sửa số lượng hoặc xoá. Không vẽ lại khi người dùng đang gõ trong bảng. */
+/** Ca chung (nhiều khoá / ngành): ghi rõ khoá, ngành nào thi để GV và mail dễ hiểu. Sửa được cả khi đợt đã đóng. */
+const knEdit = (s) => `<details class="kn"><summary>Ghi rõ khoá / ngành</summary>
+  ${!Number(s.khoa) ? `<div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" data-knk="${k}" ${(s.khoas || []).includes(k) ? "checked" : ""}> K${k}</label>`).join("")}</div>` : ""}
+  ${s.nganh === "CHUNG" ? `<div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" data-knn="${n}" ${(s.nganhs || []).includes(n) ? "checked" : ""}> ${n}</label>`).join("")}</div>` : ""}
+  <button class="primary" data-knsave="${esc(s.id)}">Lưu</button></details>`;
+
 export function refreshAddList() {
   const box = $("addList"); if (!box) return;
   const cur = S.dots.find((d) => d.id === $("slotDot")?.value);
@@ -577,7 +599,7 @@ export function refreshAddList() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
   const rows = slots.map((s) => `<tr>
-    <td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}</td><td>${esc(s.mon || "")}</td>
+    <td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}${!isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG") ? knEdit(s) : ""}</td><td>${esc(s.mon || "")}</td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""} ${editable ? "" : "disabled"}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
@@ -712,6 +734,14 @@ export function manageClick(e) {
   if (e.target.closest("#btnScanAdd")) { applyScan(); return true; }
   if (e.target.closest("#btnScanClear")) { scanRows = []; $("scanPreview").innerHTML = ""; $("scanMsg").textContent = ""; return true; }
   if ((el = e.target.closest("[data-save]"))) { saveRow(el.dataset.save); return true; }
+  if ((el = e.target.closest("[data-knsave]"))) {
+    const box = el.closest("details"), s = findSlot(el.dataset.knsave), upd = {};
+    if (!s) return true;
+    if (!Number(s.khoa)) upd.khoas = [...box.querySelectorAll("[data-knk]:checked")].map((x) => Number(x.dataset.knk));
+    if (s.nganh === "CHUNG") upd.nganhs = [...box.querySelectorAll("[data-knn]:checked")].map((x) => x.dataset.knn);
+    updateDoc(doc(db, "slots", s.id), upd).then(() => toast("Đã lưu khoá / ngành.")).catch((er) => toast("Chưa lưu được (" + (er.code || er.message) + ")."));
+    return true;
+  }
   if ((el = e.target.closest("[data-del]"))) { delRow(el.dataset.del); return true; }
   return false;
 }

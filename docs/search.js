@@ -1,5 +1,7 @@
 // Tra cứu nhanh trên thanh trên cùng: "15/12 nói 3", "ca 3 16/12", "Lê Ngọc Diệp"... → ca thi khớp + ai gác.
-import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots } from "./core.js";
+import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manageTos, allScope } from "./core.js";
+import { THU, thuOf } from "./tkb.js";
+import { tietTime } from "./mytkb.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
 
@@ -25,6 +27,26 @@ export function searchSlots(q, slots, regs, nameOf) {
   }).filter(Boolean).sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
 }
 
+/** Lịch dạy khớp câu tra cứu: tên GV, học phần, lớp, phòng, "thứ 3"; có ngày d/m thì lấy buổi dạy đúng thứ và còn hiệu lực ngày đó. */
+export function searchTkb(q, rows, year) {
+  let t = norm(q);
+  const dates = [...t.matchAll(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{2,4}))?/g)].map((m) => {
+    const [y1, y2] = String(year || "").split("-").map(Number), mm = Number(m[2]);
+    const y = m[3] ? Number(m[3].length === 2 ? "20" + m[3] : m[3]) : (mm >= 8 ? y1 : y2) || new Date().getFullYear();
+    return `${y}-${String(mm).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`;
+  });
+  t = t.replace(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{2,4}))?/g, " ");
+  const thuM = t.match(/\b(?:thu|t)\s*([2-7])\b|\bchu nhat\b|\bcn\b/);
+  if (thuM) t = t.replace(thuM[0], " ");
+  const thu = thuM ? (thuM[1] ? Number(thuM[1]) : 8) : 0;
+  const words = t.replace(/\bca\s*[1-4]\b/, " ").split(/\s+/).filter(Boolean);
+  if (!dates.length && !thu && !words.length) return [];
+  return rows.filter((r) => (!thu || r.thu === thu)
+      && (!dates.length || dates.some((d) => r.thu === thuOf(d) && (!r.tuNgay || r.tuNgay <= d) && (!r.denNgay || d <= r.denNgay)))
+      && words.every((w) => norm([r.name, r.hocPhan, r.lop, r.phong, r.phong ? "phong " + r.phong : ""].join(" ")).includes(w)))
+    .sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
+}
+
 function results(q) {
   const slots = S.dots.flatMap((d) => visibleSlots(d.id).map((s) => ({ ...s, dotName: d.name })));
   const regs = S.dots.flatMap((d) => S.regsBy[d.id] || []);
@@ -36,12 +58,17 @@ function render() {
   const q = $("qSearch").value.trim(), box = $("qResults");
   if (!q) { box.hidden = true; return; }
   const list = results(q);
-  box.innerHTML = list.length
-    ? `<div class="small qr-h">${list.length} ca khớp${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who }) => `<div class="qr">
+  const tkb = searchTkb(q, (S.tkbAll || []).filter((t) => allScope() || manageTos().includes(Number(t.to))), S.cfg.namHoc);
+  const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
+      <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
+      <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
+  if (!list.length && tkbHtml) { box.innerHTML = tkbHtml; box.hidden = false; return; }
+  box.innerHTML = (list.length
+    ? `<div class="small qr-h"><b>Ca thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who }) => `<div class="qr">
         <div><b>${esc(dowOf(s.date))} ${dmOf(s.date)}</b> · Ca ${s.ca} (${caInfo(s.ca).start}) · ${esc(slotWho(s))}${s.mon ? ` · <b>${esc(s.mon)}</b>` : ""}</div>
         <div class="small">${esc(s.dotName)} · ${who.length}/${totalNeed(s)} GV</div>
         <div class="qr-who">${who.length ? who.map(esc).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("")
-    : `<div class="qr muted">Không thấy ca nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, hoặc tên giảng viên.</div>`;
+    : `<div class="qr muted">Không thấy ca thi hay buổi dạy nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, <b>thứ 3 D104</b>, hoặc tên giảng viên.</div>`) + tkbHtml;
   box.hidden = false;
 }
 

@@ -82,9 +82,14 @@ service cloud.firestore {
         && needCreateOk(request.resource.data.need);
       allow update: if isTeacher() && isManager()
         && dotEditable(resource.data.dotId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap', 'khoas', 'nganhs'])
         && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && needUpdateOk(request.resource.data.need, resource.data.need);
+      // Ghi rõ khoá / ngành của ca chung: quản lý sửa được cả khi đợt đã đóng
+      allow update: if isTeacher() && isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs'])
+        && (!('khoas' in request.resource.data) || (request.resource.data.khoas is list && request.resource.data.khoas.size() <= 12))
+        && (!('nganhs' in request.resource.data) || (request.resource.data.nganhs is list && request.resource.data.nganhs.size() <= 6));
       allow delete: if false;
     }
 
