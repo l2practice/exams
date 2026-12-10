@@ -146,13 +146,14 @@ service cloud.firestore {
     // Ra đề & chấm thi: quản lý phân công trong tổ mình (quản trị / thư ký: cả khoa); GV xem môn của mình và tự đánh dấu "đã nộp đề".
     // Trường "notified" (đã gửi mail cho ai) chỉ Apps Script ghi.
     function radeOk(d) {
-      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'hocPhan', 'lop', 'raDe', 'gk1', 'gk2', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
+      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'hocPhan', 'lop', 'raDe', 'gk1', 'gk2', 'gks', 'vanDap', 'gvDay', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
+        && (!('gks' in d) || (d.gks is list && d.gks.size() <= 15)) && (!('vanDap' in d) || d.vanDap is bool) && shortStr(d, 'gvDay')
         && d.to is int && canEditTo(d.to) && d.hk in [1, 2, 3] && d.daNop is bool
         && d.by == me() && d.at == request.time
         && shortStr(d, 'hocPhan') && shortStr(d, 'lop') && shortStr(d, 'raDe') && shortStr(d, 'gk1') && shortStr(d, 'gk2') && shortStr(d, 'hanNop') && shortStr(d, 'ghiChu');
     }
     match /rade/{x} {
-      allow read: if isTeacher() && (isManager() || resource.data.raDe == me() || resource.data.gk1 == me() || resource.data.gk2 == me());
+      allow read: if isTeacher() && (isManager() || resource.data.raDe == me() || resource.data.gk1 == me() || resource.data.gk2 == me() || me() in resource.data.get('gks', []));
       allow create: if isManager() && radeOk(request.resource.data) && !('notified' in request.resource.data);
       allow update: if (isManager() && canEditTo(resource.data.to) && radeOk(request.resource.data)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['notified']))

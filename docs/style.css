@@ -606,3 +606,8 @@ button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
 .qr-who mark{background:#fff3b0;color:inherit;border-radius:4px;padding:0 3px}
 .qtabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;position:sticky;top:0;background:var(--card);z-index:1;border-bottom:1px solid var(--line-2)}.qtabs button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:.9rem}.qtabs button.on{background:var(--p,#1a7f6e);color:#fff;border-color:transparent}
 .brand-t{display:flex;flex-direction:column;line-height:1.2;white-space:nowrap;font-size:.95rem}.brand-t small{font-size:.72rem;font-weight:600;opacity:.75}
+.rade-tbl .gvpick{min-width:170px}.gks{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:190px}
+.gkchip{display:inline-flex;align-items:center;gap:2px;background:var(--p-lt,#e3f3ef);border-radius:999px;padding:2px 4px 2px 10px;font-size:.88rem;white-space:nowrap}
+.gkchip button{min-height:28px;min-width:28px;padding:0;border:0;background:none;font-size:1.1rem;line-height:1;cursor:pointer;color:var(--ink-2)}
+.rade-add{margin-top:14px;border-top:1px solid var(--line-2)}
+.rade-tbl th{white-space:nowrap}.rade-tbl td:nth-child(3){white-space:nowrap}.rade-tbl td:nth-child(4){min-width:140px}

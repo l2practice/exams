@@ -1098,7 +1098,6 @@ function sendReminders() {
 }
 
 // ---------------------------------------------------------------- Ra đề & chấm thi
-const RADE_ROLES = [['raDe', 'Ra đề'], ['gk1', 'Giám khảo 1'], ['gk2', 'Giám khảo 2']];
 const RADE_HK = { 1: 'Học kì I', 2: 'Học kì II', 3: 'Học kì hè' };
 
 /** Nút "Gửi mail báo phân công ngay" trên web (quản lý). */
@@ -1125,11 +1124,13 @@ function notifyRade(cfg, log, sent, teachers, onlyNew) {
   const per = {}, patches = [];
   list.forEach((r) => {
     const nt = r.notified || {}, nn = Object.assign({}, nt);
-    RADE_ROLES.forEach(([k, lbl]) => {
-      const e = String(r[k] || '').toLowerCase();
-      if (!e || nt[k] === e) return;
-      (per[e] = per[e] || []).push(line(r, lbl)); nn[k] = e;
-    });
+    const e0 = String(r.raDe || '').toLowerCase();
+    if (e0 && nt.raDe !== e0) { (per[e0] = per[e0] || []).push(line(r, 'Ra đề')); nn.raDe = e0; }
+    // Giám khảo: danh sách gks (môn vấn đáp có nhiều GK); gk1, gk2 của dữ liệu cũ vẫn tính
+    const gks = [].concat(r.gks || [], r.gk1 || [], r.gk2 || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i);
+    const old = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
+    gks.forEach((e) => { if (old.indexOf(e) < 0) (per[e] = per[e] || []).push(line(r, r.vanDap ? 'Giám khảo vấn đáp' : 'Giám khảo')); });
+    if (gks.length) nn.gks = gks;
     if (JSON.stringify(nn) !== JSON.stringify(nt)) patches.push({ path: 'rade/' + r._id, data: { notified: nn } });
   });
   let n = 0;

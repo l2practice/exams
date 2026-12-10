@@ -306,7 +306,7 @@ onAuthStateChanged(auth, async (u) => {
   // Ra đề & chấm thi: quản lý thấy cả năm học; mỗi GV thấy môn mình được phân công (ra đề / GK1 / GK2)
   if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   const radeBy = {};
-  ["raDe", "gk1", "gk2"].forEach((k) => S.unsub.push(onSnapshot(query(collection(db, "rade"), where(k, "==", email)), (qs) => {
+  [["raDe", "=="], ["gk1", "=="], ["gk2", "=="], ["gks", "array-contains"]].forEach(([k, op]) => S.unsub.push(onSnapshot(query(collection(db, "rade"), where(k, op, email)), (qs) => {
     radeBy[k] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.radeMine = [...new Map(Object.values(radeBy).flat().map((r) => [r.id, r])).values()]; S.render();
   })));
