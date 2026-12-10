@@ -117,7 +117,7 @@ function downloadCsv() {
 
 // =====================================================================  2. Thêm ca thi mới
 export function addHtml() {
-  const dots = S.dots.filter(canEditCa).sort((a, b) => (b.order || 0) - (a.order || 0));
+  const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));   // cả đợt đã đóng: để ghi thêm tên GV theo file
   const tos = manageTos();
   const createPeriod = `<details class="card more" ${dots.length ? "" : "open"}>
       <summary><b>+ Tạo đợt thi mới</b> <span class="small">(chỉ khi bắt đầu một đợt thi mới)</span></summary>
@@ -231,7 +231,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
   if (tos.some((t) => !Number.isInteger(need[t]) || need[t] < 0 || need[t] > 20)) throw new Error("Số giảng viên cần phải là số nguyên từ 0 đến 20.");
   if (combos.some((c) => !(c.need > 0)) && tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
   const dot = S.dots.find((d) => d.id === dotId);
-  if (!dot || !canEditCa(dot)) throw new Error("Đợt này không còn cho thêm ca.");
+  if (!dot) throw new Error("Chọn đợt thi.");
   const pastDays = allowPast ? [] : [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // nhập tay / quét AI; file có sẵn dấu "x" thì được ghi lại ca đã gác
   if (pastDays.length) throw new Error("Không thêm được ca vào ngày đã qua: " + pastDays.slice(0, 3).map((d) => fmtLong(d)).join("; ") + ". Hãy chọn ngày từ hôm nay trở đi.");
   const have = new Map((S.slotsBy[dotId] || []).map((s) => [s.id, s]));
@@ -261,6 +261,10 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (c.note && c.note !== (ex.note || "")) upd.note = c.note;
     if (c.vanDap && !ex.vanDap) upd.vanDap = true;   // số phòng thi từ file
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
+  }
+  if (!canEditCa(dot)) {                                 // đợt đã đóng: chỉ ghi thêm tên GV vào ca đã có (vd. GV mới có email), không thêm / sửa ca
+    if (creates.length) throw new Error(`Đợt "${dot.name}" đã đóng nên không thêm được ${creates.length} ca mới (${creates.slice(0, 3).map((c) => `${dmOf(c.date)} ca ${c.ca}`).join(", ")}${creates.length > 3 ? "…" : ""}). Chọn đúng đợt, bỏ tick các dòng đó, hoặc mở lại đợt.`);
+    same += updates.length; updates.length = 0;
   }
   return { dot, creates, updates, same, blocked };
 }
@@ -586,7 +590,7 @@ export function refreshAddList() {
 export function refreshAddPeriods(preferred = "") {
   const select = $("addDot"); if (!select) return;
   const selected = preferred || select.value;
-  const dots = S.dots.filter(canEditCa).sort((a, b) => (b.order || 0) - (a.order || 0));
+  const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));   // cả đợt đã đóng: để ghi thêm tên GV theo file
   select.innerHTML = dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("");
   if (dots.some((d) => d.id === selected)) select.value = selected;
 }

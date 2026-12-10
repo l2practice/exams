@@ -9,6 +9,7 @@ import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, s
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy } from "./changes.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
+import { initSearch } from "./search.js";
 import { adminHtml, adminClick, adminChange, adminBusy } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
@@ -176,6 +177,7 @@ function render() {
   const r = ROUTES[S.route];
 
   $("awNav").innerHTML = navHtml();
+  $("qBox").hidden = !mgr; if (mgr) initSearch();
   $("awPageTitle").textContent = r.title;
   $("awSub").textContent = !S.route.startsWith("mg:") ? "" : dualRole() ? (allScope() ? "Quản trị khoa · cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""} · chỉ GV trong tổ`) : `${roleLabel()} · ${scopeText()}`;
   $("awYearBadge").textContent = S.cfg.namHoc ? `Năm học ${S.cfg.namHoc}` : "";
