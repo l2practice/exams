@@ -184,8 +184,14 @@ function dateLongVN(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return `${DOW_SHORT[new Date(y, m - 1, d).getDay()]} ngày ${d}/${m}/${y}`;
 }
+const NGANH_GROUPS = {
+  'sư phạm': ['GD Mầm non', 'GD Tiểu học', 'SP Toán', 'SP Vật lý', 'SP Hoá học', 'SP Sinh học', 'SP Ngữ văn', 'SP Lịch sử', 'SP Tiếng Anh', 'SP KHTN'],
+  'ngoài sư phạm': ['Ngôn ngữ Anh', 'QTKD', 'Kế toán', 'CNKT Điện, điện tử', 'Kỹ thuật cơ khí'],
+};
+// Chọn đủ cả nhóm thì ghi gọn: "Tất cả các ngành sư phạm"
+const shortNganh = (list) => Object.keys(NGANH_GROUPS).reduce((out, g) => (NGANH_GROUPS[g].every((n) => out.indexOf(n) >= 0) ? ['Tất cả các ngành ' + g].concat(out.filter((n) => NGANH_GROUPS[g].indexOf(n) < 0)) : out), list);
 const slotWho = (s) => ((s.khoas || []).length ? s.khoas.map((k) => (typeof k === 'number' ? 'K' + k : k)).join(', ') : Number(s.khoa) ? 'K' + s.khoa : 'Các khoá') + ' · '
-  + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : (s.nganhs || []).length ? s.nganhs.join(', ') : s.nganh === 'CHUNG' ? 'Các ngành' : s.nganh)
+  + (String(s.nganh || '').indexOf('KHAC') === 0 ? (s.donVi || '') : (s.nganhs || []).length ? shortNganh(s.nganhs).join(', ') : s.nganh === 'CHUNG' ? 'Các ngành' : s.nganh)
   + (Number(s.coSo) ? ' · CƠ SỞ ' + s.coSo : '');   // địa điểm thi ghi hoa để GV khỏi đi nhầm cơ sở
 const slotId = (ma, iso, ca, khoa, nganh) => `${ma}-${iso.replace(/-/g, '')}-c${ca}-k${khoa}-${nganh}`;
 const startDate = (cfg, iso, ca) => new Date(`${iso}T${cfg.ca[ca].start}:00+07:00`);

@@ -1,12 +1,9 @@
 // Khoá & ngành dự thi của một ca: chọn nhiều, nhận dạng từ chữ trong file, và "Chép / Dán" giữa các dòng (như Format Painter).
 // Ca lưu: khoas = ["K13", "Hè", ...], nganhs = ["SP Toán", ...], coSo = 1..3. Mã ca (khoa, nganh) giữ như cũ để không lệch ca đã có.
-import { S, esc, khoaList } from "./core.js";
+import { S, esc, khoaList, NGANH_GROUPS } from "./core.js";
+export { NGANH_GROUPS };
 
 export const KHOA_OPTS = () => [...khoaList().map((k) => "K" + k), "Hè", "Lớp mở thêm"];
-export const NGANH_GROUPS = {
-  "Sư phạm": ["GD Mầm non", "GD Tiểu học", "SP Toán", "SP Vật lý", "SP Hoá học", "SP Sinh học", "SP Ngữ văn", "SP Lịch sử", "SP Tiếng Anh", "SP KHTN"],
-  "Ngoài sư phạm": ["Ngôn ngữ Anh", "QTKD", "Kế toán", "CNKT Điện, điện tử", "Kỹ thuật cơ khí"],
-};
 const ALL_NGANH = Object.values(NGANH_GROUPS).flat();
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ");

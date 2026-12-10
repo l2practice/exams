@@ -61,7 +61,13 @@ export const otherCode = (name) => {
 // Ca chung có thể ghi rõ các khoá / ngành dự thi (khoas, nganhs) để GV và mail dễ hiểu: "K13, K14 · SPA, NNA"
 // khoas: ["K13", "Hè", …] (dữ liệu cũ: số 13); nganhs: ["SP Toán", …] (dữ liệu cũ: "SPA"/"NNA"). Có danh sách thì ưu tiên hiện danh sách.
 export const khoaTxt = (s) => (s.khoas?.length ? s.khoas.map((k) => (typeof k === "number" ? "K" + k : k)).join(", ") : Number(s.khoa) ? `K${s.khoa}` : "Các khoá");
-export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? s.nganhs.join(", ") : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
+export const NGANH_GROUPS = {
+  "Sư phạm": ["GD Mầm non", "GD Tiểu học", "SP Toán", "SP Vật lý", "SP Hoá học", "SP Sinh học", "SP Ngữ văn", "SP Lịch sử", "SP Tiếng Anh", "SP KHTN"],
+  "Ngoài sư phạm": ["Ngôn ngữ Anh", "QTKD", "Kế toán", "CNKT Điện, điện tử", "Kỹ thuật cơ khí"],
+};
+// Chọn đủ cả nhóm thì ghi gọn: "Tất cả các ngành sư phạm"
+const shortNganh = (list) => Object.entries(NGANH_GROUPS).reduce((out, [g, all]) => (all.every((n) => out.includes(n)) ? [`Tất cả các ngành ${g.toLowerCase()}`, ...out.filter((n) => !all.includes(n))] : out), list);
+export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? shortNganh(s.nganhs).join(", ") : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
 export const COSO = [1, 2, 3];   // địa điểm thi: cơ sở 1, 2, 3 của trường
 export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");
 export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Number(s.coSo) ? ` · ${coSoTxt(s)}` : ""}`);

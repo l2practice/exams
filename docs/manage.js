@@ -272,8 +272,8 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   let skippedNew = [];
-  if (!canEditCa(dot)) {                                 // đợt đã đóng: chỉ ghi thêm tên GV vào ca đã có (vd. GV mới có email), không thêm / sửa ca
-    skippedNew = creates.splice(0);
+  if (!canEditCa(dot)) {                                 // đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã gác)
+    if (!allowPast) skippedNew = creates.splice(0);
     const ALLOW = ["khoas", "nganhs", "coSo"];          // đợt đóng vẫn được ghi rõ khoá, ngành, địa điểm
     for (const u of updates.splice(0)) {
       const keep = Object.fromEntries(Object.entries(u.upd).filter(([k]) => ALLOW.includes(k)));
