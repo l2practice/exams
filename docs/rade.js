@@ -40,6 +40,7 @@ function examDays(hocPhan) {
   return [...days].sort().map(dmOf).join(", ");
 }
 
+const phoneOf = (email) => (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
 const nameOf = (email) => S.roster.find((r) => r.email === email)?.name || email || "";
 const gvs = () => S.roster.filter((r) => allScope() || manageTos().includes(Number(r.to))).sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"));
 
@@ -67,7 +68,7 @@ export function radeHtml() {
         <td>${sel(r, "raDe")}</td><td>${sel(r, "gk1")}</td><td>${sel(r, "gk2")}</td>
         <td><input class="field" type="date" data-rade="${esc(r.id)}" data-k="hanNop" value="${esc(r.hanNop || "")}"></td>
         <td>${r.daNop ? "✔" : ""}</td>
-        <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}"></td></tr>`).join("")).join("")}
+        <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="${esc(phoneOf(r.raDe))}"></td></tr>`).join("")).join("")}
     </tbody></table></div>` : `<p class="muted">Chưa có môn nào: nhập Thời khoá biểu của học kỳ này trước (trang Thời khoá biểu).</p>`}</div>`;
 }
 
@@ -148,7 +149,7 @@ async function exportDocx() {
   let tt = 0;
   for (const [lop, rs] of Object.entries(groups)) {
     rows.push(new TableRow({ children: [cell(lop, { bold: true, span: 7, align: AlignmentType.LEFT })] }));
-    rs.forEach((r) => rows.push(new TableRow({ children: [cell(String(++tt)), cell(r.hocPhan, { align: AlignmentType.LEFT }), cell(examDays(r.hocPhan)), cell(nameOf(r.raDe), { align: AlignmentType.LEFT }), cell(nameOf(r.gk1), { align: AlignmentType.LEFT }), cell(nameOf(r.gk2), { align: AlignmentType.LEFT }), cell(r.ghiChu || "")] })));
+    rs.forEach((r) => rows.push(new TableRow({ children: [cell(String(++tt)), cell(r.hocPhan, { align: AlignmentType.LEFT }), cell(examDays(r.hocPhan)), cell(nameOf(r.raDe), { align: AlignmentType.LEFT }), cell(nameOf(r.gk1), { align: AlignmentType.LEFT }), cell(nameOf(r.gk2), { align: AlignmentType.LEFT }), cell(r.ghiChu || phoneOf(r.raDe))] })));
   }
   const sign = store.get("gacthi.radeSign");
   const docx = new Document({ sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 900 } } }, children: [

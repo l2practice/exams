@@ -83,7 +83,8 @@ function setupSheets() {
     .filter((r) => !have.has(r[0])).forEach((r) => cfg.appendRow(r));
 
   const gv = get(SH.GV);
-  gv.getRange(1, 1, 1, 5).setValues([['Email', 'Họ tên', 'Tổ (1=SPA, 2=NNA, 3=Cơ bản)', 'Số ca đã gác trước khi dùng app (cộng dồn trong năm học)', 'Vai trò (tt1, tt2, tt3 = tổ trưởng; x = quản trị toàn khoa; trống = tổ viên)']]).setFontWeight('bold');
+  gv.getRange(1, 1, 1, 6).setValues([['Email', 'Họ tên', 'Tổ (1=SPA, 2=NNA, 3=Cơ bản)', 'Số ca đã gác trước khi dùng app (cộng dồn trong năm học)', 'Vai trò (tt1, tt2, tt3 = tổ trưởng; x = quản trị toàn khoa; trống = tổ viên)', 'Số điện thoại']]).setFontWeight('bold');
+  gv.getRange('F:F').setNumberFormat('@');   // giữ số 0 đầu
   gv.setFrozenRows(1);
   try {                                                                          // tab đã chuyển thành Bảng (Table) có cột định kiểu thì Google không cho đặt lại danh sách chọn: bỏ qua
     gv.getRange('C2:C500').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['1', '2', '3'], true).build());
@@ -199,17 +200,23 @@ function readSlots(ma) {
 }
 
 // ---------------------------------------------------------------- Giáo viên
+/** Số điện thoại: bỏ khoảng trắng/dấu chấm; ô dạng số làm mất số 0 đầu (912…) thì thêm lại. */
+function phoneOf(v) {
+  let p = String(v == null ? '' : v).replace(/[^\d+]/g, '');
+  if (/^[1-9]\d{8}$/.test(p)) p = '0' + p;
+  return p;
+}
 function readTeachers() {
   const sh = SpreadsheetApp.getActive().getSheetByName(SH.GV);
   const last = sh.getLastRow();
   if (last < 2) return [];
-  return sh.getRange(2, 1, last - 1, 5).getValues()
+  return sh.getRange(2, 1, last - 1, 6).getValues()
     .filter((r) => String(r[0]).trim())
     .map((r) => {
       const roles = String(r[4] || '').trim().toLowerCase().split(/[\s,;+\/]+/);   // có thể ghép: "x,tt1" = quản trị và kiêm tổ trưởng tổ 1
       const m = roles.map((x) => x.match(/^tt([123])$/)).find(Boolean);
       return { email: String(r[0]).trim().toLowerCase(), name: String(r[1]).trim(), to: Number(r[2]) || 0, prior: Number(r[3] || 0),
-        leadTo: m ? Number(m[1]) : 0, admin: roles.includes('x') || roles.includes('admin'), mod: roles.includes('mod') };
+        leadTo: m ? Number(m[1]) : 0, admin: roles.includes('x') || roles.includes('admin'), mod: roles.includes('mod'), phone: phoneOf(r[5]) };
     });
 }
 
@@ -368,7 +375,7 @@ function syncUp(opts) {
   dots.forEach((d) => writes.push({ path: 'dots/' + d.ma,
     data: { name: d.ten, hocKy: d.hocKy, status: d.status, open: d.status === 'MO', deadline: d.hanChot || far, namHoc: d.namHoc, order: d.order } }));
   teachers.forEach((t, i) => {
-    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo } });
+    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, phone: t.phone } });   // SĐT chỉ ở teachers (GV tự xem + quản lý), không ở roster
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
     if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });   // người không thuộc tổ (thư ký) không gác thi: không hiện trong bảng
   });
