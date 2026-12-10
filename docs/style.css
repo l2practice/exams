@@ -605,3 +605,4 @@ button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
 .brushbar{position:sticky;top:70px;z-index:40;background:#fff7e0;border:1px solid #f0c36d;border-radius:10px;padding:10px 14px;margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .qr-who mark{background:#fff3b0;color:inherit;border-radius:4px;padding:0 3px}
 .qtabs{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;position:sticky;top:0;background:var(--card);z-index:1;border-bottom:1px solid var(--line-2)}.qtabs button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:.9rem}.qtabs button.on{background:var(--p,#1a7f6e);color:#fff;border-color:transparent}
+.brand-t{display:flex;flex-direction:column;line-height:1.2;white-space:nowrap;font-size:.95rem}.brand-t small{font-size:.72rem;font-weight:600;opacity:.75}

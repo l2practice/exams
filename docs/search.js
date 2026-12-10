@@ -75,7 +75,7 @@ function render() {
     ? `<div class="small qr-h"><b>Lịch gác thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who, hit }) => `<div class="qr">
         <div><b>${esc(dowOf(s.date))} ${dmOf(s.date)}</b> · Ca ${s.ca} (${caInfo(s.ca).start}) · ${esc(slotWho(s))}${s.mon ? ` · <b>${esc(s.mon)}</b>` : ""}</div>
         <div class="small">${esc(s.dotName)} · ${who.length}/${totalNeed(s)} GV</div>
-        <div class="qr-who">${who.length ? who.map((n) => (hit.includes(n) ? `<mark>${esc(n)}</mark>` : esc(n))).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("") : "";
+        <div class="qr-who">${hit.length ? `${hit.map((n) => `<mark>${esc(n)}</mark>`).join(", ")}${who.length > hit.length ? ` <span class="small muted">cùng ${who.length - hit.length} GV khác</span>` : ""}` : who.length ? who.map(esc).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("") : "";
   box.innerHTML = !list.length && !tkb.length
     ? `<div class="qr muted">Không thấy ca thi hay buổi dạy nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, <b>thứ 3 D104</b>, hoặc tên giảng viên.</div>`
     : tabs + (mode !== "day" ? thiHtml : "") + (mode !== "thi" ? tkbHtml : "");
@@ -90,6 +90,7 @@ export function initSearch() {
   inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(render, 150); });
   inp.addEventListener("focus", render);
   inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { inp.value = ""; $("qResults").hidden = true; inp.blur(); } });
-  document.addEventListener("click", (e) => { if (!e.target.closest(".qsearch")) $("qResults").hidden = true; });
+  // composedPath: nút vừa bấm có thể đã bị vẽ lại (rời khỏi trang) nên không dùng closest
+  document.addEventListener("click", (e) => { if (!e.composedPath().includes($("qBox"))) $("qResults").hidden = true; });
   $("qResults").addEventListener("click", (e) => { const b = e.target.closest("[data-qmode]"); if (b) { qMode = b.dataset.qmode; render(); } });
 }
