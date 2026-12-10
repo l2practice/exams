@@ -638,13 +638,14 @@ export function refreshAddList() {
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
   const keep = box.querySelector(".tbl-wrap")?.scrollTop || 0, keepY = window.scrollY;   // Dán / sửa xong vẫn ở nguyên chỗ trong bảng
-  box.innerHTML = brushBar("") + (slots.length ? `<div class="card kn-bulk"><h3>Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</h3>
+  const bulkOpen = box.querySelector(".kn-bulk")?.open || knSel.size > 0;   // thu gọn, bấm mới bung; đang dùng thì giữ mở
+  box.innerHTML = brushBar("") + (slots.length ? `<details class="card more kn-bulk"${bulkOpen ? " open" : ""}><summary><b>✏️ Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</b> <span class="small">(bấm để mở)</span></summary>
       <p class="small"><b>Cách nhanh nhất:</b> sửa 1 ca cho đúng → bấm <b>🖌 Chép</b> ở ca đó → bấm <b>Dán</b> ở các ca giống vậy.<br>
       <b>Hoặc:</b> chọn địa điểm và khoá – ngành dưới đây → tick các ca ở cột Ngày (hoặc "Chọn tất cả") → bấm Áp dụng.</p>
       <div class="row"><label for="bCoSo" style="margin:0"><b>Địa điểm thi</b></label><select class="sel" id="bCoSo"><option value="">Giữ nguyên</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div>
       <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>
-        <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></div>` : "")
+        <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></details>` : "")
     + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
   const w = box.querySelector(".tbl-wrap"); if (w) w.scrollTop = keep;
