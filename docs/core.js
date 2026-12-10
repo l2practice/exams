@@ -67,7 +67,11 @@ export const NGANH_GROUPS = {
 };
 // Chọn đủ cả nhóm thì ghi gọn: "Tất cả các ngành sư phạm"
 export const shortNganh = (list) => Object.entries(NGANH_GROUPS).reduce((out, [g, all]) => (all.every((n) => out.includes(n)) ? [`Tất cả các ngành ${g.toLowerCase()}`, ...out.filter((n) => !all.includes(n))] : out), list);
-export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? shortNganh(s.nganhs).join(", ") : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
+// Trong app ghi tắt cho gọn bảng (email, file chính thức do Code.gs viết vẫn ghi đủ tên)
+const ABBR = { "GD Mầm non": "Mầm non", "GD Tiểu học": "Tiểu học", "SP Vật lý": "SP Lý", "SP Hoá học": "SP Hoá", "SP Sinh học": "SP Sinh", "SP Ngữ văn": "SP Văn", "SP Lịch sử": "SP Sử", "SP Tiếng Anh": "SPA",
+  "Ngôn ngữ Anh": "NNA", "CNKT Điện, điện tử": "Điện-ĐT", "Kỹ thuật cơ khí": "Cơ khí", "Tất cả các ngành sư phạm": "Tất cả SP", "Tất cả các ngành ngoài sư phạm": "Tất cả ngoài SP" };
+export const nganhAbbr = (list) => shortNganh(list).map((n) => ABBR[n] || n).join(", ");
+export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? nganhAbbr(s.nganhs) : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
 export const COSO = [1, 2, 3];   // địa điểm thi: cơ sở 1, 2, 3 của trường
 export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");
 export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Number(s.coSo) ? ` · ${coSoTxt(s)}` : ""}`);

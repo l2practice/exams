@@ -1,6 +1,6 @@
 // Khoá & ngành dự thi của một ca: chọn nhiều, nhận dạng từ chữ trong file, và "Chép / Dán" giữa các dòng (như Format Painter).
 // Ca lưu: khoas = ["K13", "Hè", ...], nganhs = ["SP Toán", ...], coSo = 1..3. Mã ca (khoa, nganh) giữ như cũ để không lệch ca đã có.
-import { S, esc, khoaList, NGANH_GROUPS, shortNganh } from "./core.js";
+import { S, esc, khoaList, NGANH_GROUPS, nganhAbbr } from "./core.js";
 export { NGANH_GROUPS };
 
 export const KHOA_OPTS = () => [...khoaList().map((k) => "K" + k), "Hè", "Lớp mở thêm"];
@@ -39,12 +39,12 @@ export function knOf(s) {
   const nganhs = s.nganhs?.length ? s.nganhs.map((n) => (n === "SPA" ? "SP Tiếng Anh" : n === "NNA" ? "Ngôn ngữ Anh" : n)) : s.nganh === "SPA" ? ["SP Tiếng Anh"] : s.nganh === "NNA" ? ["Ngôn ngữ Anh"] : [];
   return { khoas, nganhs };
 }
-export const knText = (kn) => `${kn.khoas.length ? kn.khoas.join(", ") : "Các khoá"} · ${kn.nganhs.length ? shortNganh(kn.nganhs).join(", ") : "Các ngành"}`;
+export const knText = (kn) => `${kn.khoas.length ? kn.khoas.join(", ") : "Các khoá"} · ${kn.nganhs.length ? nganhAbbr(kn.nganhs) : "Các ngành"}`;
 
 /** Ô chọn khoá / ngành (mở ra khi bấm). key: mã dòng; bấm "Xong" → sự kiện data-knp-done. */
 export function knPicker(key, kn) {
   const chip = (attr, v, on) => `<label class="chip"><input type="checkbox" ${attr}="${esc(v)}" ${on ? "checked" : ""}> ${esc(v)}</label>`;
-  return `<details class="knp" data-knp="${esc(key)}"><summary>${esc(knText(kn))}</summary><div class="knp-pop">
+  return `<details class="knp" data-knp="${esc(key)}"><summary title="${esc(kn.nganhs.join(", "))}">${esc(knText(kn))}</summary><div class="knp-pop">
     <div class="knp-h">Khoá</div><div class="chips">${KHOA_OPTS().map((k) => chip("data-pk", k, kn.khoas.includes(k))).join("")}</div>
     ${Object.entries(NGANH_GROUPS).map(([g, list]) => `<div class="knp-h">${esc(g)}</div><div class="chips">${list.map((n) => chip("data-pn", n, kn.nganhs.includes(n))).join("")}</div>`).join("")}
     <button type="button" class="primary" data-knp-done="${esc(key)}">Xong</button></div></details>`;

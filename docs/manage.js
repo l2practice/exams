@@ -637,6 +637,7 @@ export function refreshAddList() {
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
+  const keep = box.querySelector(".tbl-wrap")?.scrollTop || 0, keepY = window.scrollY;   // Dán / sửa xong vẫn ở nguyên chỗ trong bảng
   box.innerHTML = brushBar("") + (slots.length ? `<div class="card kn-bulk"><h3>Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</h3>
       <p class="small"><b>Cách nhanh nhất:</b> sửa 1 ca cho đúng → bấm <b>🖌 Chép</b> ở ca đó → bấm <b>Dán</b> ở các ca giống vậy.<br>
       <b>Hoặc:</b> chọn địa điểm và khoá – ngành dưới đây → tick các ca ở cột Ngày (hoặc "Chọn tất cả") → bấm Áp dụng.</p>
@@ -646,6 +647,8 @@ export function refreshAddList() {
         <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></div>` : "")
     + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
+  const w = box.querySelector(".tbl-wrap"); if (w) w.scrollTop = keep;
+  window.scrollTo(0, keepY);
 }
 
 /** Refresh the current-year exam-period dropdown after a leader creates a new period. */
