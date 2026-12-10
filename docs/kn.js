@@ -1,6 +1,6 @@
 // Khoá & ngành dự thi của một ca: chọn nhiều, nhận dạng từ chữ trong file, và "Chép / Dán" giữa các dòng (như Format Painter).
 // Ca lưu: khoas = ["K13", "Hè", ...], nganhs = ["SP Toán", ...], coSo = 1..3. Mã ca (khoa, nganh) giữ như cũ để không lệch ca đã có.
-import { S, esc, khoaList, NGANH_GROUPS } from "./core.js";
+import { S, esc, khoaList, NGANH_GROUPS, shortNganh } from "./core.js";
 export { NGANH_GROUPS };
 
 export const KHOA_OPTS = () => [...khoaList().map((k) => "K" + k), "Hè", "Lớp mở thêm"];
@@ -39,7 +39,7 @@ export function knOf(s) {
   const nganhs = s.nganhs?.length ? s.nganhs.map((n) => (n === "SPA" ? "SP Tiếng Anh" : n === "NNA" ? "Ngôn ngữ Anh" : n)) : s.nganh === "SPA" ? ["SP Tiếng Anh"] : s.nganh === "NNA" ? ["Ngôn ngữ Anh"] : [];
   return { khoas, nganhs };
 }
-export const knText = (kn) => `${kn.khoas.length ? kn.khoas.join(", ") : "Các khoá"} · ${kn.nganhs.length ? kn.nganhs.join(", ") : "Các ngành"}`;
+export const knText = (kn) => `${kn.khoas.length ? kn.khoas.join(", ") : "Các khoá"} · ${kn.nganhs.length ? shortNganh(kn.nganhs).join(", ") : "Các ngành"}`;
 
 /** Ô chọn khoá / ngành (mở ra khi bấm). key: mã dòng; bấm "Xong" → sự kiện data-knp-done. */
 export function knPicker(key, kn) {

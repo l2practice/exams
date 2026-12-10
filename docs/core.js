@@ -66,7 +66,7 @@ export const NGANH_GROUPS = {
   "Ngoài sư phạm": ["Ngôn ngữ Anh", "QTKD", "Kế toán", "CNKT Điện, điện tử", "Kỹ thuật cơ khí"],
 };
 // Chọn đủ cả nhóm thì ghi gọn: "Tất cả các ngành sư phạm"
-const shortNganh = (list) => Object.entries(NGANH_GROUPS).reduce((out, [g, all]) => (all.every((n) => out.includes(n)) ? [`Tất cả các ngành ${g.toLowerCase()}`, ...out.filter((n) => !all.includes(n))] : out), list);
+export const shortNganh = (list) => Object.entries(NGANH_GROUPS).reduce((out, [g, all]) => (all.every((n) => out.includes(n)) ? [`Tất cả các ngành ${g.toLowerCase()}`, ...out.filter((n) => !all.includes(n))] : out), list);
 export const nganhTxt = (s) => (isOther(s) ? s.donVi || "—" : s.nganhs?.length ? shortNganh(s.nganhs).join(", ") : s.nganh === "CHUNG" ? "Các ngành" : s.nganh);
 export const COSO = [1, 2, 3];   // địa điểm thi: cơ sở 1, 2, 3 của trường
 export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");

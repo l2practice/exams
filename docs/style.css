@@ -116,7 +116,7 @@ table.list td.bad{color:var(--bad);font-weight:700} table.list td.okc{color:var(
 tr.gv-row{cursor:pointer}
 tr.gv-row:hover td{background:var(--soft)}
 tr.gv-row.open td{background:var(--p-lt)}
-.gv-detail td{padding:0 !important;background:var(--soft)}
+.gv-detail > td{padding:0 !important;background:var(--soft)}
 .detail{padding:12px 14px}
 .detail table.list th{position:static;background:transparent}
 details.more{padding:6px 16px}
