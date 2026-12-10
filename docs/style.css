@@ -614,4 +614,4 @@ button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
 .ev-gv{font-size:.78rem;font-weight:700;color:var(--p,#1a7f6e)}
 .sec-h{font-size:1.05rem;margin:18px 0 8px;color:var(--ink-2)}
 .card .bar{height:10px;border-radius:9px;background:var(--p-lt,#e3f3ef);overflow:hidden;margin-top:8px}.card .bar span{display:block;height:100%;background:var(--p,#1a7f6e);border-radius:9px}
-.stat-tabs{margin-right:8px}.nav-sub{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.6;padding:8px 14px 2px}
+.stat-tabs{margin-right:8px}.nav-lbl{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.6;padding:8px 14px 2px}

@@ -1,7 +1,8 @@
 // Trang "Quản trị" — chỉ quản trị toàn khoa (role x) thấy. Bố cục theo trang Tổng quan của My Department:
 // lời chào · thẻ module · so sánh 3 tổ · 7 ngày tới · việc cần làm (to-do riêng của quản trị, lưu ở collection "tasks").
 import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots } from "./core.js";
+import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf } from "./core.js";
+import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { peopleStats } from "./manage.js";
 import { thuOf } from "./tkb.js";
 import { icon } from "./icons.js";
@@ -11,7 +12,7 @@ const greet = () => { const h = new Date().getHours(); return h < 11 ? "Chào bu
 const changeDate = (c) => c.createdAt?.toDate ? c.createdAt.toDate() : new Date();
 let day = "";                                                 // ngày đang xem ở khung việc cần làm
 
-const card = (go, tone, ic, title, sub, main, foot, pct) => `<button class="mod ${tone}" data-go="${go}" data-scope="all">
+const card = (go, tone, ic, title, sub, main, foot, pct, sc = "all") => `<button class="mod ${tone}" data-go="${go}" data-scope="${sc}">
   <span class="mod-h">${icon(ic)}${title}</span><span class="small">${sub}</span><b>${main}</b>
   ${pct === undefined ? "" : `<span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span>`}<span class="small">${foot}</span></button>`;
 
@@ -95,3 +96,40 @@ document.addEventListener("submit", (e) => {
     .catch((er) => { if ($("tTitle")) $("tTitle").value = title; toast("Không lưu được (" + er.code + ")."); });
 });
 export const adminBusy = () => document.activeElement?.id === "tTitle" && !!$("tTitle").value;
+
+// =====================================================================  Tổng quan tổ: như Tổng quan khoa nhưng chỉ số liệu của tổ mình
+export function teamHomeHtml() {
+  const tos = manageTos(), today = todayIso(), min = S.cfg.minCa || 20, chuan = TIET_CHUAN();
+  const inTo = (s) => tos.some((t) => needOf(s, t) > 0);
+  const slots = S.dots.flatMap((d) => visibleSlots(d.id).filter(inTo).map((s) => ({ ...s, taken: (S.regsBy[d.id] || []).filter((r) => r.slotId === s.id && tos.includes(r.to)).length, need: tos.reduce((a, t) => a + needOf(s, t), 0) })));
+  const soon = slots.filter((s) => s.date >= today && s.date <= addDays(today, 14)), open = soon.reduce((a, s) => a + Math.max(0, s.need - s.taken), 0);
+  const ppl = peopleStats(tos), short = ppl.filter((p) => p.short > 0).length;
+  const tkb = (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)));
+  const by = {}; tkb.forEach((t) => (by[t.email] ||= []).push(t));
+  const tiet = (e) => tietOf(by[e] || []), thua = ppl.filter((p) => tiet(p.email) > chuan).length;
+  const ch = (S.changesAll || []).filter((c) => tos.includes(c.to)), ch7 = ch.filter((c) => Date.now() - changeDate(c) < 7 * 864e5).length;
+  const teachToday = tkb.filter((t) => t.thu === thuOf(today) && (!t.tuNgay || t.tuNgay <= today) && (!t.denNgay || today <= t.denNgay));
+  const radeN = (S.rade || []).filter((r) => tos.includes(Number(r.to))), radeOk = radeN.filter((r) => r.raDe).length;
+  const sc = tos.length === 3 ? "all" : "to";
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => {
+    const ss = slots.filter((s) => s.date === d).sort((a, b) => a.ca - b.ca), cs = ch.filter((c) => c.ngay <= d && d <= (c.denNgay || c.ngay));
+    if (!ss.length && !cs.length) return "";
+    return `<div class="ad-day"><div class="ad-date">${esc(dowOf(d))}<b>${dmOf(d)}</b></div><div>
+      ${ss.map((s) => `<div class="ad-ev ${s.taken < s.need ? "warn" : "ok"}">Ca ${s.ca} · ${caInfo(s.ca).start} · ${esc(slotWho(s))}${s.mon ? ` · ${esc(s.mon)}` : ""} <span class="small">${s.taken}/${s.need} GV tổ</span></div>`).join("")}
+      ${cs.map((c) => `<div class="ad-ev info">${esc(c.name)} · ${esc(c.hocPhan || "")} ${esc(c.lop || "")} <span class="small">đổi giờ giảng</span></div>`).join("")}</div></div>`;
+  }).join("");
+  const rows = ppl.slice().sort((a, b) => a.name.localeCompare(b.name, "vi")).map((p) => { const t = tiet(p.email);
+    return `<tr><td>${esc(p.name)}</td><td><b>${p.total}</b> / ${min}</td><td>${p.short ? `<span class="pill warn">thiếu ${p.short}</span>` : `<span class="pill ok">Đủ</span>`}</td>
+      <td><b>${t}</b> / ${chuan}</td><td>${t > chuan ? `<span class="pill ok">+${t - chuan}</span>` : ""}</td></tr>`; }).join("");
+  return `<div class="ad-hero"><p>${greet()}, ${esc(S.me.name || "")} · ${esc(fmtLong(today))} · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}</p></div>
+  <div class="mods">
+    ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ ca gác`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0, sc)}
+    ${card("mg:team", "cream", "calendar", "Lịch dạy", `Chuẩn ${chuan} tiết/năm`, `${teachToday.length} buổi dạy hôm nay`, `${thua} GV thừa giờ · ${tkb.length} buổi/tuần`, undefined, sc)}
+    ${card("mg:changes", "green", "building", "Đổi giờ giảng", "Ghi nhận của GV trong tổ", `${ch.length} ghi nhận`, `${ch7} trong 7 ngày qua`, undefined, sc)}
+    ${card("mg:slots", "pink", "calendarCheck", "Gác thi", "Ca thi có GV của tổ", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt gác`, undefined, sc)}
+    ${card("mg:rade", "blue", "pencil", "Ra đề & chấm thi", "Phân công môn của tổ", `${radeOk} / ${radeN.length} môn có người ra đề`, `${radeN.filter((r) => r.raDe && !r.daNop).length} môn chưa nộp đề`, radeN.length ? (radeOk / radeN.length) * 100 : 0, sc)}
+  </div>
+  <div class="card"><div class="card-h"><h2>Giảng viên trong tổ</h2><button class="link" data-go="mg:stats" data-scope="${sc}">Xem chi tiết</button></div>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th>Giảng viên</th><th>Ca gác thi</th><th>Tình trạng</th><th>Tiết dạy</th><th>Thừa giờ</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div></div>
+  <div class="card"><div class="card-h"><h2>7 ngày tới</h2><span class="small">ca thi · đổi giờ giảng</span></div>${days || `<p class="muted">Không có gì trong 7 ngày tới.</p>`}</div>`;
+}

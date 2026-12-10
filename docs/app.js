@@ -12,7 +12,7 @@ import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
 import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml } from "./rade.js";
-import { adminHtml, adminClick, adminChange, adminBusy } from "./admin.js";
+import { adminHtml, adminClick, adminChange, adminBusy, teamHomeHtml } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
 
@@ -110,6 +110,7 @@ $("btnOut").onclick = $("btnOut2").onclick = $("btnOutSet").onclick = () => { $(
 // =====================================================================  Điều hướng
 const MG_LIST = ["mg:stats", "mg:tkb", "mg:team", "mg:changes", "mg:rade", "mg:add", "mg:slots", "mg:news"];   // thứ tự trong vùng quản lý
 const ROUTES = {
+  "mg:home": { label: "Tổng quan tổ", short: "Tổng quan", title: "Tổng quan tổ", icon: "overview" },
   "ad:home": { label: "Tổng quan khoa", short: "Tổng quan", title: "Tổng quan khoa", icon: "overview" },
   "me:overview": { label: "Tổng quan", short: "Tổng quan", title: "Tổng quan", icon: "home" },
   "me:register": { label: "Đăng ký coi thi", short: "Đăng ký", title: "Đăng ký coi thi", icon: "calendarCheck" },
@@ -128,7 +129,7 @@ const ROUTES = {
   "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
-const defaultRoute = () => (S.me.pwTemp ? "settings" : isFaculty() ? "ad:home" : isManager() ? "mg:stats" : "me:overview");   // còn dùng mật khẩu do Khoa cấp → mở Cài đặt trước
+const defaultRoute = () => (S.me.pwTemp ? "settings" : isFaculty() ? "ad:home" : isManager() ? "mg:home" : "me:overview");   // còn dùng mật khẩu do Khoa cấp → mở Cài đặt trước
 
 function go(route) {
   S.route = route;
@@ -168,13 +169,13 @@ function navHtml() {
   // Trong mỗi vùng: phần dạy (thống kê, TKB, lịch dạy, đổi lịch) trước, phần thi (ra đề, ca thi, hoạt động) sau.
   let n = 0;
   const head = (t, ic) => (n++ ? `<div class="nav-sep d-only"></div>` : "") + `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
-  const sub = (t) => `<div class="nav-sub d-only">${esc(t)}</div>`;
+  const sub = (t) => `<div class="nav-lbl d-only">${esc(t)}</div>`;
   const ALL_LBL = { "mg:tkb": "Tạo TKB", "mg:team": "Lịch dạy cả khoa" };   // vùng cả khoa
   const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in d-only", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
   let h = "";
   if (isFaculty()) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true);
-  if (dualRole()) h += head("Quản lý Tổ", "users") + mg(MG_LIST, "to");
-  else if (isManager() && !isFaculty()) h += head("Quản lý Tổ", "users") + mg(MG_LIST);
+  if (dualRole()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST], "to");
+  else if (isManager() && !isFaculty()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST]);
   if (isManager()) h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   if (isManager()) h += head("Cá nhân", "home");
   h += full("me:overview", isManager() ? "nav-in" : "");
@@ -203,7 +204,7 @@ function render() {
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
   // điện thoại: ba trang Quản lý chuyển qua lại bằng thanh chọn phía trên (thanh dưới chỉ có một mục "Quản lý")
   $("subnav").hidden = !S.route.startsWith("mg:");
-  if (!$("subnav").hidden) $("subnav").innerHTML = MG_LIST.map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
+  if (!$("subnav").hidden) $("subnav").innerHTML = (isFaculty() ? MG_LIST : ["mg:home", ...MG_LIST]).map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);
   $("page").hidden = S.route === "settings";
@@ -225,7 +226,7 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml, "me:tkb": myTkbHtml, "mg:team": teamTkbHtml, "mg:changes": trackHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml, "me:tkb": myTkbHtml, "mg:team": teamTkbHtml, "mg:home": teamHomeHtml, "mg:changes": trackHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;
