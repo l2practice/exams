@@ -552,3 +552,10 @@ table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
 ::-webkit-scrollbar-thumb{background:transparent;border-radius:4px}
 .scrolling::-webkit-scrollbar-thumb{background:rgba(26,76,68,.22)}
 @supports not selector(::-webkit-scrollbar){html,.side,.tbl-wrap{scrollbar-width:thin;scrollbar-color:transparent transparent}html.scrolling,.side.scrolling,.tbl-wrap.scrolling{scrollbar-color:rgba(26,76,68,.22) transparent}}
+/* Ra đề & chấm thi */
+.rade-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.rade-dl{display:flex;gap:8px;align-items:center}.rade-dl .field{flex:1;margin:0}
+.rade-tbl select,.rade-tbl input{min-width:150px;padding:6px 8px;font-size:.95rem}
+.rade-tbl input[type=date]{min-width:140px}
+.rade-tbl tr.grp td{background:var(--soft,#eef5f3);font-size:1rem}
+.rade-tbl td:nth-child(2){min-width:170px;font-weight:600}

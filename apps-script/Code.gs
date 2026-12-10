@@ -418,6 +418,7 @@ function doPost(e) {
     if (req.action === 'endYear') return out(endAcademicYear(req));
     if (req.action === 'dotStatus') return out(setDotStatus(req));
     if (req.action === 'importTable') return out(importTable(req));
+    if (req.action === 'radeNotify') return out(radeNotifyReq(req));
     return out({ ok: false, error: 'unknown action' });
   } catch (err) { return out({ ok: false, error: String(err.message || 'bad request') }); }
 }
@@ -1078,6 +1079,67 @@ function sendReminders() {
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
   remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
+  try { notifyRade(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }
+}
+
+// ---------------------------------------------------------------- Ra đề & chấm thi
+const RADE_ROLES = [['raDe', 'Ra đề'], ['gk1', 'Giám khảo 1'], ['gk2', 'Giám khảo 2']];
+const RADE_HK = { 1: 'Học kì I', 2: 'Học kì II', 3: 'Học kì hè' };
+
+/** Nút "Gửi mail báo phân công ngay" trên web (quản lý). */
+function radeNotifyReq(req) {
+  const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
+  if (!email) return { ok: false, error: 'auth' };
+  const teachers = readTeachers(), me = teachers.find((t) => t.email === email);
+  if (!me || !(me.admin || me.mod || me.leadTo > 0)) return { ok: false, error: 'forbidden' };
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
+    return { ok: true, sent: notifyRade(cfg, log, new Set(), teachers, true) };
+  } finally { lock.releaseLock(); }
+}
+
+/** (1) Ai mới được phân công (chưa có trong "notified") → một thư gộp mọi môn của người đó.
+ *  (2) GV ra đề chưa nộp: nhắc 3 ngày và 1 ngày trước hạn nộp (mỗi mốc một lần). Trả số thư đã gửi. */
+function notifyRade(cfg, log, sent, teachers, onlyNew) {
+  const list = fsList('rade').filter((r) => r.namHoc === cfg.namHoc);
+  if (!list.length) return 0;
+  const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
+  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+  const line = (r, lbl) => `- ${r.hocPhan} – lớp ${r.lop} (${RADE_HK[r.hk] || ''}): ${lbl}${r.raDe && lbl === 'Ra đề' ? `, hạn nộp đề ${dmy(r.hanNop)}` : ''}`;
+  const per = {}, patches = [];
+  list.forEach((r) => {
+    const nt = r.notified || {}, nn = Object.assign({}, nt);
+    RADE_ROLES.forEach(([k, lbl]) => {
+      const e = String(r[k] || '').toLowerCase();
+      if (!e || nt[k] === e) return;
+      (per[e] = per[e] || []).push(line(r, lbl)); nn[k] = e;
+    });
+    if (JSON.stringify(nn) !== JSON.stringify(nt)) patches.push({ path: 'rade/' + r._id, data: { notified: nn } });
+  });
+  let n = 0;
+  const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
+  Object.keys(per).forEach((e) => {
+    const t = byEmail[e];
+    sendMail({ to: e, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Phân công ra đề / chấm thi (${per[e].length} môn)`,
+      body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nKhoa phân công thầy/cô:\n${per[e].join('\n')}${link}\n\nTrân trọng.` });
+    n++;
+  });
+  if (patches.length) fsCommit(patches);
+  if (onlyNew) return n;
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  list.forEach((r) => {
+    if (!r.raDe || r.daNop || !r.hanNop) return;
+    const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+    if (days !== 3 && days !== 1) return;
+    const key = `rade|${r._id}|${r.hanNop}|${days}`;
+    if (sent.has(key)) return;
+    const t = byEmail[r.raDe];
+    sendMail({ to: r.raDe, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi ${r.hocPhan} – hạn ${dmy(r.hanNop)}`,
+      body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nCòn ${days} ngày nữa là hạn nộp đề thi học phần ${r.hocPhan} – lớp ${r.lop} (hạn ${dmy(r.hanNop)}).\nNộp xong, thầy/cô vào app đánh dấu "Đã nộp" để không nhận thư nhắc nữa.${link}\n\nTrân trọng.` });
+    log.appendRow([key, new Date(), r.raDe]); n++;
+  });
+  return n;
 }
 
 /** 48 giờ trước hạn chót của đợt đang mở: tổ nào còn ca thiếu người thì gửi một thư cho tổ trưởng tổ đó (mỗi đợt mỗi tổ một lần). */

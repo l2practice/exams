@@ -10,6 +10,7 @@ import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy } from "./changes.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
+import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml } from "./rade.js";
 import { adminHtml, adminClick, adminChange, adminBusy } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
@@ -117,6 +118,8 @@ const ROUTES = {
   "mg:add": { label: "Thêm ca thi mới", short: "Thêm ca", title: "Thêm ca thi mới", icon: "calendarPlus" },
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
   "mg:tkb": { label: "Thời khoá biểu", short: "TKB", title: "Thời khoá biểu", icon: "calendar" },
+  "mg:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
+  "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Ra đề & chấm thi của tôi", icon: "pencil" },
   "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
@@ -158,14 +161,14 @@ function navHtml() {
   let n = 0;
   const head = (t, ic) => (n++ ? `<div class="nav-sep d-only"></div>` : "") + `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
   const mg = (keys, sc) => keys.map((k) => full(k, "nav-in d-only", sc)).join("");
-  const ALL = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"];
+  const ALL = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:rade", "mg:news"];
   let h = "";
   if (S.me.admin) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + mg(ALL, "all");
-  if (dualRole()) h += head(`Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(["mg:stats", "mg:slots", "mg:tkb", "mg:news"], "to");   // thêm ca: ở vùng Quản trị khoa (lịch thi chung cả khoa)
+  if (dualRole()) h += head(`Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(["mg:stats", "mg:slots", "mg:tkb", "mg:rade", "mg:news"], "to");   // thêm ca: ở vùng Quản trị khoa (lịch thi chung cả khoa)
   else if (isManager() && !S.me.admin) h += head(isFaculty() ? "Quản lý cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""}`, "users") + mg(ALL);
   if (isManager()) h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   if (isManager()) h += head("Cá nhân", "home");
-  h += full("me:overview", isManager() ? "nav-in" : "") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:changes", "nav-in");   // thư ký không thuộc tổ: không gác thi
+  h += full("me:overview", isManager() ? "nav-in" : "") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:changes", "nav-in") + ((S.radeMine || []).length ? full("me:rade", "nav-in") : "");   // thư ký không thuộc tổ: không gác thi
   return h + `<div class="nav-sep d-only"></div>` + full("settings");
 }
 
@@ -187,7 +190,7 @@ function render() {
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
   // điện thoại: ba trang Quản lý chuyển qua lại bằng thanh chọn phía trên (thanh dưới chỉ có một mục "Quản lý")
   $("subnav").hidden = !S.route.startsWith("mg:");
-  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:news"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
+  if (!$("subnav").hidden) $("subnav").innerHTML = ["mg:stats", "mg:add", "mg:slots", "mg:tkb", "mg:rade", "mg:news"].map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);
   $("page").hidden = S.route === "settings";
@@ -197,7 +200,7 @@ function render() {
   }
 
   const page = $("page");
-  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy())) return;   // đang gõ form: không vẽ lại
+  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy()) || (S.route === "mg:rade" && radeBusy())) return;   // đang gõ form: không vẽ lại
   if (S.route === "mg:add") {                       // trang có ô nhập: không vẽ lại cả trang khi dữ liệu realtime đổi
     if (!$("addForm") || (!$("addDot") && S.dots.some((d) => ["SOAN", "MO"].includes(statusOf(d))))) page.innerHTML = addHtml();
     refreshAddPeriods();
@@ -209,13 +212,13 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;
 
-$("page").onclick = (e) => { if (changesClick(e) || tkbClick(e) || adminClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
-$("page").onchange = (e) => { if (changesChange(e) || tkbChange(e) || adminChange(e)) return; if (manageChange(e)) return; meChange(e); };
+$("page").onclick = (e) => { if (changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
+$("page").onchange = (e) => { if (changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
 
 // =====================================================================  Cài đặt: đổi mật khẩu
@@ -296,6 +299,13 @@ onAuthStateChanged(auth, async (u) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.render();
   }));
+  // Ra đề & chấm thi: quản lý thấy cả năm học; mỗi GV thấy môn mình được phân công (ra đề / GK1 / GK2)
+  if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  const radeBy = {};
+  ["raDe", "gk1", "gk2"].forEach((k) => S.unsub.push(onSnapshot(query(collection(db, "rade"), where(k, "==", email)), (qs) => {
+    radeBy[k] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    S.radeMine = [...new Map(Object.values(radeBy).flat().map((r) => [r.id, r])).values()]; S.render();
+  })));
   if (S.me.admin) S.unsub.push(onSnapshot(collection(db, "tasks"), (qs) => { S.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.route = defaultRoute();
   show("app");

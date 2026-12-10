@@ -1,0 +1,170 @@
+// Phân công ra đề & chấm thi. Môn lấy từ thời khoá biểu (học phần × lớp); quản lý chọn GV ra đề, giám khảo 1, 2 và hạn nộp đề.
+// Lưu ở collection "rade" (một tài liệu / môn / lớp / học kỳ); Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
+import { doc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { db, S, $, esc, toast, manageTos, allScope, todayIso, dmOf } from "./core.js";
+import { post } from "./manage.js";
+
+const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
+const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+const dmy = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+export const HK = { 1: "Học kì I", 2: "Học kì II", 3: "Học kì hè" };
+const ROLES = [["raDe", "Ra đề"], ["gk1", "Giám khảo 1"], ["gk2", "Giám khảo 2"]];
+const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
+
+/** Khoảng ngày của học kỳ trong năm học "2026-2027": HK I 1/8–31/1, HK II 1/2–30/6, hè 1/7–31/8. */
+function hkRange(namHoc, hk) {
+  const [y1, y2] = String(namHoc || "").split("-").map(Number);
+  return { 1: [`${y1}-08-01`, `${y2}-01-31`], 2: [`${y2}-02-01`, `${y2}-06-30`], 3: [`${y2}-07-01`, `${y2}-08-31`] }[hk];
+}
+const hkNow = () => { const m = new Date().getMonth() + 1; return m >= 8 || m === 1 ? 1 : m <= 6 ? 2 : 3; };
+let hk = hkNow();
+
+/** Môn cần phân công = các cặp (học phần, lớp) trong TKB của tổ, còn dạy trong học kỳ đang chọn. */
+function subjects() {
+  const [a, b] = hkRange(S.cfg.namHoc, hk) || ["", "9999"];
+  const tos = manageTos(), seen = new Map();
+  (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)) && t.hocPhan && t.lop && (!t.denNgay || t.denNgay >= a) && (!t.tuNgay || t.tuNgay <= b)).forEach((t) => {
+    const id = `${S.cfg.namHoc}_hk${hk}_${slug(t.lop)}_${slug(t.hocPhan)}`;
+    if (!seen.has(id)) seen.set(id, { id, hocPhan: t.hocPhan.trim(), lop: t.lop.trim(), to: Number(t.to) });
+  });
+  const saved = new Map((S.rade || []).map((r) => [r.id, r]));
+  (S.rade || []).filter((r) => r.hk === hk && tos.includes(Number(r.to)) && !seen.has(r.id)).forEach((r) => seen.set(r.id, r));   // đã phân công nhưng TKB đã đổi: vẫn giữ
+  return [...seen.values()].map((s) => ({ ...s, ...(saved.get(s.id) || {}) }))
+    .sort((x, y) => x.lop.localeCompare(y.lop, "vi") || x.hocPhan.localeCompare(y.hocPhan, "vi"));
+}
+
+/** Ngày thi: các ca thi trong năm có tên môn khớp học phần. */
+function examDays(hocPhan) {
+  const k = norm(hocPhan);
+  const days = new Set(Object.values(S.slotsBy).flat().filter((s) => s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon)))).map((s) => s.date));
+  return [...days].sort().map(dmOf).join(", ");
+}
+
+const nameOf = (email) => S.roster.find((r) => r.email === email)?.name || email || "";
+const gvs = () => S.roster.filter((r) => allScope() || manageTos().includes(Number(r.to))).sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"));
+
+export const radeBusy = () => !!document.activeElement?.closest?.("#radePage input[type=text]");
+
+export function radeHtml() {
+  const list = subjects(), people = gvs();
+  const sel = (r, k) => `<select class="sel" data-rade="${esc(r.id)}" data-k="${k}" aria-label="${k}"><option value="">—</option>${people.map((g) => `<option value="${esc(g.email)}" ${r[k] === g.email ? "selected" : ""}>${esc(g.name)}</option>`).join("")}${r[k] && !people.some((g) => g.email === r[k]) ? `<option value="${esc(r[k])}" selected>${esc(nameOf(r[k]))}</option>` : ""}</select>`;
+  const groups = {}; list.forEach((r) => (groups[r.lop] ||= []).push(r));
+  let tt = 0;
+  const done = list.filter((r) => r.raDe && r.gk1).length, waiting = list.filter((r) => ROLES.some(([k]) => r[k] && (r.notified || {})[k] !== r[k])).length;
+  return `<div class="card" id="radePage"><h2>Phân công ra đề & chấm thi</h2>
+    <p class="small">Danh sách môn lấy từ <b>Thời khoá biểu</b> (học phần × lớp). Chọn tên ở mỗi ô; app tự lưu. Mail báo phân công tự gửi trong vòng 1 giờ (hoặc bấm nút gửi ngay); GV ra đề được nhắc 3 ngày và 1 ngày trước hạn nộp.</p>
+    <div class="rade-bar">
+      <div><label for="rdHk">Học kỳ</label><select class="sel field" id="rdHk">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div>
+      <div><label for="rdDl">Hạn nộp đề (cho mọi môn)</label><div class="rade-dl"><input class="field" type="date" id="rdDl"><button class="ghost" id="rdDlAll">Áp dụng</button></div></div>
+      <div><label for="rdSign">Người ký (cuối bảng)</label><input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></div>
+    </div>
+    <p class="small">${list.length} môn · ${done} môn đã có người ra đề và giám khảo 1${waiting ? ` · <b>${waiting} môn chưa gửi mail</b>` : ""}</p>
+    <div class="row"><button class="primary" id="rdMail">Gửi mail báo phân công ngay</button><button class="ghost" id="rdDocx">Xuất Word (.docx)</button></div>
+    <div class="err" id="rdErr" role="alert"></div>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl rade-tbl"><thead><tr><th>TT</th><th>Học phần</th><th>Ngày thi</th><th>GV ra đề</th><th>Giám khảo 1</th><th>Giám khảo 2</th><th>Hạn nộp đề</th><th>Đã nộp</th><th>Ghi chú</th></tr></thead><tbody>
+      ${Object.entries(groups).map(([lop, rows]) => `<tr class="grp"><td colspan="9"><b>${esc(lop)}</b></td></tr>` + rows.map((r) => `<tr>
+        <td>${++tt}</td><td>${esc(r.hocPhan)}</td><td class="small">${esc(examDays(r.hocPhan)) || "—"}</td>
+        <td>${sel(r, "raDe")}</td><td>${sel(r, "gk1")}</td><td>${sel(r, "gk2")}</td>
+        <td><input class="field" type="date" data-rade="${esc(r.id)}" data-k="hanNop" value="${esc(r.hanNop || "")}"></td>
+        <td>${r.daNop ? "✔" : ""}</td>
+        <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}"></td></tr>`).join("")).join("")}
+    </tbody></table></div>` : `<p class="muted">Chưa có môn nào: nhập Thời khoá biểu của học kỳ này trước (trang Thời khoá biểu).</p>`}</div>`;
+}
+
+async function save(id, patch) {
+  const r = subjects().find((x) => x.id === id);
+  if (!r) return;
+  const base = { namHoc: S.cfg.namHoc, hk, to: r.to, hocPhan: r.hocPhan, lop: r.lop, raDe: r.raDe || "", gk1: r.gk1 || "", gk2: r.gk2 || "", hanNop: r.hanNop || "", ghiChu: r.ghiChu || "", daNop: !!r.daNop };
+  await setDoc(doc(db, "rade", id), { ...base, ...patch, by: S.me.email, at: serverTimestamp() }, { merge: true });
+}
+
+export function radeChange(e) {
+  const t = e.target;
+  if (t.id === "rdHk") { hk = Number(t.value); S.render(); return true; }
+  if (t.id === "rdSign") { store.set("gacthi.radeSign", t.value.trim()); return true; }
+  if (t.dataset.radeMine) { updateDoc(doc(db, "rade", t.dataset.radeMine), { daNop: t.checked }).then(() => toast(t.checked ? "Đã báo nộp đề." : "Đã bỏ đánh dấu.")).catch((er) => toast("Chưa lưu được: " + er.message)); return true; }
+  if (!t.dataset.rade) return false;
+  save(t.dataset.rade, { [t.dataset.k]: t.value }).then(() => toast("Đã lưu.")).catch((er) => { $("rdErr").textContent = "Chưa lưu được: " + er.message; });
+  return true;
+}
+
+export function radeClick(e) {
+  const t = e.target.closest("button");
+  if (!t) return false;
+  if (t.id === "rdDlAll") {
+    const v = $("rdDl").value;
+    if (!v) { $("rdErr").textContent = "Chọn ngày hạn nộp trước."; return true; }
+    Promise.all(subjects().map((r) => save(r.id, { hanNop: v }))).then(() => toast(`Đã đặt hạn nộp ${dmy(v)} cho mọi môn.`)).catch((er) => { $("rdErr").textContent = er.message; });
+    return true;
+  }
+  if (t.id === "rdMail") {
+    t.disabled = true; t.textContent = "Đang gửi…";
+    post("radeNotify", {}).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
+      .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Mail vẫn tự gửi trong vòng 1 giờ."; })
+      .finally(() => { t.disabled = false; t.textContent = "Gửi mail báo phân công ngay"; });
+    return true;
+  }
+  if (t.id === "rdDocx") { exportDocx().catch((er) => { $("rdErr").textContent = "Chưa xuất được: " + er.message; }); return true; }
+  return false;
+}
+
+// ---------------------------------------------------------------- GV: việc của tôi
+export function radeMineHtml() {
+  const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).sort((a, b) => (a.hanNop || "9").localeCompare(b.hanNop || "9"));
+  if (!mine.length) return `<div class="card"><p class="muted">Bạn chưa được phân công ra đề hay chấm thi trong năm học này.</p></div>`;
+  const today = todayIso();
+  return `<div class="card"><h2>Ra đề & chấm thi của tôi</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Học phần / lớp</th><th>Việc</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp đề</th></tr></thead><tbody>
+    ${mine.map((r) => { const roles = ROLES.filter(([k]) => r[k] === S.me.email).map(([, l]) => l); const late = r.raDe === S.me.email && !r.daNop && r.hanNop && r.hanNop < today;
+      return `<tr><td><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)} · ${esc(HK[r.hk] || "")}</div></td><td>${roles.join(", ")}</td><td>${esc(examDays(r.hocPhan)) || "—"}</td>
+      <td class="${late ? "warnc" : ""}">${r.raDe === S.me.email ? (r.hanNop ? dmy(r.hanNop) : "—") : ""}</td>
+      <td>${r.raDe === S.me.email ? `<label class="check"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp</label>` : ""}</td></tr>`; }).join("")}
+  </tbody></table></div></div>`;
+}
+
+// ---------------------------------------------------------------- Xuất Word theo mẫu "Bảng phân công GV ra đề, chấm thi"
+const TITLE = { 1: "SƯ PHẠM", 2: "NGÔN NGỮ ANH", 3: "CƠ BẢN" };
+function loadDocx() {
+  if (window.docx) return Promise.resolve(window.docx);
+  return new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"; s.onload = () => ok(window.docx); s.onerror = () => no(new Error("không tải được thư viện Word")); document.head.appendChild(s); });
+}
+async function exportDocx() {
+  const D = await loadDocx(), list = subjects(), tos = manageTos();
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, VerticalMergeType, TableLayoutType } = D;
+  const F = "Times New Roman", SZ = 26;
+  const p = (text, o = {}) => new Paragraph({ alignment: o.align ?? AlignmentType.CENTER, spacing: { after: o.after ?? 0 }, children: [new TextRun({ text, bold: o.bold, italics: o.italics, font: F, size: o.size || SZ })] });
+  const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, noB = { top: none, bottom: none, left: none, right: none };
+  const dxa = (n) => ({ size: n, type: WidthType.DXA });   // khổ A4 trừ lề ≈ 9900 twip
+  const head = new Table({ width: dxa(9900), columnWidths: [3700, 6200], layout: TableLayoutType.FIXED, borders: { ...noB, insideHorizontal: none, insideVertical: none }, rows: [new TableRow({ children: [
+    new TableCell({ borders: noB, width: dxa(3700), children: [p("TRƯỜNG ĐẠI HỌC ĐỒNG NAI", { size: 24 }), p("KHOA NGOẠI NGỮ", { bold: true, size: 24 })] }),
+    new TableCell({ borders: noB, width: dxa(6200), children: [p("CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM", { bold: true, size: 24 }), p("Độc lập - Tự do - Hạnh phúc", { bold: true, size: 24 })] }),
+  ] })] });
+  const W = [650, 2300, 1100, 1750, 1550, 1550, 1000];   // TT · học phần · ngày thi · ra đề · GK1 · GK2 · ghi chú
+  const cell = (text, o = {}) => new TableCell({ columnSpan: o.span, verticalMerge: o.vm, children: [p(text, { bold: o.bold, align: o.align ?? AlignmentType.CENTER })] });
+  const rows = [
+    new TableRow({ tableHeader: true, children: [cell("TT", { bold: true, vm: VerticalMergeType.RESTART }), cell("Tên học phần/lớp", { bold: true, vm: VerticalMergeType.RESTART }), cell("Ngày thi", { bold: true, vm: VerticalMergeType.RESTART }), cell("Họ tên GV ra đề", { bold: true, vm: VerticalMergeType.RESTART }), cell("Họ tên giám khảo", { bold: true, span: 2 }), cell("Ghi chú", { bold: true, vm: VerticalMergeType.RESTART })] }),
+    new TableRow({ tableHeader: true, children: [cell("", { vm: VerticalMergeType.CONTINUE }), cell("", { vm: VerticalMergeType.CONTINUE }), cell("", { vm: VerticalMergeType.CONTINUE }), cell("", { vm: VerticalMergeType.CONTINUE }), cell("GK1", { bold: true }), cell("GK2", { bold: true }), cell("", { vm: VerticalMergeType.CONTINUE })] }),
+  ];
+  const groups = {}; list.forEach((r) => (groups[r.lop] ||= []).push(r));
+  let tt = 0;
+  for (const [lop, rs] of Object.entries(groups)) {
+    rows.push(new TableRow({ children: [cell(lop, { bold: true, span: 7, align: AlignmentType.LEFT })] }));
+    rs.forEach((r) => rows.push(new TableRow({ children: [cell(String(++tt)), cell(r.hocPhan, { align: AlignmentType.LEFT }), cell(examDays(r.hocPhan)), cell(nameOf(r.raDe), { align: AlignmentType.LEFT }), cell(nameOf(r.gk1), { align: AlignmentType.LEFT }), cell(nameOf(r.gk2), { align: AlignmentType.LEFT }), cell(r.ghiChu || "")] })));
+  }
+  const sign = store.get("gacthi.radeSign");
+  const docx = new Document({ sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 900 } } }, children: [
+    head, p("", { after: 200 }),
+    p("BẢNG PHÂN CÔNG" + (tos.length === 1 ? ` – ${TITLE[tos[0]]}` : ""), { bold: true, size: 28 }),
+    p("Giảng viên ra đề, chấm thi", { bold: true }),
+    p(`${HK[hk]} – ${S.cfg.namHoc || ""}`, { bold: true, after: 200 }),
+    new Table({ width: dxa(9900), columnWidths: W, layout: TableLayoutType.FIXED, rows }),
+    p("", { after: 200 }),
+    new Table({ width: dxa(9900), columnWidths: [4950, 4950], layout: TableLayoutType.FIXED, borders: { ...noB, insideHorizontal: none, insideVertical: none }, rows: [new TableRow({ children: [
+      new TableCell({ borders: noB, width: dxa(4950), children: [p("")] }),
+      new TableCell({ borders: noB, width: dxa(4950), children: [p("Điều phối Khoa", { bold: true }), p("(Kí, ghi rõ họ tên)", { italics: true, after: 1200 }), p(sign, { bold: true })] }),
+    ] })] }),
+  ] }] });
+  const blob = await Packer.toBlob(docx), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Phan-cong-ra-de-cham-thi_HK${hk}_${S.cfg.namHoc || ""}${tos.length === 1 ? "_" + slug(TITLE[tos[0]]) : ""}.docx`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}

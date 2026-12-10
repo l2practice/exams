@@ -384,7 +384,7 @@ async function runScan(file) {
   }
 }
 
-async function post(action, payload) {
+export async function post(action, payload) {
   if (!scriptUrl) throw new Error("no_url");
   const res = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ action, idToken: await auth.currentUser.getIdToken(), ...payload }) });
