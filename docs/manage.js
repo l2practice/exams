@@ -569,7 +569,7 @@ async function applyScan() {
 /** Các thay đổi (change) trong trang; trả true nếu là của tổ trưởng. */
 export function manageChange(e) {
   const t = e.target;
-  if (t.id === "slotDot") { refreshAddList(); return true; }
+  if (t.id === "slotDot") { knSel.clear(); refreshAddList(); return true; }
   if (t.id === "newDotRemind") { $("newDotDlBox").hidden = $("newDotDeadline").hidden = t.checked; return true; }
   if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
@@ -582,6 +582,24 @@ export function manageChange(e) {
 }
 
 /** Danh sách ca của tổ mình trong đợt đang chọn: sửa số lượng hoặc xoá. Không vẽ lại khi người dùng đang gõ trong bảng. */
+const isShared = (s) => !isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG");
+const knSel = new Set();   // các ca đang chọn để ghi rõ khoá / ngành hàng loạt (giữ khi vẽ lại)
+const knCount = () => { const b = document.querySelector("[data-knapply]"); if (b) b.textContent = `Áp dụng cho ${document.querySelectorAll(".kn-pick:checked").length} ca đã chọn`; };
+async function knApply() {
+  const khoas = [...document.querySelectorAll("[data-bk]:checked")].map((x) => Number(x.dataset.bk)), nganhs = [...document.querySelectorAll("[data-bn]:checked")].map((x) => x.dataset.bn);
+  const list = [...knSel].map(findSlot).filter((s) => s && isShared(s));
+  if (!list.length) return toast("Tick chọn các ca ở cột Ngày trước.");
+  if (!khoas.length && !nganhs.length) return toast("Tick khoá hoặc ngành cần ghi.");
+  try {
+    for (let i = 0; i < list.length; i += 400) {
+      const b = writeBatch(db);
+      list.slice(i, i + 400).forEach((s) => { const u = {}; if (!Number(s.khoa) && khoas.length) u.khoas = khoas; if (s.nganh === "CHUNG" && nganhs.length) u.nganhs = nganhs; if (Object.keys(u).length) b.update(doc(db, "slots", s.id), u); });
+      await b.commit();
+    }
+    knSel.clear(); document.activeElement?.blur(); toast(`Đã ghi khoá / ngành cho ${list.length} ca.`); refreshAddList();
+  } catch (er) { toast("Chưa lưu được (" + (er.code || er.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."); }
+}
+
 /** Ca chung (nhiều khoá / ngành): ghi rõ khoá, ngành nào thi để GV và mail dễ hiểu. Sửa được cả khi đợt đã đóng. */
 const knEdit = (s) => `<details class="kn"><summary>Ghi rõ khoá / ngành</summary>
   ${!Number(s.khoa) ? `<div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" data-knk="${k}" ${(s.khoas || []).includes(k) ? "checked" : ""}> K${k}</label>`).join("")}</div>` : ""}
@@ -598,13 +616,20 @@ export function refreshAddList() {
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
+  const shared = slots.filter(isShared);
   const rows = slots.map((s) => `<tr>
-    <td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}${!isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG") ? knEdit(s) : ""}</td><td>${esc(s.mon || "")}</td>
+    <td>${isShared(s) ? `<input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ` : ""}${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${esc(slotWho(s))}${!isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG") ? knEdit(s) : ""}</td><td>${esc(s.mon || "")}</td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""} ${editable ? "" : "disabled"}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
-  box.innerHTML = `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
+  box.innerHTML = (shared.length ? `<div class="card kn-bulk"><h3>Ghi rõ khoá / ngành cho nhiều ca cùng lúc</h3>
+      <p class="small"><b>1.</b> Tick khoá và ngành dự thi · <b>2.</b> Tick các ca ở cột Ngày (hoặc bấm "Chọn tất cả") · <b>3.</b> Bấm Áp dụng.</p>
+      <div class="row">${khoaList().map((k) => `<label class="check"><input type="checkbox" data-bk="${k}"> K${k}</label>`).join("")}</div>
+      <div class="row">${NGANH.map((n) => `<label class="check"><input type="checkbox" data-bn="${n}"> ${n}</label>`).join("")}</div>
+      <div class="row"><button data-knall>Chọn tất cả ${shared.length} ca chung</button><button data-knnone>Bỏ chọn</button>
+        <button class="primary" data-knapply>Áp dụng cho ${shared.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></div>` : "")
+    + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
 }
 
@@ -734,6 +759,10 @@ export function manageClick(e) {
   if (e.target.closest("#btnScanAdd")) { applyScan(); return true; }
   if (e.target.closest("#btnScanClear")) { scanRows = []; $("scanPreview").innerHTML = ""; $("scanMsg").textContent = ""; return true; }
   if ((el = e.target.closest("[data-save]"))) { saveRow(el.dataset.save); return true; }
+  if ((el = e.target.closest("[data-knpick]"))) { el.checked ? knSel.add(el.dataset.knpick) : knSel.delete(el.dataset.knpick); knCount(); return true; }
+  if (e.target.closest("[data-knall]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = true; knSel.add(x.dataset.knpick); }); knCount(); return true; }
+  if (e.target.closest("[data-knnone]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = false; }); knSel.clear(); knCount(); return true; }
+  if (e.target.closest("[data-knapply]")) { knApply(); return true; }
   if ((el = e.target.closest("[data-knsave]"))) {
     const box = el.closest("details"), s = findSlot(el.dataset.knsave), upd = {};
     if (!s) return true;

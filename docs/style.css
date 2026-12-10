@@ -586,3 +586,5 @@ table.sheet thead th.vd{background:#FFF2D9;color:var(--warn)}
 /* Ghi rõ khoá / ngành của ca chung */
 details.kn summary{font-size:.85rem;color:var(--brand,#168F89);cursor:pointer}
 details.kn .row{flex-wrap:wrap;gap:4px 10px;margin:6px 0}
+.kn-bulk{background:#f3faf8}.kn-bulk .row{flex-wrap:wrap;gap:6px 14px;margin:6px 0}
+.kn-pick{width:20px;height:20px;vertical-align:middle;margin-right:6px}
