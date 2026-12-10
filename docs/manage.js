@@ -4,6 +4,7 @@ import { doc, writeBatch, updateDoc, serverTimestamp } from "https://www.gstatic
 import { scriptUrl } from "./firebase-config.js";
 import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
+import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush, brushBar, brushBtns, KHOA_OPTS, NGANH_GROUPS } from "./kn.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
@@ -62,8 +63,28 @@ function missingHtml() {
 const skeleton = () => `<div class="kpis4">${[1, 2, 3, 4].map(() => `<div class="kpi skel"><span class="kicon"></span><div><div class="kv">&nbsp;</div><div class="kl">&nbsp;</div></div></div>`).join("")}</div>
   <div class="card skel-rows" aria-busy="true" aria-live="polite"><p class="small">Đang tải danh sách giảng viên…</p>${[1, 2, 3, 4].map(() => `<div class="skel-row"></div>`).join("")}</div>`;
 
+// 2 thẻ con: giờ gác thi / giờ dạy
+const statTabs = () => `<div class="seg stat-tabs"><button class="${S.statTab !== "day" ? "on" : ""}" data-stattab="thi">Giờ gác thi</button><button class="${S.statTab === "day" ? "on" : ""}" data-stattab="day">Giờ dạy</button></div>`;
+function dayStatsHtml() {
+  const chuan = TIET_CHUAN(), tos = manageTos(), by = {};
+  (S.tkbAll || []).filter((t) => tos.includes(Number(t.to))).forEach((t) => (by[t.email] ||= []).push(t));
+  const rows = S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => { const list = by[t.email] || [], tiet = tietOf(list);
+    return { name: t.name, to: t.to, buoi: list.length, tiet, thua: Math.max(0, tiet - chuan), thieu: Math.max(0, chuan - tiet) }; });
+  const gs = S.daySort || { k: "tiet", dir: -1 };
+  rows.sort((a, b) => gs.dir * (gs.k === "name" ? a.name.localeCompare(b.name, "vi") : (a[gs.k] - b[gs.k]) || a.name.localeCompare(b.name, "vi")));
+  const th = (k, l, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button class="th-sort" data-daysort="${k}">${l}${gs.k === k ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  const sum = rows.reduce((a, r) => a + r.tiet, 0), nThua = rows.filter((r) => r.thua).length;
+  const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
+  return `<div class="kpis4">${kpi("violet", "users", rows.length, "Giảng viên")}${kpi("blue", "calendar", sum, "Tổng tiết dạy")}${kpi("green", "checkCircle", chuan, "Tiết chuẩn / GV")}${kpi("orange", "hourglass", nThua, "GV thừa giờ")}</div>
+    <div class="toolbar">${statTabs()}</div>
+    <p class="small">Tính từ thời khoá biểu: số tiết mỗi buổi × số buổi trong khoảng <i>từ ngày – đến ngày</i> (buổi không ghi ngày tính 15 tuần). Phần trên ${chuan} tiết là thừa giờ.</p>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("buoi", "Buổi / tuần", "m-hide")}${th("tiet", "Tổng tiết")}${th("thieu", "Còn thiếu")}${th("thua", "Thừa giờ")}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td class="m-hide">${i + 1}</td><td>${esc(r.name)}</td>${allScope() ? `<td class="m-hide">${esc(TO_SHORT[r.to] || "")}</td>` : ""}<td class="m-hide">${r.buoi}</td><td><b>${r.tiet}</b> / ${chuan}</td><td>${r.thieu || ""}</td><td>${r.thua ? `<span class="pill ok">+${r.thua}</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div>`;
+}
+
 export function statsHtml() {
   if (!S.teachersLoaded || !S.dotsLoaded) return skeleton();
+  if (S.statTab === "day") return dayStatsHtml();
   const min = S.cfg.minCa || 20, all = peopleStats();
   const nShort = all.filter((p) => p.short > 0).length, nOk = all.length - nShort, sumDone = all.reduce((a, p) => a + p.total, 0);
   const shown = all.filter((p) => S.gvFilter === "all" || (S.gvFilter === "short" ? p.short > 0 : p.short === 0));
@@ -82,7 +103,7 @@ export function statsHtml() {
     ${S.openGv === p.email ? detailHtml(p, cols + 1) : ""}`).join("");
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
   return `<div class="kpis4">${kpi("violet", "users", all.length, "Giảng viên")}${kpi("green", "checkCircle", nOk, `Đủ ${min} ca`)}${kpi("orange", "hourglass", nShort, "Chưa đủ")}${kpi("blue", "calendarCheck", sumDone, "Tổng số ca đã gác")}</div>
-    <div class="toolbar"><span class="grow"></span>
+    <div class="toolbar">${statTabs()}<span class="grow"></span>
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
     <p class="small">Bấm vào tên giảng viên để xem chi tiết từng ca (ngày, giờ, khoá, ngành, môn).</p>
@@ -782,6 +803,8 @@ export function manageClick(e) {
     el.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === el));
     return true;
   }
+  if ((el = e.target.closest("[data-stattab]"))) { S.statTab = el.dataset.stattab; S.render(); return true; }
+  if ((el = e.target.closest("[data-daysort]"))) { const k = el.dataset.daysort; S.daySort = { k, dir: S.daySort?.k === k ? -S.daySort.dir : k === "name" || k === "to" ? 1 : -1 }; S.render(); return true; }
   if ((el = e.target.closest("[data-gvsort]"))) { const k = el.dataset.gvsort; S.gvSort = { k, dir: S.gvSort?.k === k ? -S.gvSort.dir : k === "name" || k === "to" ? 1 : -1 }; S.render(); return true; }
   if ((el = e.target.closest("[data-gv]"))) { S.openGv = S.openGv === el.dataset.gv ? null : el.dataset.gv; S.render(); return true; }
   if ((el = e.target.closest("[data-gf]"))) { S.gvFilter = el.dataset.gf; S.render(); return true; }

@@ -32,7 +32,7 @@ export const S = {
 
 // ---- Vai trò (do admin đặt ở cột E của tab GiaoVien) ----
 export const isFaculty = () => !!(S.me?.admin || S.me?.mod);   // quản trị hoặc thư ký khoa: quản lý cả 3 tổ
-export const dualRole = () => !!(S.me?.admin && S.me?.leadTo);   // quản trị kiêm tổ trưởng ("x,tt1")
+export const dualRole = () => !!((S.me?.admin || S.me?.mod) && S.me?.leadTo);   // quản trị / thư ký kiêm tổ trưởng ("x,tt1")
 export const manageTos = () => (dualRole() && S.scope !== "all" ? [S.me.leadTo] : isFaculty() ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
 export const allScope = () => manageTos().length === 3;            // trang quản lý đang xem cả 3 tổ
 export const isManager = () => manageTos().length > 0;

@@ -4,6 +4,7 @@ import {
   statusOf, isRegOpen, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
+import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { scriptUrl } from "./firebase-config.js";
 
 const dotOf = (s) => S.dots.find((d) => d.id === s.dotId);
@@ -55,6 +56,8 @@ export function overviewHtml() {
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
   return `<div class="greet"><h2>Xin chào, <b>${esc(S.me.name || S.me.email)}</b></h2>
       <p>${esc(roleLabel())}</p></div>
+    ${teachHtml()}
+    <h2 class="sec-h">Coi thi</h2>
     <div class="kpis4">${kpi("violet", "calendar", min, "Tổng số ca (định mức)")}${kpi("green", "checkCircle", done, "Đã gác")}${kpi("blue", "calendarCheck", upcoming.length, "Sắp tới")}${kpi("orange", "hourglass", short, "Còn thiếu")}</div>
     <div class="dash">
       <div class="card ringcard">
@@ -68,6 +71,17 @@ export function overviewHtml() {
       <div class="card"><div class="card-h"><h2>Ca sắp tới của bạn</h2><button class="link" data-go="me:mine">Xem tất cả</button></div>
         ${items || `<p class="muted">Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn.</p>`}</div>
     </div>`;
+}
+
+/** Tổng quan giảng dạy: tổng tiết theo TKB, tiết chuẩn và phần thừa giờ. */
+function teachHtml() {
+  if (!S.me.to) return "";
+  const list = S.tkbMine || [], tiet = tietOf(list), chuan = TIET_CHUAN(), thua = Math.max(0, tiet - chuan), pct = Math.min(100, Math.round((tiet / chuan) * 100));
+  return `<h2 class="sec-h">Giảng dạy</h2>
+    <div class="card"><div class="card-h"><h2>${tiet} / ${chuan} tiết chuẩn</h2><button class="link" data-go="me:tkb">Xem lịch dạy</button></div>
+      <div class="bar"><span style="width:${pct}%"></span></div>
+      <p style="margin:8px 0 0">${!list.length ? "Chưa có thời khoá biểu của bạn." : thua ? `Thừa giờ: <b>${thua} tiết</b>.` : `Còn <b>${chuan - tiet}</b> tiết nữa để đủ chuẩn.`}</p>
+      <p class="small" style="margin:4px 0 0">${list.length} buổi mỗi tuần · tính từ thời khoá biểu năm học ${esc(S.cfg.namHoc || "")} (buổi không ghi ngày tính 15 tuần).</p></div>`;
 }
 
 // =====================================================================  Ca của tôi / Lịch sử

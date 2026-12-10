@@ -1,5 +1,5 @@
 // Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca gác thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
-import { S, esc, todayIso, caInfo, isoOf } from "./core.js";
+import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT } from "./core.js";
 import { THU, thuOf } from "./tkb.js";
 
 // Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
@@ -14,47 +14,92 @@ const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d
 const monday = (iso) => addDays(iso, -((new Date(iso + "T00:00:00").getDay() + 6) % 7));
 const dm = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d}/${m}`; };
 
-/** Mọi việc của tôi trong một ngày: buổi dạy, ghi nhận đổi lịch, ca gác thi. */
-function dayItems(iso) {
-  const teach = (S.tkbMine || []).filter((t) => active(t, iso)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
-    .map((t) => ({ k: "day", t, ch: (S.changesMine || []).filter((c) => c.ngay <= iso && iso <= (c.denNgay || c.ngay) && c.hocPhan === t.hocPhan && c.lop === t.lop) }));
-  const exams = (S.myYear || []).filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
+// ---- Số tiết dạy: tiết/buổi × số buổi trong khoảng từ ngày – đến ngày (không ghi ngày thì tính 15 tuần)
+export const TIET_CHUAN = () => Number(S.cfg?.tietChuan) || 270;
+export const tietCount = (t) => { const r = tietRange(t.tiet); return r ? r[1] - r[0] + 1 : 0; };
+export function sessionsOf(t) {
+  if (!t.tuNgay || !t.denNgay) return 15;
+  let n = 0;
+  for (let d = t.tuNgay; d <= t.denNgay; d = addDays(d, 1)) if (thuOf(d) === t.thu) n++;
+  return n;
+}
+export const tietOf = (rows) => rows.reduce((a, t) => a + tietCount(t) * sessionsOf(t), 0);
+
+/** Mọi việc trong một ngày: buổi dạy, ghi nhận đổi lịch, ca gác thi. src: nguồn dữ liệu (của tôi hoặc của tổ). */
+const mine = () => ({ tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], team: false });
+function dayItems(iso, src = mine()) {
+  const teach = src.tkb.filter((t) => active(t, iso)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
+    .map((t) => ({ k: "day", t, team: src.team, ch: src.changes.filter((c) => (!src.team || c.email === t.email) && c.ngay <= iso && iso <= (c.denNgay || c.ngay) && c.hocPhan === t.hocPhan && c.lop === t.lop) }));
+  const exams = src.regs.filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
   return [...teach, ...exams];
 }
+const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
 const itemHtml = (x, small) => x.k === "thi"
   ? `<div class="ev ev-thi"><b>Gác thi · Ca ${x.r.ca}</b>${small ? "" : ` <span class="small">${caInfo(x.r.ca).start}</span>`}</div>`
-  : `<div class="ev${x.ch.some((c) => c.type === "NGHI") ? " ev-off" : ""}"><b>${esc(small ? x.t.hocPhan : x.t.hocPhan)}</b>${small ? ` <span class="small">T${esc(x.t.tiet)}</span>` : `
+  : `<div class="ev${x.ch.some((c) => c.type === "NGHI") ? " ev-off" : ""}">${x.team ? `<div class="ev-gv">${esc(small ? lastName(x.t.name) : x.t.name)}</div>` : ""}<b>${esc(x.t.hocPhan)}</b>${small ? ` <span class="small">T${esc(x.t.tiet)}</span>` : `
       <div class="small">Tiết ${esc(x.t.tiet)}${tietTime(x.t.tiet) ? ` (${tietTime(x.t.tiet)})` : ""} · ${esc(x.t.lop)}${x.t.phong ? ` · P. ${esc(x.t.phong)}` : ""}</div>`}
       ${x.ch.map((c) => `<div class="ev-ch">${esc(CH[c.type] || c.type)}${c.chiTiet && !small ? `: ${esc(c.chiTiet)}` : ""}</div>`).join("")}</div>`;
 
-let view = "week", anchor = "";
+let view = "week", anchor = "", teamGv = "";
 
-export function myTkbHtml() {
+/** Lịch tuần / tháng dùng chung cho "Lịch dạy" (của tôi) và "Lịch dạy của tổ". */
+function calHtml(src, views) {
   const today = todayIso();
   if (!anchor) anchor = today;
-  const nav = `<div class="cal-nav"><button data-cal="-1" aria-label="Trước">‹</button><button data-cal="0">Hôm nay</button><button data-cal="1" aria-label="Sau">›</button>
-    <div class="seg"><button class="${view === "week" ? "on" : ""}" data-calv="week">Tuần</button><button class="${view === "month" ? "on" : ""}" data-calv="month">Tháng</button></div></div>`;
-  let body;
+  if (!views.includes(view)) view = "week";
+  const label = { list: "Danh sách", week: "Tuần", month: "Tháng" };
+  const nav = `<div class="cal-nav">${view === "list" ? "" : `<button data-cal="-1" aria-label="Trước">‹</button><button data-cal="0">Hôm nay</button><button data-cal="1" aria-label="Sau">›</button>`}
+    <div class="seg">${views.map((v) => `<button class="${view === v ? "on" : ""}" data-calv="${v}">${label[v]}</button>`).join("")}</div></div>`;
+  if (view === "list") return nav + listHtml(src.tkb);
   if (view === "week") {
     const m = monday(anchor), days = [...Array(7)].map((_, i) => addDays(m, i));
-    body = `<h3>Tuần ${dm(days[0])} – ${dm(days[6])}/${days[6].slice(0, 4)}</h3><div class="cal-week">${days.map((d) => { const it = dayItems(d);
+    return nav + `<h3>Tuần ${dm(days[0])} – ${dm(days[6])}/${days[6].slice(0, 4)}</h3><div class="cal-week">${days.map((d) => { const it = dayItems(d, src);
       return `<div class="cal-day ${d === today ? "today" : ""}"><div class="cal-h">${THU[thuOf(d)]} <span>${dm(d)}</span></div>${it.map((x) => itemHtml(x, false)).join("") || `<div class="small muted">—</div>`}</div>`; }).join("")}</div>`;
-  } else {
-    const first = anchor.slice(0, 8) + "01", start = monday(first), month = Number(anchor.slice(5, 7));
-    const cells = [...Array(42)].map((_, i) => addDays(start, i));
-    body = `<h3>Tháng ${month}/${anchor.slice(0, 4)}</h3><div class="cal-month">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((x) => `<div class="cal-mh">${x}</div>`).join("")}
-      ${cells.map((d) => `<div class="cal-cell ${Number(d.slice(5, 7)) !== month ? "out" : ""} ${d === today ? "today" : ""}"><div class="cal-n">${Number(d.slice(8))}</div>${dayItems(d).map((x) => itemHtml(x, true)).join("")}</div>`).join("")}</div>`;
   }
+  const first = anchor.slice(0, 8) + "01", start = monday(first), month = Number(anchor.slice(5, 7));
+  const cells = [...Array(42)].map((_, i) => addDays(start, i));
+  return nav + `<h3>Tháng ${month}/${anchor.slice(0, 4)}</h3><div class="cal-month">${["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((x) => `<div class="cal-mh">${x}</div>`).join("")}
+    ${cells.map((d) => `<div class="cal-cell ${Number(d.slice(5, 7)) !== month ? "out" : ""} ${d === today ? "today" : ""}"><div class="cal-n">${Number(d.slice(8))}</div>${dayItems(d, src).map((x) => itemHtml(x, true)).join("")}</div>`).join("")}</div>`;
+}
+
+/** Danh sách theo giảng viên: mỗi GV một nhóm, các buổi dạy trong tuần và số tiết. */
+function listHtml(rows) {
+  const by = {}; rows.forEach((t) => (by[t.email] ||= []).push(t));
+  const dmy = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+  const gv = Object.values(by).sort((a, b) => String(a[0].name).localeCompare(String(b[0].name), "vi"));
+  if (!gv.length) return `<p class="muted">Chưa có buổi dạy nào.</p>`;
+  return `<div class="tbl-wrap"><table class="list"><thead><tr><th>Thứ</th><th>Tiết (giờ)</th><th>Học phần</th><th>Lớp</th><th>Phòng</th><th>Thời gian</th><th>Số tiết</th></tr></thead><tbody>
+    ${gv.map((list) => `<tr class="grp"><td colspan="7"><b>${esc(list[0].name)}</b> <span class="small">· ${esc(TO_SHORT[list[0].to] || "")} · ${list.length} buổi/tuần · ${tietOf(list)} tiết</span></td></tr>`
+      + list.sort((a, b) => a.thu - b.thu || (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0)).map((t) => `<tr><td>${esc(THU[t.thu])}</td><td>${esc(t.tiet)}${tietTime(t.tiet) ? ` <span class="small">(${tietTime(t.tiet)})</span>` : ""}</td>
+        <td>${esc(t.hocPhan)}</td><td>${esc(t.lop)}</td><td>${esc(t.phong || "")}</td><td class="small">${t.tuNgay || t.denNgay ? `${dmy(t.tuNgay)} – ${dmy(t.denNgay)}` : "—"}</td><td>${tietCount(t) * sessionsOf(t)}</td></tr>`).join("")).join("")}
+  </tbody></table></div>`;
+}
+
+export function myTkbHtml() {
   const n = (S.tkbMine || []).length;
-  return `<div class="card"><h2>Lịch dạy của tôi</h2>
+  return `<div class="card"><h2>Lịch dạy</h2>
     <p class="small">Theo thời khoá biểu tổ trưởng / khoa đã nhập (${n} buổi mỗi tuần), kèm ca gác thi và các lần bạn ghi đổi lịch. Giờ học tính theo tiết: tiết 1 bắt đầu ${TIET[1]}, tiết 6 bắt đầu ${TIET[6]}.</p>
-    ${nav}${n || (S.myYear || []).length ? body : `<p class="muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Thời khoá biểu.</p>`}</div>
+    ${n || (S.myYear || []).length ? calHtml(mine(), ["week", "month"]) : `<p class="muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</p>`}</div>
     <div class="card"><h2>Đưa vào lịch điện thoại / Google Calendar</h2>
       <p class="small">Tải file lịch (.ics) gồm các buổi dạy lặp hằng tuần và các ca gác thi sắp tới.</p>
       <ol class="steps"><li><b>iPhone:</b> mở file vừa tải → <b>Thêm tất cả</b>.</li><li><b>Google Calendar (máy tính):</b> Cài đặt → Nhập và xuất → Nhập → chọn file.</li><li>Khi TKB thay đổi, tải lại file và nhập lại (nên xoá lịch cũ trước để khỏi trùng).</li></ol>
       <button class="primary" id="calIcs">Tải file lịch (.ics)</button></div>`;
 }
+
+/** Lịch dạy của tổ (hoặc cả khoa): xem theo danh sách GV, tuần, tháng; lọc một GV. */
+export function teamTkbHtml() {
+  const tos = manageTos(), all = (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)));
+  const gvs = [...new Map(all.map((t) => [t.email, t.name])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), "vi"));
+  if (teamGv && !gvs.some(([e]) => e === teamGv)) teamGv = "";
+  const rows = teamGv ? all.filter((t) => t.email === teamGv) : all;
+  const src = { tkb: rows, changes: (S.changesAll || []).filter((c) => !teamGv || c.email === teamGv), regs: [], team: true };
+  return `<div class="card"><h2>Lịch dạy ${tos.length === 3 ? "cả khoa" : "của tổ"}</h2>
+    <p class="small">${gvs.length} giảng viên · ${all.length} buổi mỗi tuần. Bấm <b>Danh sách</b> để xem theo từng GV, <b>Tuần</b> / <b>Tháng</b> để xem theo lịch.</p>
+    <div class="toolbar"><label for="teamGv" style="margin:0"><b>Giảng viên</b></label><select class="sel" id="teamGv"><option value="">Tất cả (${gvs.length})</option>${gvs.map(([e, n]) => `<option value="${esc(e)}" ${e === teamGv ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+    ${all.length ? calHtml(src, ["list", "week", "month"]) : `<p class="muted">Chưa có thời khoá biểu. Nhập ở trang <b>Tạo TKB</b>.</p>`}</div>`;
+}
+export function teamTkbChange(e) { if (e.target.id !== "teamGv") return false; teamGv = e.target.value; S.render(); return true; }
 
 // ---- .ics: giờ Việt Nam = UTC+7, không đổi giờ mùa hè, nên ghi giờ UTC cho đơn giản
 const utc = (iso, hm) => { const [y, m, d] = iso.split("-").map(Number), [h, mm] = hm.split(":").map(Number); return new Date(Date.UTC(y, m - 1, d, h - 7, mm)).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z"; };

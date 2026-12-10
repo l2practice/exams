@@ -136,11 +136,11 @@ service cloud.firestore {
 
     // Việc cần làm của quản trị (trang Quản trị khoa) — chỉ role x
     match /tasks/{t} {
-      allow read, delete: if isAdmin();
-      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at'])
+      allow read, delete: if isFacultyAdmin();
+      allow create: if isFacultyAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at'])
         && request.resource.data.title is string && request.resource.data.title.size() <= 300
         && request.resource.data.by == me() && request.resource.data.at == request.time;
-      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
+      allow update: if isFacultyAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
     }
 
     // Ra đề & chấm thi: quản lý phân công trong tổ mình (quản trị / thư ký: cả khoa); GV xem môn của mình và tự đánh dấu "đã nộp đề".

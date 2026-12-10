@@ -168,14 +168,19 @@ export function radeClick(e) {
 
 // ---------------------------------------------------------------- GV: việc của tôi
 export function radeMineHtml() {
-  const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).sort((a, b) => (a.hanNop || "9").localeCompare(b.hanNop || "9"));
-  if (!mine.length) return `<div class="card"><p class="muted">Bạn chưa được phân công ra đề hay chấm thi trong năm học này.</p></div>`;
-  const today = todayIso();
-  return `<div class="card"><h2>Ra đề & chấm thi của tôi</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Học phần / lớp</th><th>Việc</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp đề</th></tr></thead><tbody>
-    ${mine.map((r) => { const roles = [r.raDe === S.me.email ? "Ra đề" : "", [...(r.gks || []), r.gk1, r.gk2].includes(S.me.email) ? (r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo") : ""].filter(Boolean); const late = r.raDe === S.me.email && !r.daNop && r.hanNop && r.hanNop < today;
-      return `<tr><td><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)} · ${esc(HK[r.hk] || "")}</div></td><td>${roles.join(", ")}</td><td>${esc(examDays(r.hocPhan)) || "—"}</td>
-      <td class="${late ? "warnc" : ""}">${r.raDe === S.me.email ? (r.hanNop ? dmy(r.hanNop) : "—") : ""}</td>
-      <td>${r.raDe === S.me.email ? `<label class="check"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp</label>` : ""}</td></tr>`; }).join("")}
+  const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).sort((a, b) => (a.hk - b.hk) || (a.hanNop || "9").localeCompare(b.hanNop || "9"));
+  const head = `<div class="card"><h2>Ra đề & chấm thi của tôi</h2><p class="small">Các môn khoa phân công bạn ra đề hoặc chấm thi trong năm học ${esc(S.cfg.namHoc || "")}: môn gì, lớp nào, chấm cùng ai, hạn nộp đề.</p>`;
+  if (!mine.length) return head + `<p class="muted">Bạn chưa được phân công ra đề hay chấm thi. Khi tổ trưởng phân công, môn sẽ hiện ở đây và bạn nhận được email.</p></div>`;
+  const today = todayIso(), me = S.me.email;
+  return head + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Môn / lớp</th><th>Việc của tôi</th><th>Ra đề</th><th>Giám khảo (chấm cùng)</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp đề</th></tr></thead><tbody>
+    ${mine.map((r) => { const gks = [...new Set([...(r.gks || []), r.gk1, r.gk2].filter(Boolean))], isGk = gks.includes(me), isRa = r.raDe === me;
+      const roles = [isRa ? "Ra đề" : "", isGk ? (r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo") : ""].filter(Boolean);
+      const late = isRa && !r.daNop && r.hanNop && r.hanNop < today;
+      return `<tr><td><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)} · ${esc(HK[r.hk] || "")}${r.vanDap ? " · vấn đáp" : ""}</div></td><td><b>${roles.join(", ")}</b></td>
+      <td>${isRa ? "<b>Tôi</b>" : esc(nameOf(r.raDe)) || "—"}</td>
+      <td>${gks.map((e) => (e === me ? "<b>Tôi</b>" : esc(nameOf(e)))).join(", ") || "—"}</td><td>${esc(examDays(r.hocPhan)) || "—"}</td>
+      <td class="${late ? "warnc" : ""}">${r.hanNop ? dmy(r.hanNop) : "—"}</td>
+      <td>${isRa ? `<label class="check"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp</label>` : r.daNop ? "✔" : ""}</td></tr>`; }).join("")}
   </tbody></table></div></div>`;
 }
 
