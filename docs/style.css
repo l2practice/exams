@@ -740,3 +740,17 @@ button.link,button.ghost{background:transparent}
   .reg-list tr.is-mine{background:#F2FAF7}
   .reg-list .rl-mon .small{font-size:.82rem}
 }
+
+.kpis3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+.card-bar{display:flex;align-items:center;gap:10px;padding:14px 16px;flex-wrap:wrap}
+.card-note{padding:0 16px 12px;color:var(--ink-2);font-size:.92rem}
+.reg-list .rl-act button{margin-left:6px}
+.reg-list .rl-act button svg{width:16px;height:16px}
+.reg-list tr.is-clash td{background:var(--bad-bg)}
+@media(max-width:860px){
+  .kpis3{gap:8px}.kpis3 .kpi{flex-direction:column;align-items:flex-start;gap:6px;padding:12px}
+  .reg-list .rl-act{display:flex;gap:8px}.reg-list .rl-act button{margin:0;flex:1}
+  .reg-list tr.is-clash{background:var(--bad-bg)}
+}
+.card-bar .grow{flex:1}
+@media(max-width:860px){.reg-list .rl-date .small{display:inline;margin-left:6px}.card-bar > button{width:100%}}

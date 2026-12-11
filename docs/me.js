@@ -93,24 +93,29 @@ function warnings(regs) {
 }
 
 export function mineHtml(tab) {
-  const today = todayIso(), prior = Number(S.me.prior || 0);
+  const today = todayIso(), prior = Number(S.me.prior || 0), min = S.cfg.minCa || 20;
   const regs = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), w = warnings(regs);
   const past = tab === "past", list = regs.filter((r) => (past ? r.date < today : r.date >= today));
-  const nUp = regs.filter((r) => r.date >= today).length;
-  const tabSeg = `<div class="seg big"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${regs.length - nUp + prior})</button></div>`;
-  const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào Lịch</button>` : ""}</div>` +
-    (past && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app.</span></div>` : "") +
-    (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
-  const cards = list.map((r) => {
-    const s = findSlot(r.slotId), [y, m, d] = r.date.split("-");
-    const warn = past ? "" : w.clash(r) ? `<span class="pill bad">⚠ Trùng giờ</span>` : w.multi(r) ? `<span class="pill warn">${w.perDay[r.date]} ca trong ngày</span>` : "";
-    return `<div class="shift ${w.clash(r) && !past ? "clash" : ""}">
-      <div class="sh-date"><span>${esc(dowOf(r.date))}</span><b>${Number(d)}/${Number(m)}</b><small>${y}</small></div>
-      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · ${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")} ${s?.vanDap ? `<span class="pill info">Vấn đáp</span>` : ""} ${warn}</div>
-        <div class="small">${esc(s ? coSoTxt(s) : "")}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
-      <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>` : ""}<button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào Lịch</button>`}</div></div>`;
+  if (past) list.reverse();                                                        // đã gác: mới nhất lên đầu
+  const nUp = regs.filter((r) => r.date >= today).length, nDone = regs.length - nUp + prior;
+  const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
+  const kpis = `<div class="kpis3">${kpi("green", "checkCircle", nDone, "Ca đã gác")}${kpi("blue", "calendarCheck", nUp, "Ca sắp tới")}${kpi("orange", "hourglass", Math.max(0, min - regs.length - prior), "Ca còn thiếu")}</div>`;
+  const tabSeg = `<div class="seg"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${nDone})</button></div>`;
+  const bar = `<div class="card-bar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào lịch</button>` : ""}</div>`;
+  const notes = (past && prior ? `<div class="card-note"><b>${prior} ca</b> đã gác trước khi dùng app.</div>` : "")
+    + (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad" style="margin:0 16px 12px">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
+  const rows = list.map((r) => {
+    const s = findSlot(r.slotId);
+    const warn = past ? "" : w.clash(r) ? ` <span class="pill bad">Trùng giờ</span>` : w.multi(r) ? ` <span class="pill warn">${w.perDay[r.date]} ca/ngày</span>` : "";
+    const act = past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
+    return `<tr class="${w.clash(r) && !past ? "is-clash" : ""}"><td class="rl-date"><b>${dmOf(r.date)}</b><div class="small">${esc(dowOf(r.date))}</div></td>
+      <td class="rl-ca"><b>Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}${warn}</td>
+      <td class="rl-mon"><b>${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")}</b><div class="small">${esc([s?.mon, s ? coSoTxt(s) : ""].filter(Boolean).join(" · "))}</div></td>
+      <td class="rl-act">${act}</td></tr>`;
   }).join("");
-  return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Chưa có ca nào sắp tới."}</div>`);
+  const body = rows ? `<div class="tbl-wrap"><table class="list reg-list"><thead><tr><th>Ngày thi</th><th>Ca</th><th>Khoá · Ngành</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<div class="center muted">${past ? "Chưa có ca nào đã gác trên app." : "Chưa có ca nào sắp tới."}</div>`;
+  return kpis + `<div class="card flush">${bar}${notes}${body}</div>`;
 }
 
 // ---------------------------------------------------------------------  Thêm vào Lịch (Google Calendar hoặc file .ics cho Apple / Outlook)
