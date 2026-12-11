@@ -115,7 +115,7 @@ export function mineHtml(tab) {
   }).join("");
   const body = rows ? `<div class="tbl-wrap"><table class="list reg-list"><thead><tr><th>Ngày thi</th><th>Ca</th><th>Khoá · Ngành</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<div class="center muted">${past ? "Chưa có ca nào đã gác trên app." : "Chưa có ca nào sắp tới."}</div>`;
-  return kpis + `<div class="card flush">${bar}${notes}${body}</div>`;
+  return (past ? "" : kpis) + `<div class="card flush">${bar}${notes}${body}</div>`;
 }
 
 // ---------------------------------------------------------------------  Thêm vào Lịch (Google Calendar hoặc file .ics cho Apple / Outlook)

@@ -754,3 +754,17 @@ button.link,button.ghost{background:transparent}
 }
 .card-bar .grow{flex:1}
 @media(max-width:860px){.reg-list .rl-date .small{display:inline;margin-left:6px}.card-bar > button{width:100%}}
+
+/* Giảng viên trên điện thoại: thanh nút dưới đáy */
+.tabbar{display:none}
+@media(max-width:860px){
+  body.gv-tabs .menu-btn{display:none}
+  body.gv-tabs .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:200;background:#fff;border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:2px;box-shadow:0 -6px 20px rgba(26,76,68,.08)}
+  .tabbar button{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;flex-direction:column;gap:3px;min-height:56px;padding:6px 2px;border:0;background:transparent;color:var(--ink-3);font-size:.72rem;font-weight:600;border-radius:12px}
+  .tabbar button svg{width:22px;height:22px}
+  .tabbar button.on{color:var(--p-hv);background:var(--p-lt)}
+  .tabbar button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  body.gv-tabs .content{padding-bottom:96px}
+  body.gv-tabs #toast{bottom:90px}
+}
+@media(max-width:860px){.tabbar button{font-size:.68rem;padding:6px 0;letter-spacing:-.01em}body.gv-tabs .tabbar{gap:0;padding-left:2px;padding-right:2px}}

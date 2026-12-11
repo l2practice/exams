@@ -208,6 +208,12 @@ function render() {
   const r = ROUTES[S.route];
 
   $("awNav").innerHTML = navHtml();
+  // Giảng viên (không quản lý): ít mục nên trên điện thoại dùng thanh nút dưới đáy, không cần menu ☰
+  const gvTabs = !mgr;
+  document.body.classList.toggle("gv-tabs", gvTabs);
+  $("tabbar").hidden = !gvTabs;
+  if (gvTabs) $("tabbar").innerHTML = ["me:overview", ...(S.me.to ? ["me:tkb"] : []), "me:changes", ...(S.me.to ? ["me:register", "me:mine"] : []), "me:rade"]
+    .map((k) => { const on = S.route === k || (k === "me:mine" && S.route === "me:history"); return `<button class="${on ? "on" : ""}" data-nav="${k}" ${on ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`; }).join("");
   const area = curArea();
   $("awCrumb").textContent = S.route === "settings" ? "Cài đặt" : area === "khoa" ? "Quản trị khoa" : area === "to" ? "Quản trị tổ" : "Không gian giảng viên";
   $("qBox").hidden = !mgr; if (mgr) initSearch();
