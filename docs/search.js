@@ -1,5 +1,5 @@
 // Tra cứu nhanh trên thanh trên cùng: "15/12 nói 3", "ca 3 16/12", "Lê Ngọc Diệp"... → ca thi khớp + ai gác.
-import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manageTos, allScope } from "./core.js";
+import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manageTos, allScope, notOpenYet, isManager } from "./core.js";
 import { THU, thuOf } from "./tkb.js";
 import { tietTime } from "./mytkb.js";
 
@@ -53,7 +53,7 @@ export function searchTkb(q, rows, year) {
 }
 
 function results(q) {
-  const slots = S.dots.flatMap((d) => visibleSlots(d.id).map((s) => ({ ...s, dotName: d.name })));
+  const slots = S.dots.filter((d) => isManager() || !notOpenYet(d)).flatMap((d) => visibleSlots(d.id).map((s) => ({ ...s, dotName: d.name })));
   const regs = S.dots.flatMap((d) => S.regsBy[d.id] || []);
   const names = new Map(S.roster.map((r) => [r.email, r.name]));
   return searchSlots(q, slots, regs, (e) => names.get(e));

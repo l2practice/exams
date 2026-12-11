@@ -8,7 +8,7 @@ import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush, brushBar, brushBtns, KHOA_OPTS, NGANH_GROUPS } from "./kn.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
-  statusOf, canEditCa, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
+  statusOf, canEditCa, notOpenYet, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
 } from "./core.js";
 
 const dmy = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
@@ -175,13 +175,15 @@ export function addHtml() {
   const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));   // cả đợt đã đóng: để ghi thêm tên GV theo file
   const tos = manageTos();
   const createPeriod = `<details class="card more" ${dots.length ? "" : "open"}>
-      <summary><b>+ Tạo đợt thi mới</b> <span class="small">(chỉ khi bắt đầu một đợt thi mới)</span></summary>
-      <p class="small">Đợt mới thuộc năm học ${esc(S.cfg.namHoc || "")} và <b>mở đăng ký ngay</b>: ca nào bạn thêm vào, giảng viên thấy liền.</p>
+      <summary><b>+ Tạo đợt thi mới</b></summary>
       <label for="newDotName">Tên đợt thi</label>
       <input class="field" id="newDotName" maxlength="100" placeholder="Ví dụ: Thi học kỳ 1 năm học 2026–2027">
-      <label class="check"><input type="checkbox" id="newDotRemind"> Lịch đã phân công xong (chỉ để nhắc GV lịch gác, không cho đăng ký thêm)</label>
-      <div id="newDotDlBox"><label for="newDotDeadline">Hạn chót đăng ký <span class="small">(sau hạn này GV không đăng ký hay huỷ được, chỉ đổi ca)</span></label></div>
-      <div class="create-dot-row"><input class="field" id="newDotDeadline" type="datetime-local"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
+      <label class="check"><input type="checkbox" id="newDotRemind"> Lịch đã phân công xong (chỉ nhắc lịch)</label>
+      <div id="newDotDlBox" class="dl-pair">
+        <label>Bắt đầu đăng ký <span class="small">(trống = ngay)</span><input class="field" id="newDotOpen" type="datetime-local"></label>
+        <label>Hạn chót đăng ký<input class="field" id="newDotDeadline" type="datetime-local"></label>
+      </div>
+      <div class="create-dot-row"><button type="button" class="primary" id="btnCreateDot">Tạo đợt</button></div>
       <div class="err" id="dotErr" role="alert"></div><div class="okmsg" id="dotMsg" role="status"></div>
     </details>`;
   if (!dots.length) return `<div id="addForm">${createPeriod}<div class="card center muted">Tạo đợt thi để bắt đầu nhập lịch.</div></div>`;
@@ -494,9 +496,10 @@ async function runImport(src) {
 }
 
 // Hạn chót mặc định của đợt tạo trên web là 1 năm: coi như "chưa đặt"
+const toLocal = (ms) => { if (!ms) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
 const dlLocal = (d) => { const ms = d.deadline?.toMillis?.(); if (!ms) return ""; const x = new Date(ms - new Date(ms).getTimezoneOffset() * 6e4); return x.toISOString().slice(0, 16); };
 const dlDefault = (d) => (d.deadline?.toMillis?.() || 0) - Date.now() > 300 * 864e5;   // hạn mặc định 1 năm khi tạo đợt: coi như chưa đặt
-const deadlineHtml = (d) => `<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu hạn chót</button>${dlDefault(d) ? `<span class="pill warn">⚠ Chưa đặt hạn chót (đang mặc định 1 năm)</span>` : ""}`;
+const deadlineHtml = (d) => `<label class="dl"><span>Bắt đầu đăng ký</span><input type="datetime-local" id="dotOpenAt" value="${toLocal(d.openAt?.toMillis?.())}"></label><button data-dotopen>Lưu</button>${notOpenYet(d) ? `<span class="pill warn">GV chưa thấy đợt này</span>` : ""}<label class="dl"><span>Hạn chót đăng ký</span><input type="datetime-local" id="dotDeadline" value="${dlLocal(d)}"></label><button data-dotdl>Lưu</button>${dlDefault(d) ? `<span class="pill warn">⚠ Chưa đặt hạn chót (đang mặc định 1 năm)</span>` : ""}`;
 
 /** Xuất bảng phân công coi thi của một đợt theo mẫu của khoa. */
 async function exportDotXlsx(dotId) {
@@ -516,6 +519,15 @@ async function saveDeadline(dotId) {
     if (!j.ok) throw new Error(j.error);
     toast("Đã lưu hạn chót: " + when.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric", year: "numeric" }));
   } catch (e) { toast(({ deadline_past: "Hạn chót phải ở tương lai.", forbidden: "Chỉ quản lý được đặt hạn chót.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa lưu được hạn chót. Thử lại."); }
+}
+
+async function saveOpenAt(dotId) {
+  const v = $("dotOpenAt").value, when = v ? new Date(v) : null;
+  try {
+    const j = await post("dotStatus", { dotId, openAt: when ? when.toISOString() : "" });
+    if (!j.ok) throw new Error(j.error);
+    toast(when && when > new Date() ? "GV sẽ thấy đợt này từ " + when.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }) : "GV thấy và đăng ký được ngay.");
+  } catch (e) { toast(({ openAt: "Giờ bắt đầu phải trước hạn chót.", forbidden: "Chỉ quản lý được đặt giờ.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa lưu được. Thử lại."); }
 }
 
 async function setDotStatus(dotId, status) {
@@ -640,7 +652,7 @@ export function manageChange(e) {
   const t = e.target;
   if (t.id === "visitDay") { visits.day = t.value || todayIso(); loadVisits(); S.render(); return true; }
   if (t.id === "slotDot") { knSel.clear(); refreshAddList(); return true; }
-  if (t.id === "newDotRemind") { $("newDotDlBox").hidden = $("newDotDeadline").hidden = t.checked; return true; }
+  if (t.id === "newDotRemind") { $("newDotDlBox").hidden = t.checked; return true; }
   if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
   if (t.id === "scanAll") { scanRows.forEach((r) => (r.on = t.checked)); renderScan(); return true; }
@@ -723,20 +735,22 @@ async function createExamPeriod() {
   const remindOnly = $("newDotRemind").checked;
   const dl = $("newDotDeadline").value ? new Date($("newDotDeadline").value) : null;
   if (!remindOnly && (!dl || dl <= new Date())) { $("dotErr").textContent = "Chọn hạn chót đăng ký (ngày giờ ở tương lai)."; return; }
+  const oa = !remindOnly && $("newDotOpen").value ? new Date($("newDotOpen").value) : null;
+  if (oa && oa >= dl) { $("dotErr").textContent = "Giờ bắt đầu phải trước hạn chót."; return; }
   const button = $("btnCreateDot"); button.disabled = true; button.textContent = "Đang tạo…";
   try {
     if (!scriptUrl) throw new Error("no_url");
     const idToken = await auth.currentUser.getIdToken();
     const response = await fetch(scriptUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "createDot", idToken, name, remindOnly, ...(remindOnly ? {} : { deadline: dl.toISOString() }) }) });
+      body: JSON.stringify({ action: "createDot", idToken, name, remindOnly, ...(remindOnly ? {} : { deadline: dl.toISOString(), openAt: oa ? oa.toISOString() : "" }) }) });
     const result = await response.json();
     if (!result.ok) throw new Error(result.error || "failed");
-    $("newDotName").value = ""; $("newDotDeadline").value = "";
-    $("dotMsg").textContent = `Đã tạo “${result.name}” cho năm học ${result.namHoc}. ` + (remindOnly ? "Thêm ca từ file có dấu x: GV được nhắc lịch, không đăng ký thêm." : "Đợt đã mở: thêm ca bên dưới, GV thấy và đăng ký được ngay.");
+    $("newDotName").value = ""; $("newDotDeadline").value = ""; $("newDotOpen").value = "";
+    $("dotMsg").textContent = `Đã tạo “${result.name}”. ` + (remindOnly ? "Chỉ nhắc lịch." : oa ? `GV thấy và đăng ký từ ${oa.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" })}.` : "GV đăng ký được ngay.");
     refreshAddPeriods(result.id);
     setTimeout(() => refreshAddPeriods(result.id), 700);
   } catch (e) {
-    $("dotErr").textContent = ({ auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", forbidden: "Chỉ quản lý được tạo đợt thi.", duplicate: "Đã có đợt cùng tên trong năm học này.", deadline: "Hạn chót phải ở tương lai." })[e.message] || "Chưa tạo được đợt. Kiểm tra kết nối rồi thử lại.";
+    $("dotErr").textContent = ({ auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", forbidden: "Chỉ quản lý được tạo đợt thi.", duplicate: "Đã có đợt cùng tên trong năm học này.", deadline: "Hạn chót phải ở tương lai.", openAt: "Giờ bắt đầu phải trước hạn chót." })[e.message] || "Chưa tạo được đợt. Kiểm tra kết nối rồi thử lại.";
   } finally { button.disabled = false; button.textContent = "Tạo đợt"; }
 }
 
@@ -815,6 +829,7 @@ export function manageClick(e) {
   if (e.target.closest("#btnImpUrl")) { const u = $("impUrl").value.trim(); if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) runImport(u); else $("scanErr").textContent = "Dán link Google Sheet (bắt đầu bằng https://docs.google.com/spreadsheets/)."; return true; }
   if (e.target.closest("#btnXlsx")) { exportDotXlsx($("slotDot").value); return true; }
   if (e.target.closest("[data-dotdl]")) { saveDeadline($("slotDot").value); return true; }
+  if (e.target.closest("[data-dotopen]")) { saveOpenAt($("slotDot").value); return true; }
   if (e.target.closest("[data-dotst]")) { setDotStatus($("slotDot").value, e.target.closest("[data-dotst]").dataset.dotst); return true; }
   if (e.target.closest("#btnAddOther")) { const b = $("otherBox"); b.hidden = !b.hidden; if (!b.hidden) $("addDonVi").focus(); else $("addDonVi").value = ""; return true; }
   let el;

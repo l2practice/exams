@@ -39,7 +39,8 @@ export const isManager = () => manageTos().length > 0;
 
 // ---- Đợt thi ----
 export const statusOf = (d) => d?.status || (d?.open ? "MO" : "DONG");
-export const isRegOpen = (d) => statusOf(d) === "MO" && (!d.deadline || d.deadline.toMillis() > Date.now());
+export const notOpenYet = (d) => (d?.openAt?.toMillis?.() || 0) > Date.now();   // đã tạo nhưng chưa tới giờ bắt đầu đăng ký
+export const isRegOpen = (d) => statusOf(d) === "MO" && !notOpenYet(d) && (!d.deadline || d.deadline.toMillis() > Date.now());
 export const canEditCa = (d) => ["SOAN", "MO"].includes(statusOf(d));
 export const STATUS_LABEL = { SOAN: "Đang soạn lịch", MO: "Đang mở đăng ký", DONG: "Đã đóng" };
 

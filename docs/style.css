@@ -625,3 +625,7 @@ button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap
 .aw-od-chips div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .nchip{background:var(--p-lt,#e3f3ef);border-radius:999px;padding:3px 10px;font-size:.88rem;white-space:nowrap}
 @media (max-width:700px){.aw-od{padding:18px 16px 14px}.aw-od-ic{display:none}}
+.dl-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.dl-pair label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+@media (max-width:700px){.dl-pair{grid-template-columns:1fr}}
+.create-dot-row:has(> button:only-child){grid-template-columns:auto;justify-content:start}

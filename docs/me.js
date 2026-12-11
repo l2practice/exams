@@ -1,7 +1,7 @@
 // Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử gác thi.
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
-  statusOf, isRegOpen, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
+  statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
 import { tietOf, TIET_CHUAN } from "./mytkb.js";
@@ -152,20 +152,28 @@ function calDialog(rs) {
 const selHtml = (name, label, opts, cur) =>
   `<select class="sel" data-sel="${name}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
 
+const hm = (ms) => new Date(ms).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" });
+let wakeT = 0;
+/** Tới giờ mở đăng ký thì vẽ lại để GV thấy đợt mới mà không cần tải lại trang. */
+function wakeAtOpen() {
+  const next = Math.min(...S.dots.filter(notOpenYet).map((d) => d.openAt.toMillis()));
+  clearTimeout(wakeT);
+  if (next - Date.now() < 864e5) wakeT = setTimeout(() => S.render(), next - Date.now() + 1000);
+}
 const myCount = (dotId) => S.myYear.filter((r) => r.dotId === dotId).length;
 export function registerHtml() {
-  const dots = S.dots.filter((d) => statusOf(d) !== "SOAN").sort(openFirst);       // đợt đang soạn lịch chưa hiện cho GV
+  const dots = S.dots.filter((d) => statusOf(d) !== "SOAN" && (isManager() || !notOpenYet(d))).sort(openFirst);   // đợt đang soạn / chưa tới giờ mở: GV chưa thấy
+  wakeAtOpen();
   if (!dots.length) {
-    const draft = S.dots.filter((d) => statusOf(d) === "SOAN").length;
-    return `<div class="card center"><b>Hiện chưa có đợt thi nào mở đăng ký.</b><p class="muted" style="margin:8px 0 0">${draft ? `Có ${draft} đợt đang được tổ trưởng soạn lịch, sẽ hiện ở đây khi mở đăng ký.` : "Chưa có đợt mới nào được tạo."} Thời điểm mở đợt tiếp theo do tổ trưởng quyết định; vui lòng hỏi tổ trưởng hoặc quay lại sau.</p></div>`;
+    const soon = S.dots.filter(notOpenYet).map((d) => d.openAt.toMillis()).sort()[0];
+    return `<div class="card center"><b>Chưa có đợt thi nào mở đăng ký.</b>${soon ? `<p class="muted" style="margin:8px 0 0">Đợt mới mở lúc <b>${hm(soon)}</b>.</p>` : ""}</div>`;
   }
   if (!dots.some((d) => d.id === S.fDot)) S.fDot = dots[0].id;                 // mặc định: đợt đang mở gần nhất
   const shown = dots.filter((d) => d.id === S.fDot);
-  const dl = (d) => (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
+  const dl = (d) => notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
   const bar = dots.length > 1 ? `<div class="dotpick" role="tablist" aria-label="Chọn đợt thi"><span class="dotpick-h">Chọn đợt thi:</span>${dots.map((d) => `<button role="tab" aria-selected="${d.id === S.fDot}" class="${d.id === S.fDot ? "on" : ""}" data-dot="${esc(d.id)}"><b>${esc(d.name)}</b><small>${esc(dl(d))} · ${myCount(d.id)} ca của bạn</small></button>`).join("")}</div>` : "";
-  const howto = `<div class="howto"><span><span class="cell free sm">+</span> Bấm ô <b>+</b> ở dòng tên bạn để <b>đăng ký</b>.</span><span><span class="cell mine sm">✔</span> Bấm ô <b>✔</b> để <b>đổi</b> hoặc <b>huỷ</b> ca.</span></div>`;
   const today = todayIso();
-  return bar + howto + shown.map((d) => gridFor(d, myIds(), (s) => s.date >= today)).join("");
+  return bar + shown.map((d) => gridFor(d, myIds(), (s) => s.date >= today)).join("");
 }
 
 /** Ca đã đăng ký gần nhất trước / sau ca p, và các ca đã đăng ký cùng ngày (không tính chính p). */
@@ -190,7 +198,7 @@ function gridFor(d, mine, pass) {
   const regs = S.regsBy[d.id] || [];
   const slots = visibleSlots(d.id).filter(pass).sort(slotKey);
   const open = isRegOpen(d);
-  const stLabel = statusOf(d) === "MO" && !open ? "Đã hết hạn đăng ký" : STATUS_LABEL[statusOf(d)];
+  const stLabel = notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : statusOf(d) === "MO" && !open ? "Đã hết hạn đăng ký" : STATUS_LABEL[statusOf(d)];
   const head = `<div class="dot-head"><h2>${esc(d.name)}</h2><span class="pill ${open ? "ok" : "bad"}">${esc(stLabel)}</span>
     ${open && d.deadline ? `<span class="small">Hạn chót: ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric", year: "numeric" }))}</span>` : ""}</div>`;
   if (!slots.length) return `<section class="dot">${head}<div class="card muted center">${visibleSlots(d.id).length ? "Không có ca nào khớp bộ lọc." : "Chưa có ca nào trong đợt này."}</div></section>`;
@@ -275,7 +283,7 @@ function hoursToStart(s) {
   return (new Date(`${s.date}T${caInfo(s.ca).start}:00+07:00`).getTime() - Date.now()) / 3600000;
 }
 function shiftMessage(error) {
-  return ({ vandap: "Ca vấn đáp do tổ trưởng phân công, không tự đăng ký được.", vandap_cancel: "Ca vấn đáp không huỷ được, chỉ đổi người gác.", cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
+  return ({ vandap: "Ca vấn đáp do tổ trưởng phân công, không tự đăng ký được.", vandap_cancel: "Ca vấn đáp không huỷ được, chỉ đổi người gác.", cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", not_open: "Chưa tới giờ mở đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
 }
 async function shiftRequest(payload) {
   if (!scriptUrl) return { ok: false, error: "Chưa cấu hình Apps Script." };

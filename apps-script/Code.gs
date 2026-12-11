@@ -450,6 +450,8 @@ function createDot(req) {
   const remindOnly = req.remindOnly === true;
   const deadline = remindOnly ? new Date() : new Date(req.deadline || '');
   if (!remindOnly && (isNaN(deadline) || deadline.getTime() <= Date.now())) return { ok: false, error: 'deadline' };
+  const openAt = !remindOnly && req.openAt ? new Date(req.openAt) : null;   // giờ bắt đầu đăng ký (tuỳ chọn): trước giờ này GV chưa thấy đợt
+  if (openAt && (isNaN(openAt) || openAt.getTime() >= deadline.getTime())) return { ok: false, error: 'openAt' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(SH.DOT);
@@ -461,7 +463,7 @@ function createDot(req) {
     const ma = `${slug}-${Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss')}`;
     const order = Math.max(0, sh.getLastRow() - 1) + 1;
     sh.appendRow([ma, name, name.toUpperCase(), 'MO', deadline, '', cfg.namHoc]);
-    fsCommit([{ path: 'dots/' + ma, data: { name, hocKy: name.toUpperCase(), status: 'MO', open: true, deadline, namHoc: cfg.namHoc, order } }]);
+    fsCommit([{ path: 'dots/' + ma, data: { name, hocKy: name.toUpperCase(), status: 'MO', open: true, deadline, namHoc: cfg.namHoc, order, openAt } }]);
     return { ok: true, id: ma, name, namHoc: cfg.namHoc };
   } finally { lock.releaseLock(); }
 }
@@ -475,7 +477,9 @@ function setDotStatus(req) {
   const dl = req.deadline ? new Date(req.deadline) : null;                     // hạn chót đăng ký (tuỳ chọn)
   if (status && !['MO', 'DONG'].includes(status)) return { ok: false, error: 'status' };
   if (dl && (isNaN(dl) || dl.getTime() <= Date.now())) return { ok: false, error: 'deadline_past' };
-  if (!status && !dl) return { ok: false, error: 'status' };
+  const hasOpen = 'openAt' in req, oa = req.openAt ? new Date(req.openAt) : null;   // giờ bắt đầu đăng ký; "" = mở ngay
+  if (oa && isNaN(oa)) return { ok: false, error: 'openAt' };
+  if (!status && !dl && !hasOpen) return { ok: false, error: 'status' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const dots = readDots(), i = dots.findIndex((d) => d.ma === ma);
@@ -485,6 +489,7 @@ function setDotStatus(req) {
     const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), data = {};
     if (status) { sh.getRange(dots[i].order + 1, 4).setValue(status); Object.assign(data, { status, open: status === 'MO' }); }
     if (dl) { sh.getRange(dots[i].order + 1, 5).setValue(dl); data.deadline = dl; }
+    if (hasOpen) { if (oa && end && oa.getTime() >= end.getTime()) return { ok: false, error: 'openAt' }; data.openAt = oa; }
     fsCommit([{ path: 'dots/' + ma, data }]);
     return { ok: true, status };
   } finally { lock.releaseLock(); }
@@ -797,6 +802,7 @@ function changeShift(req) {
 
     if (mode === 'register') {
       if (dot.status !== 'MO' || (dot.deadline && new Date(dot.deadline).getTime() <= Date.now())) return shiftError('closed');
+      if (dot.openAt && new Date(dot.openAt).getTime() > Date.now()) return shiftError('not_open');
       if (regs.some((r) => r.email === email && r.date === slot.date && Number(r.ca) === Number(slot.ca))) return shiftError('overlap');
       const { bucket, k } = pickSeat(slot, regs, teacher.to);
       if (!bucket) return shiftError('full');
