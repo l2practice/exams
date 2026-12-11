@@ -130,6 +130,7 @@ export function ask({ title, rows = [], text = "", warn = "", ok = "Đồng ý",
     const bg = document.createElement("div");
     bg.className = "aw-od-bg";
     bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="askT">
+      ${cancel === null ? `<button type="button" class="aw-od-x" id="askX" aria-label="Đóng">✕</button>` : ""}
       <div class="aw-od-ic ${danger ? "danger" : ""}">${icon(ic)}</div>
       <h2 id="askT">${esc(title)}</h2>
       ${text ? `<p class="aw-od-sub">${esc(text)}</p>` : ""}
@@ -137,14 +138,15 @@ export function ask({ title, rows = [], text = "", warn = "", ok = "Đồng ý",
       ${chips ? `<div class="aw-od-chips"><b>${esc(chips.label)}</b><div>${chips.names.map((n) => `<span class="nchip">${esc(n)}</span>`).join("")}</div></div>` : ""}
       ${warn ? `<div class="aw-od-warn"><b>⚠ Lưu ý</b><br>${esc(warn)}</div>` : ""}
       ${confirmText ? `<label for="askType" class="aw-od-type">Gõ <b>${esc(confirmText)}</b> để xác nhận</label><input id="askType" class="field" autocomplete="off" autocapitalize="off" spellcheck="false">` : ""}
-      <div class="aw-od-foot"><button type="button" id="askNo">${esc(cancel)}</button><button type="button" id="askOk" class="${danger ? "danger" : "primary"}">${esc(ok)}</button></div>
+      <div class="aw-od-foot">${cancel === null ? "" : `<button type="button" id="askNo">${esc(cancel)}</button>`}<button type="button" id="askOk" class="${danger ? "danger" : "primary"}">${esc(ok)}</button></div>
     </div>`;
     document.body.appendChild(bg);
     const done = (v) => { document.removeEventListener("keydown", onKey); bg.remove(); resolve(v); };
     const onKey = (e) => { if (e.key === "Escape") done(false); };
     document.addEventListener("keydown", onKey);
     bg.onclick = (e) => { if (e.target === bg) done(false); };
-    bg.querySelector("#askNo").onclick = () => done(false);
+    if (cancel !== null) bg.querySelector("#askNo").onclick = () => done(false);
+    else bg.querySelector("#askX").onclick = () => done(false);
     bg.querySelector("#askOk").onclick = () => done(true);
     const okBtn = bg.querySelector("#askOk"), typed = bg.querySelector("#askType");
     if (typed) { okBtn.disabled = true; typed.oninput = () => (okBtn.disabled = typed.value.trim() !== confirmText); typed.focus(); } else okBtn.focus();

@@ -58,7 +58,7 @@ function thiDetail(id) {
   const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
     .map((x) => nameOf(x.email)).sort((a, b) => a.localeCompare(b, "vi"));
   const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
-  ask({ title: `Gác thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đã hiểu", cancel: "Đóng",
+  ask({ title: `Gác thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đóng", cancel: null,
     rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Hình thức", s?.vanDap ? "Vấn đáp" : ""], ["Đợt", dot]],
     chips: same.length ? { label: `Gác cùng ca ${r.ca} (${same.length})`, names: same } : null });
 }
