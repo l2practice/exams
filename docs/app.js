@@ -222,7 +222,9 @@ function render() {
   $("awSub").textContent = chip; $("awSubWrap").hidden = !chip;
   const ov = S.route === "me:overview";
   $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>` : "";
+  $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>`
+    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : "";
+  $("awDate").hidden = !(ov || S.route === "me:tkb"); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân";
   $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
@@ -254,6 +256,7 @@ function render() {
 }
 S.render = render;
 
+$("pageActs").onclick = (e) => myTkbClick(e);
 $("page").onclick = (e) => { if (changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e) || myTkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
 $("page").onchange = (e) => { if (teamTkbChange(e) || changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("page").oninput = (e) => { trackInput(e); };
