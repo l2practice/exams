@@ -82,8 +82,6 @@ export function radeHtml() {
       <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="${esc(phoneOf(r.raDe))}"></td></tr>`;
   }).join("");
   return `<div class="card" id="radePage"><h2>Phân công ra đề & chấm thi</h2>
-    <p class="small">Môn lấy từ <b>Thời khoá biểu</b> của tổ, xếp theo khoá. Ở cột <b>GV ra đề</b> và <b>Giám khảo</b>: gõ vài chữ của tên rồi chọn; app tự lưu. Môn <b>vấn đáp</b> (tick cột Vấn đáp) thêm được nhiều giám khảo.
-      Mail báo phân công tự gửi trong vòng 1 giờ (hoặc bấm nút gửi ngay); GV ra đề được nhắc 3 ngày và 1 ngày trước hạn nộp.</p>
     <datalist id="rdGvList">${people.map((g) => `<option value="${esc(g.name)}">${esc(TO_SHORT[g.to] || "")}</option>`).join("")}</datalist>
     <div class="rade-bar">
       <div><label for="rdHk">Học kỳ</label><select class="sel field" id="rdHk">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div>
@@ -169,8 +167,8 @@ export function radeClick(e) {
 // ---------------------------------------------------------------- GV: việc của tôi
 export function radeMineHtml() {
   const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).sort((a, b) => (a.hk - b.hk) || (a.hanNop || "9").localeCompare(b.hanNop || "9"));
-  const head = `<div class="card"><h2>Ra đề & chấm thi của tôi</h2><p class="small">Các môn khoa phân công bạn ra đề hoặc chấm thi trong năm học ${esc(S.cfg.namHoc || "")}: môn gì, lớp nào, chấm cùng ai, hạn nộp đề.</p>`;
-  if (!mine.length) return head + `<p class="muted">Bạn chưa được phân công ra đề hay chấm thi. Khi tổ trưởng phân công, môn sẽ hiện ở đây và bạn nhận được email.</p></div>`;
+  const head = `<div class="card"><h2>Ra đề & chấm thi của tôi</h2>`;
+  if (!mine.length) return head + `<p class="muted">Chưa được phân công ra đề hay chấm thi.</p></div>`;
   const today = todayIso(), me = S.me.email;
   return head + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Môn / lớp</th><th>Việc của tôi</th><th>Ra đề</th><th>Giám khảo (chấm cùng)</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp đề</th></tr></thead><tbody>
     ${mine.map((r) => { const gks = [...new Set([...(r.gks || []), r.gk1, r.gk2].filter(Boolean))], isGk = gks.includes(me), isRa = r.raDe === me;

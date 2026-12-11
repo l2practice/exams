@@ -251,6 +251,7 @@ table.scan input[type=checkbox]{width:20px;height:20px;accent-color:var(--p)}
 .nav-sub svg{display:none}
 .nav-sub::before{content:'+';opacity:.7;margin-left:-16px;margin-right:2px;font-weight:700}
 .m-only{display:none}
+.menu-btn{display:none}
 .main{display:flex;flex-direction:column;min-width:0}
 .topbar{display:flex;align-items:center;gap:16px;padding:16px 28px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
 .topbar h1{font-size:1.35rem;font-weight:700}
@@ -286,20 +287,17 @@ table.scan input[type=checkbox]{width:20px;height:20px;accent-color:var(--p)}
 /* ── điện thoại: thanh tab cố định ở đáy ── */
 @media(max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr)}
-  .side{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;z-index:200;padding:8px 8px calc(8px + env(safe-area-inset-bottom));flex-direction:row;border-radius:22px 22px 0 0;box-shadow:0 -8px 28px rgba(26,76,68,.14);backdrop-filter:blur(18px)}
-  .brand,.d-only{display:none !important}
-  .m-only{display:flex}
-  .side nav{flex-direction:row;justify-content:space-around;width:100%;max-width:560px;margin:0 auto;gap:6px}
-  .nav-item{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:6px 2px;font-size:.7rem;text-align:center;border-radius:14px}
-  .nav-item svg{width:23px;height:23px}
-  .topbar{padding:12px 16px;position:static;flex-wrap:wrap}
+  .side{position:fixed;left:0;top:0;bottom:0;width:min(280px,84vw);height:100dvh;z-index:300;transform:translateX(-105%);transition:transform .22s ease;box-shadow:8px 0 28px rgba(26,76,68,.18);padding:14px 10px calc(14px + env(safe-area-inset-bottom))}
+  body.nav-open .side{transform:none}
+  body.nav-open .side-bg{display:block}
+  .menu-btn{display:grid}
+  .topbar{padding:10px 14px;position:static;flex-wrap:wrap;gap:10px}
+  .topbar .ttl{flex:1;min-width:0}
   .qsearch{order:3;flex:1 1 100%}
   .topbar h1{font-size:1.2rem}
   .uname{display:none}
-  .content{padding:18px 14px 112px}
-  .subnav{display:inline-flex}
+  .content{padding:16px 14px 40px}
   .only-mobile{display:flex}
-  #toast{bottom:96px}
   .kpis4{grid-template-columns:repeat(2,1fr);gap:10px}
   .kpi{padding:12px;gap:10px}
   .kv{font-size:1.5rem}
@@ -629,3 +627,6 @@ button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap
 .dl-pair label{display:flex;flex-direction:column;gap:4px;font-weight:600}
 @media (max-width:700px){.dl-pair{grid-template-columns:1fr}}
 .create-dot-row:has(> button:only-child){grid-template-columns:auto;justify-content:start}
+
+.menu-btn{place-items:center;width:46px;height:46px;min-height:46px;padding:0;border-radius:12px;background:var(--soft);font-size:1.4rem;line-height:1;flex:0 0 auto}
+.side-bg{display:none;position:fixed;inset:0;background:rgba(20,63,58,.4);z-index:290}

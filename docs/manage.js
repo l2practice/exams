@@ -77,7 +77,6 @@ function dayStatsHtml() {
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
   return `<div class="kpis4">${kpi("violet", "users", rows.length, "Giảng viên")}${kpi("blue", "calendar", sum, "Tổng tiết dạy")}${kpi("green", "checkCircle", chuan, "Tiết chuẩn / GV")}${kpi("orange", "hourglass", nThua, "GV thừa giờ")}</div>
     <div class="toolbar">${statTabs()}</div>
-    <p class="small">Tính từ thời khoá biểu: số tiết mỗi buổi × số buổi trong khoảng <i>từ ngày – đến ngày</i> (buổi không ghi ngày tính 15 tuần). Phần trên ${chuan} tiết là thừa giờ.</p>
     <div class="tbl-wrap"><table class="list"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("buoi", "Buổi / tuần", "m-hide")}${th("tiet", "Tổng tiết")}${th("thieu", "Còn thiếu")}${th("thua", "Thừa giờ")}</tr></thead>
     <tbody>${rows.map((r, i) => `<tr><td class="m-hide">${i + 1}</td><td>${esc(r.name)}</td>${allScope() ? `<td class="m-hide">${esc(TO_SHORT[r.to] || "")}</td>` : ""}<td class="m-hide">${r.buoi}</td><td><b>${r.tiet}</b> / ${chuan}</td><td>${r.thieu || ""}</td><td>${r.thua ? `<span class="pill ok">+${r.thua}</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div>`;
 }
@@ -106,7 +105,6 @@ export function statsHtml() {
     <div class="toolbar">${statTabs()}<span class="grow"></span>
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
-    <p class="small">Bấm vào tên giảng viên để xem chi tiết từng ca (ngày, giờ, khoá, ngành, môn).</p>
     <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("total", "Tổng ca")}${th("done", "Đã gác", "m-hide")}${th("upcoming", "Sắp tới", "m-hide")}${th("short", "Còn thiếu")}<th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
     ${missingHtml()}`;
@@ -157,7 +155,7 @@ export function newsHtml() {
     html += `<details class="news"><summary><span class="small">${hm(f.at)}</span><div>${what} <span class="small">· ${days.slice(0, 4).join(", ")}${days.length > 4 ? "…" : ""}</span></div></summary>
       <div class="news-d">${list.map((n) => `<div class="small">${f.byMgr || list.length > 1 ? `<b>${esc(n.who)}</b> · ` : ""}${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div>`).join("")}</div></details>`;
   }
-  return visitsHtml() + `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
+  return visitsHtml() + html;
 }
 
 function downloadCsv() {
@@ -191,29 +189,27 @@ export function addHtml() {
     ${createPeriod}
     <div class="card">
       <h2>Đợt thi và số giảng viên cần</h2>
-      <p class="small">Bạn nhập số giảng viên cần của <b>${esc(scopeLabel())}</b>. Tổ khác tự nhập phần của họ cho cùng ca (cùng đợt, ngày, ca, khoá, ngành thì gộp vào một ca).</p>
       <label for="addDot">Đợt thi</label>
       <select class="sel field" id="addDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select>
       <label>Số giảng viên cần mỗi ca</label>
       <div class="row">${tos.map((t) => `<div class="need-in"><span>${esc(TO_LABEL[t])}</span><input class="field" id="addNeed${t}" type="number" min="0" max="20" value="1" inputmode="numeric"></div>`).join("")}</div>
-      <p class="small">Mỗi ca cần ít nhất 1 giảng viên.</p>
     </div>
 
     <div class="seg" style="margin-bottom:14px"><button class="on" data-at="file">${icon("download")} Từ file Excel / Google Sheet</button><button data-at="manual">Nhập tay</button><button data-at="scan"><span style="display:inline-grid;width:16px">${icon("sparkle")}</span> Quét AI</button></div>
 
     <div class="card" id="secManual" hidden>
       <h2>Nhập tay</h2>
-      <label for="addDates">Ngày thi <span class="small">(cách nhau bằng dấu phẩy hoặc xuống dòng; có thể ghi khoảng)</span></label>
+      <label for="addDates">Ngày thi</label>
       <textarea class="field" id="addDates" rows="3" placeholder="${esc(sampleDates())}"></textarea>
       <label class="check"><input type="checkbox" id="addSkipSun" checked> Bỏ Chủ nhật</label>
       <label>Ca</label>
       <div class="row">${[1, 2, 3, 4].map((c) => `<label class="check"><input type="checkbox" name="addCa" value="${c}"> Ca ${c} (${caInfo(c).start})</label>`).join("")}</div>
       <div id="ownBox">
-      <label>Khoá – Ngành dự thi <span class="small">(chọn nhiều khoá, nhiều ngành nếu thi chung)</span></label>
+      <label>Khoá – Ngành dự thi</label>
       <div id="addKn">${knPicker("m", { khoas: [], nganhs: [] }).replace('<details class="knp"', '<details class="knp" open')}</div>
       <button type="button" class="chip-add" id="btnAddOther">+ Gác cho khoa khác</button>
       <div id="otherBox" hidden>
-        <label for="addDonVi">Tên khoa khác <span class="small">(chỉ dùng khi đi gác cho khoa khác: chọn Khoá ở trên, còn Ngành thì bỏ qua)</span></label>
+        <label for="addDonVi">Tên khoa khác</label>
         <input class="field" id="addDonVi" type="text" maxlength="60" placeholder="Ví dụ: Khoa Kinh tế">
       </div>
       </div>
@@ -221,7 +217,7 @@ export function addHtml() {
       <select class="sel field" id="addCoSo"><option value="0">Chưa rõ</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select>
       <label for="addMon">Môn thi <span class="small">(tuỳ chọn)</span></label>
       <input class="field" id="addMon" type="text">
-      <label class="check vd-check"><input type="checkbox" id="addVanDap"> <b>Thi vấn đáp</b> <span class="small">(tổ trưởng tự phân công GV; GV không tự đăng ký hay huỷ, chỉ đổi người gác)</span></label>
+      <label class="check vd-check"><input type="checkbox" id="addVanDap"> <b>Thi vấn đáp</b></label>
       <div class="err" id="addErr" role="alert"></div>
       <div id="addMsg" class="okmsg"></div>
       <div class="two"><button type="button" id="btnAddPrev">Xem trước</button><button type="button" class="primary" id="btnAddGo">Thêm các ca đã chọn</button></div>
@@ -706,9 +702,8 @@ export function refreshAddList() {
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
   const keep = box.querySelector(".tbl-wrap")?.scrollTop || 0, keepY = window.scrollY;   // Dán / sửa xong vẫn ở nguyên chỗ trong bảng
   const bulkOpen = box.querySelector(".kn-bulk")?.open || knSel.size > 0;   // thu gọn, bấm mới bung; đang dùng thì giữ mở
-  box.innerHTML = brushBar("") + (slots.length ? `<details class="card more kn-bulk"${bulkOpen ? " open" : ""}><summary><b>✏️ Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</b> <span class="small">(bấm để mở)</span></summary>
-      <p class="small"><b>Cách nhanh nhất:</b> sửa 1 ca cho đúng → bấm <b>🖌 Chép</b> ở ca đó → bấm <b>Dán</b> ở các ca giống vậy.<br>
-      <b>Hoặc:</b> chọn địa điểm và khoá – ngành dưới đây → tick các ca ở cột Ngày (hoặc "Chọn tất cả") → bấm Áp dụng.</p>
+  box.innerHTML = brushBar("") + (slots.length ? `<details class="card more kn-bulk"${bulkOpen ? " open" : ""}><summary><b>✏️ Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</b></summary>
+      <p class="small">Chọn địa điểm, khoá – ngành → tick ca ở cột Ngày → Áp dụng.</p>
       <div class="row"><label for="bCoSo" style="margin:0"><b>Địa điểm thi</b></label><select class="sel" id="bCoSo"><option value="">Giữ nguyên</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div>
       <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>

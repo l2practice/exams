@@ -137,7 +137,11 @@ function go(route) {
   render();
   window.scrollTo({ top: 0 });
 }
+// điện thoại: menu ☰ trượt từ trái
+const navOpen = (v) => document.body.classList.toggle("nav-open", v);
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#menuBtn")) { navOpen(true); return; }
+  if (e.target.closest("#sideBg") || e.target.closest("#awNav [data-nav], #awNav [data-logout]")) navOpen(false);
   if (e.target.closest("[data-logout]")) { expireSession(); return; }
   const g = e.target.closest("[data-go]");
   if (g) { if (g.dataset.scope) S.scope = g.dataset.scope; go(g.dataset.go); return; }
@@ -176,7 +180,6 @@ function navHtml() {
   if (isFaculty()) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true);
   if (dualRole()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST], "to");
   else if (isManager() && !isFaculty()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST]);
-  if (isManager()) h += `<button class="nav-item m-only ${S.route.startsWith("mg:") ? "active" : ""}" data-nav="mg:stats">${icon("users")}<span>Quản lý</span></button>`;   // điện thoại: một mục gọn
   if (isManager()) h += head("Cá nhân", "home");
   h += full("me:overview", isManager() ? "nav-in" : "");
   if (S.me.to) h += sub("Giảng dạy") + full("me:tkb", "nav-in");
@@ -202,9 +205,6 @@ function render() {
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
   $("awUserRole").textContent = roleLabel();
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
-  // điện thoại: ba trang Quản lý chuyển qua lại bằng thanh chọn phía trên (thanh dưới chỉ có một mục "Quản lý")
-  $("subnav").hidden = !S.route.startsWith("mg:");
-  if (!$("subnav").hidden) $("subnav").innerHTML = (isFaculty() ? MG_LIST : ["mg:home", ...MG_LIST]).map((k) => `<button class="${S.route === k ? "on" : ""}" data-go="${k}">${esc(ROUTES[k].short)}</button>`).join("");
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);
   $("page").hidden = S.route === "settings";

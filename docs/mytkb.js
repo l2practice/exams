@@ -100,14 +100,12 @@ function listHtml(rows) {
 
 export function myTkbHtml() {
   const n = (S.tkbMine || []).length;
-  return `<div class="card"><h2>Lịch dạy + gác thi</h2>
-    <p class="small">Theo thời khoá biểu tổ trưởng / khoa đã nhập (${n} buổi mỗi tuần), kèm ca gác thi và các lần bạn ghi đổi lịch. Giờ học tính theo tiết: tiết 1 bắt đầu ${TIET[1]}, tiết 6 bắt đầu ${TIET[6]}.</p>
+  return `<div class="card">
     <div class="cal-show"><label class="check"><input type="checkbox" id="calDay" ${showDay ? "checked" : ""}> Lịch dạy</label><label class="check"><input type="checkbox" id="calThi" ${showThi ? "checked" : ""}> Lịch gác thi</label></div>
     ${n || (S.myYear || []).length ? calHtml(mine(), ["week", "month"]) : `<p class="muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</p>`}</div>
-    <div class="card"><h2>Đưa vào lịch điện thoại / Google Calendar</h2>
-      <p class="small">Tải file lịch (.ics) gồm các buổi dạy lặp hằng tuần và các ca gác thi sắp tới.</p>
+    <details class="card more"><summary><b>Đưa vào lịch điện thoại / Google Calendar</b></summary>
       <ol class="steps"><li><b>iPhone:</b> mở file vừa tải → <b>Thêm tất cả</b>.</li><li><b>Google Calendar (máy tính):</b> Cài đặt → Nhập và xuất → Nhập → chọn file.</li><li>Khi TKB thay đổi, tải lại file và nhập lại (nên xoá lịch cũ trước để khỏi trùng).</li></ol>
-      <button class="primary" id="calIcs">Tải file lịch (.ics)</button></div>`;
+      <button class="primary" id="calIcs">Tải file lịch (.ics)</button></details>`;
 }
 
 /** Lịch dạy của tổ (hoặc cả khoa): xem theo danh sách GV, tuần, tháng; lọc một GV. */
@@ -118,7 +116,7 @@ export function teamTkbHtml() {
   const rows = teamGv ? all.filter((t) => t.email === teamGv) : all;
   const src = { tkb: rows, changes: (S.changesAll || []).filter((c) => !teamGv || c.email === teamGv), regs: [], team: true };
   return `<div class="card"><h2>Lịch dạy ${tos.length === 3 ? "cả khoa" : "của tổ"}</h2>
-    <p class="small">${gvs.length} giảng viên · ${all.length} buổi mỗi tuần. Bấm <b>Danh sách</b> để xem theo từng GV, <b>Tuần</b> / <b>Tháng</b> để xem theo lịch.</p>
+    <p class="small">${gvs.length} giảng viên · ${all.length} buổi mỗi tuần.</p>
     <div class="toolbar"><label for="teamGv" style="margin:0"><b>Giảng viên</b></label><select class="sel" id="teamGv"><option value="">Tất cả (${gvs.length})</option>${gvs.map(([e, n]) => `<option value="${esc(e)}" ${e === teamGv ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
     ${all.length ? calHtml(src, ["list", "week", "month"]) : `<p class="muted">Chưa có thời khoá biểu. Nhập ở trang <b>Tạo TKB</b>.</p>`}</div>`;
 }

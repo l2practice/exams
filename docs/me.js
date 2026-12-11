@@ -1,7 +1,7 @@
 // Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử gác thi.
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
-  statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
+  statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, coSoTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
 import { tietOf, TIET_CHUAN } from "./mytkb.js";
@@ -66,10 +66,10 @@ export function overviewHtml() {
           <div class="t"><div><b>${done}/${min}</b><span>ca</span></div></div></div>
         <div><h2>Tiến độ gác thi</h2><p class="small" style="margin:4px 0">Đã hoàn thành ${pct}%</p>
           <p style="margin:6px 0 0">${short ? `Còn thiếu <b>${short}</b> ca để đủ định mức.` : "Đã đủ định mức, cảm ơn thầy/cô."}</p>
-          <p class="small" style="margin:6px 0 0">Gồm ${prior} ca trước khi dùng app. Tính cả các đợt trong năm học ${esc(S.cfg.namHoc || "")}.</p></div>
+          ${prior ? `<p class="small" style="margin:6px 0 0">Gồm ${prior} ca trước khi dùng app.</p>` : ""}</div>
       </div>
       <div class="card"><div class="card-h"><h2>Ca sắp tới của bạn</h2><button class="link" data-go="me:mine">Xem tất cả</button></div>
-        ${items || `<p class="muted">Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn.</p>`}</div>
+        ${items || `<p class="muted">Chưa có ca nào sắp tới.</p>`}</div>
     </div>`;
 }
 
@@ -81,7 +81,7 @@ function teachHtml() {
     <div class="card"><div class="card-h"><h2>${tiet} / ${chuan} tiết chuẩn</h2><button class="link" data-go="me:tkb">Xem lịch dạy</button></div>
       <div class="bar"><span style="width:${pct}%"></span></div>
       <p style="margin:8px 0 0">${!list.length ? "Chưa có thời khoá biểu của bạn." : thua ? `Thừa giờ: <b>${thua} tiết</b>.` : `Còn <b>${chuan - tiet}</b> tiết nữa để đủ chuẩn.`}</p>
-      <p class="small" style="margin:4px 0 0">${list.length} buổi mỗi tuần · tính từ thời khoá biểu năm học ${esc(S.cfg.namHoc || "")} (buổi không ghi ngày tính 15 tuần).</p></div>`;
+      <p class="small" style="margin:4px 0 0">${list.length} buổi mỗi tuần</p></div>`;
 }
 
 // =====================================================================  Ca của tôi / Lịch sử
@@ -99,18 +99,18 @@ export function mineHtml(tab) {
   const nUp = regs.filter((r) => r.date >= today).length;
   const tabSeg = `<div class="seg big"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${regs.length - nUp + prior})</button></div>`;
   const head = `<div class="toolbar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào Lịch</button>` : ""}</div>` +
-    (past && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app (chỉ có số lượng, không có chi tiết).</span></div>` : "") +
+    (past && prior ? `<div class="card"><b>${prior} ca</b> <span class="muted">đã gác trước khi dùng app.</span></div>` : "") +
     (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
   const cards = list.map((r) => {
-    const s = findSlot(r.slotId), ci = caInfo(r.ca), [y, m, d] = r.date.split("-");
+    const s = findSlot(r.slotId), [y, m, d] = r.date.split("-");
     const warn = past ? "" : w.clash(r) ? `<span class="pill bad">⚠ Trùng giờ</span>` : w.multi(r) ? `<span class="pill warn">${w.perDay[r.date]} ca trong ngày</span>` : "";
     return `<div class="shift ${w.clash(r) && !past ? "clash" : ""}">
       <div class="sh-date"><span>${esc(dowOf(r.date))}</span><b>${Number(d)}/${Number(m)}</b><small>${y}</small></div>
-      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · bắt đầu ${ci.start} ${s?.vanDap ? `<span class="pill info">Vấn đáp</span>` : ""} ${warn}</div>
-        <div class="small">Có mặt lúc <b>${ci.arrive}</b> · ${esc(slotWho(s))}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
+      <div class="sh-main"><div class="sh-ca">Ca ${r.ca} · ${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")} ${s?.vanDap ? `<span class="pill info">Vấn đáp</span>` : ""} ${warn}</div>
+        <div class="small">${esc(s ? coSoTxt(s) : "")}${s?.mon ? ` · ${esc(s.mon)}` : ""}</div></div>
       <div class="sh-act">${past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button class="primary" data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>` : ""}<button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào Lịch</button>`}</div></div>`;
   }).join("");
-  return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Bạn chưa có ca nào sắp tới. Vào <b>Đăng ký ca thi</b> để chọn."}</div>`);
+  return head + (cards || `<div class="card center muted">${past ? "Chưa có ca nào đã gác trên app." : "Chưa có ca nào sắp tới."}</div>`);
 }
 
 // ---------------------------------------------------------------------  Thêm vào Lịch (Google Calendar hoặc file .ics cho Apple / Outlook)

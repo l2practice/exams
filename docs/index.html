@@ -64,6 +64,7 @@
 
 <!-- Sau đăng nhập: thanh bên xanh đêm + nội dung -->
 <div id="app" class="shell" hidden>
+  <div class="side-bg" id="sideBg"></div>
   <aside class="side" id="awSide">
     <div class="brand"><span class="brand-mark"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span><b class="brand-t"><small>Hệ thống quản lý</small>Lịch dạy – Gác thi</b></div>
     <nav id="awNav" aria-label="Điều hướng"></nav>
@@ -71,7 +72,8 @@
 
   <div class="main">
     <header class="topbar">
-      <div><h1 id="awPageTitle"></h1><div class="topsub"><span id="awSub"></span><span id="awYearBadge" class="year-badge" aria-label="Năm học hiện tại"></span></div></div>
+      <button class="menu-btn" id="menuBtn" aria-label="Mở menu">☰</button>
+      <div class="ttl"><h1 id="awPageTitle"></h1><div class="topsub"><span id="awSub"></span><span id="awYearBadge" class="year-badge" aria-label="Năm học hiện tại"></span></div></div>
       <div class="qsearch" id="qBox" hidden><input id="qSearch" type="search" placeholder="Tra cứu ca thi, lịch dạy: 15/12, Nói 3, D104, tên GV…" aria-label="Tra cứu ca thi" autocomplete="off"><div class="qresults" id="qResults" hidden></div></div>
       <div class="topbar-right">
         <button class="user" id="userBtn" aria-haspopup="true" aria-expanded="false">
@@ -91,7 +93,6 @@
         <button class="primary" id="btnPwNow">Đổi mật khẩu ngay</button>
       </div>
 
-      <div id="subnav" class="seg subnav" hidden></div>
 
       <section id="settings" class="card narrow" hidden>
         <h2>Đổi mật khẩu</h2>
