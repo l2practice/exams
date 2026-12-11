@@ -172,8 +172,47 @@ export function registerHtml() {
   const shown = dots.filter((d) => d.id === S.fDot);
   const dl = (d) => notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
   const bar = dots.length > 1 ? `<div class="dotpick" role="tablist" aria-label="Chọn đợt thi"><span class="dotpick-h">Chọn đợt thi:</span>${dots.map((d) => `<button role="tab" aria-selected="${d.id === S.fDot}" class="${d.id === S.fDot ? "on" : ""}" data-dot="${esc(d.id)}"><b>${esc(d.name)}</b><small>${esc(dl(d))} · ${myCount(d.id)} ca của bạn</small></button>`).join("")}</div>` : "";
-  const today = todayIso();
-  return bar + shown.map((d) => gridFor(d, myIds(), (s) => s.date >= today)).join("");
+  const today = todayIso(), list = regView === "list";
+  const viewSeg = `<div class="toolbar reg-view">${list ? `<label class="check"><input type="checkbox" id="regFree" ${regFree ? "checked" : ""}> Chỉ ca còn chỗ</label>` : ""}<span class="grow"></span>
+    <div class="seg" role="tablist" aria-label="Kiểu xem"><button class="${list ? "" : "on"}" data-regview="table">${icon("calendar")} Bảng</button><button class="${list ? "on" : ""}" data-regview="list">${icon("list")} Danh sách</button></div></div>`;
+  return bar + viewSeg + shown.map((d) => (list ? listFor : gridFor)(d, myIds(), (s) => s.date >= today)).join("");
+}
+
+// Kiểu xem trang đăng ký: bảng (mặc định) hoặc danh sách; nhớ theo máy
+let regView = (() => { try { return localStorage.getItem("gacthi.regView") || "table"; } catch { return "table"; } })(), regFree = false;
+export function regViewClick(e) {
+  const b = e.target.closest("[data-regview]"); if (!b) return false;
+  regView = b.dataset.regview; try { localStorage.setItem("gacthi.regView", regView); } catch {}
+  S.render(); return true;
+}
+export function regViewChange(e) { if (e.target.id !== "regFree") return false; regFree = e.target.checked; S.render(); return true; }
+
+/** Dạng danh sách: mỗi ca một dòng, nút Đăng ký / Đổi – Huỷ rõ ràng. */
+function listFor(d, mine, pass) {
+  const regs = S.regsBy[d.id] || [], cnts = allCounts();
+  const open = isRegOpen(d);
+  const stLabel = notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : statusOf(d) === "MO" && !open ? "Đã hết hạn đăng ký" : STATUS_LABEL[statusOf(d)];
+  const head = `<div class="dot-head"><h2>${esc(d.name)}</h2><span class="pill ${open ? "ok" : "bad"}">${esc(stLabel)}</span>
+    ${open && d.deadline ? `<span class="small">Hạn chót: ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric", year: "numeric" }))}</span>` : ""}</div>`;
+  let slots = visibleSlots(d.id).filter(pass).sort(slotKey);
+  const mineOf = (s) => regs.some((r) => r.slotId === s.id && r.email === S.me.email);
+  if (regFree) slots = slots.filter((s) => mineOf(s) || !reason(s, cnts));
+  if (!slots.length) return `<section class="dot">${head}<div class="card muted center">Không có ca nào.</div></section>`;
+  const rows = slots.map((s) => {
+    const need = totalNeed(s), taken = totalTaken(regs, s.id), has = mineOf(s), why = reason(s, cnts), pend = S.pending[s.id];
+    const st = has ? `<span class="pill ok">Đã đăng ký</span>` : s.vanDap ? `<span class="pill warn">Vấn đáp</span>` : why === "Đã đủ" ? `<span class="pill">Đã đủ</span>`
+      : why === "Trùng giờ" ? `<span class="pill bad">Trùng giờ</span>` : why ? `<span class="pill">${esc(why)}</span>` : `<span class="pill ok">Còn ${need - taken} chỗ</span>`;
+    const act = pend ? `<span class="small">Đang xử lý…</span>` : has ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>`
+      : s.vanDap ? `<span class="small">Tổ trưởng phân công</span>` : why ? "" : `<button class="primary" data-reg="${esc(s.id)}">Đăng ký</button>`;
+    return `<tr class="${has ? "is-mine" : ""}"><td class="rl-date"><b>${esc(dowOf(s.date))}, ${dmOf(s.date)}</b></td>
+      <td class="rl-ca"><b>Ca ${s.ca}</b><div class="small">${caInfo(s.ca).start}</div></td>
+      <td class="rl-mon"><b>${esc(s.mon || "Chưa ghi môn")}</b><div class="small">${esc(khoaTxt(s))} · ${esc(nganhTxt(s))}</div></td>
+      <td class="rl-cs">${esc(coSoTxt(s) || "—")}</td>
+      <td class="rl-st">${st}<div class="small">${taken} / ${need} đã đăng ký</div></td>
+      <td class="rl-act">${act}</td></tr>`;
+  }).join("");
+  return `<section class="dot">${head}<div class="card flush"><div class="tbl-wrap"><table class="list reg-list">
+    <thead><tr><th>Ngày thi</th><th>Giờ bắt đầu</th><th>Môn thi</th><th>Địa điểm</th><th>Tình trạng</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div></section>`;
 }
 
 /** Ca đã đăng ký gần nhất trước / sau ca p, và các ca đã đăng ký cùng ngày (không tính chính p). */
@@ -355,6 +394,7 @@ async function assignOne(el, mode) {
 /** Cú bấm trong trang của giảng viên; trả true nếu đã xử lý. */
 export function meClick(e, { store }) {
   let el;
+  if (regViewClick(e)) return true;
   if ((el = e.target.closest("[data-reg],[data-cancel],[data-exchange]"))) {
     const s = findSlot(el.dataset.reg || el.dataset.cancel || el.dataset.exchange);
     if (s) {
@@ -370,6 +410,7 @@ export function meClick(e, { store }) {
   return false;
 }
 export function meChange(e) {
+  if (regViewChange(e)) return true;
   const sel = e.target.closest("[data-sel]");
   if (!sel) return false;
   ({ dot: () => (S.fDot = sel.value), khoa: () => (S.fKhoa = sel.value), nganh: () => (S.fNganh = sel.value) })[sel.dataset.sel]?.();

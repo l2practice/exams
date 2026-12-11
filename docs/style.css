@@ -710,3 +710,33 @@ button.link,button.ghost{background:transparent}
 .crumb{margin-right:auto}
 .qsearch{margin-left:0;max-width:340px}
 @media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.qsearch{max-width:none}}
+
+/* Đăng ký coi thi: kiểu Danh sách */
+.reg-view{margin:6px 0 12px}
+.reg-view .seg button{display:inline-flex;align-items:center;gap:6px}
+.reg-view .seg svg{width:16px;height:16px}
+.card.flush{padding:0;overflow:hidden}
+.reg-list td{vertical-align:middle;white-space:normal}
+.reg-list .rl-act{text-align:right;white-space:nowrap}
+.reg-list tr.is-mine td{background:#F2FAF7}
+.reg-list .pill{margin-bottom:3px}
+@media(max-width:860px){
+  .reg-list thead{display:none}
+  .reg-list,.reg-list tbody{display:block}
+  .reg-list tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:14px;border-bottom:1px solid var(--line-2)}
+  .reg-list td{padding:0;border:0}
+  .reg-list .rl-date{grid-column:1/-1;color:var(--ink-3);font-size:.85rem}
+  .reg-list .rl-ca{grid-column:1}.reg-list .rl-ca .small{display:inline;margin-left:6px}
+  .reg-list .rl-st{grid-column:2;grid-row:2;text-align:right}
+  .reg-list .rl-mon{grid-column:1/-1}
+  .reg-list .rl-cs{grid-column:1/-1;font-size:.88rem;color:var(--ink-2)}
+  .reg-list .rl-act{grid-column:1/-1;text-align:left}
+  .reg-list .rl-act button{width:100%;min-height:48px}
+  .tbl-wrap:has(.reg-list){max-height:none}
+}
+.card.flush .tbl-wrap{border:0;border-radius:0;box-shadow:none;margin:0}
+@media(max-width:860px){
+  .tbl-wrap table.reg-list td{padding:0;border:0;background:transparent;font-size:.95rem}
+  .reg-list tr.is-mine{background:#F2FAF7}
+  .reg-list .rl-mon .small{font-size:.82rem}
+}
