@@ -45,8 +45,8 @@ const itemHtml = (x, small) => x.k === "thi"
 /** Ô gác thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
 function thiHtml(r, small) {
   const s = findSlot(r.slotId), cs = s && Number(s.coSo) ? `CS${s.coSo}` : "";
-  return small ? `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Thi · Ca ${r.ca}</b>${cs ? ` <span class="small">${cs}</span>` : ""}</button>`
-    : `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Gác thi · Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>
+  return small ? `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Thi · Ca ${r.ca}</b>${s?.vanDap ? ` <span class="vd-tag">VĐ</span>` : ""}${cs ? ` <span class="small">${cs}</span>` : ""}</button>`
+    : `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Gác thi · Ca ${r.ca}</b> ${s?.vanDap ? `<span class="vd-tag">Vấn đáp</span>` : `<span class="small">${caInfo(r.ca).start}</span>`}
       ${s ? `<div class="small">${esc(nganhTxt(s))}${cs ? ` · <b>Cơ sở ${s.coSo}</b>` : ""}</div>` : ""}</button>`;
 }
 /** Chi tiết ca gác: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa gác cùng ngày. */
@@ -58,8 +58,8 @@ function thiDetail(id) {
   const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
     .map((x) => nameOf(x.email)).sort((a, b) => a.localeCompare(b, "vi"));
   const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
-  ask({ title: `Gác thi · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đã hiểu", cancel: "Đóng",
-    rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Đợt", dot]],
+  ask({ title: `Gác thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đã hiểu", cancel: "Đóng",
+    rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Hình thức", s?.vanDap ? "Vấn đáp" : ""], ["Đợt", dot]],
     chips: same.length ? { label: `Gác cùng ca ${r.ca} (${same.length})`, names: same } : null });
 }
 
@@ -144,7 +144,7 @@ function buildIcs() {
   (S.myYear || []).filter((r) => r.date >= today).forEach((r) => {
     const ci = caInfo(r.ca);
     L.push("BEGIN:VEVENT", `UID:thi-${r.id}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(r.date, ci.arrive || ci.start)}`, `DTEND:${utc(r.date, addMin(ci.start, 90))}`,
-      `SUMMARY:${txt(`Gác thi Ca ${r.ca} (bắt đầu ${ci.start})`)}`, "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Gác thi", "END:VALARM", "END:VEVENT");
+      `SUMMARY:${txt(`Gác thi${findSlot(r.slotId)?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`)}`, "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Gác thi", "END:VALARM", "END:VEVENT");
   });
   L.push("END:VCALENDAR");
   return L.join("\r\n");

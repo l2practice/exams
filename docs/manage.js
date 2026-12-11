@@ -649,6 +649,7 @@ export function manageChange(e) {
   if (t.id === "visitDay") { visits.day = t.value || todayIso(); loadVisits(); S.render(); return true; }
   if (t.id === "slotDot") { knSel.clear(); refreshAddList(); return true; }
   if (t.id === "newDotRemind") { $("newDotDlBox").hidden = t.checked; return true; }
+  if (t.dataset && t.dataset.mon) { updateDoc(doc(db, "slots", t.dataset.mon), { mon: t.value.trim().slice(0, 120) }).then(() => toast("Đã lưu tên môn.")).catch(() => toast("Chưa lưu được tên môn. Thử lại.")); return true; }
   if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
   if (t.dataset && t.dataset.sel === "gvf") { S.gvFilter = t.value; S.render(); return true; }
   if (t.id === "scanAll") { scanRows.forEach((r) => (r.on = t.checked)); renderScan(); return true; }
@@ -695,8 +696,8 @@ export function refreshAddList() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
   const editable = canEditCa(S.dots.find((d) => d.id === dotId));
   const rows = slots.map((s) => `<tr>
-    <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td>${esc(s.mon || "")}</td>
-    <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""} ${editable ? "" : "disabled"}> Vấn đáp</label></td>
+    <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td><input class="field mon-in" data-mon="${esc(s.id)}" value="${esc(s.mon || "")}" maxlength="120" placeholder="Tên môn" aria-label="Môn thi"></td>
+    <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
     <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");

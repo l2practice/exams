@@ -84,9 +84,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap', 'khoas', 'nganhs', 'coSo'])
         && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && needUpdateOk(request.resource.data.need, resource.data.need);
-      // Ghi rõ khoá / ngành của ca chung, địa điểm (cơ sở): quản lý sửa được cả khi đợt đã đóng
+      // Ghi rõ khoá / ngành, địa điểm, môn, vấn đáp: quản lý sửa được cả khi đợt đã đóng
       allow update: if isTeacher() && isManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs', 'coSo'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs', 'coSo', 'mon', 'vanDap'])
+        && (!('mon' in request.resource.data) || (request.resource.data.mon is string && request.resource.data.mon.size() <= 120))
+        && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && (!('coSo' in request.resource.data) || request.resource.data.coSo in [0, 1, 2, 3])
         && (!('khoas' in request.resource.data) || (request.resource.data.khoas is list && request.resource.data.khoas.size() <= 20))
         && (!('nganhs' in request.resource.data) || (request.resource.data.nganhs is list && request.resource.data.nganhs.size() <= 30));

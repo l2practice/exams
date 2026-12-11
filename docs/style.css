@@ -630,3 +630,6 @@ button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap
 
 .menu-btn{place-items:center;width:46px;height:46px;min-height:46px;padding:0;border-radius:12px;background:var(--soft);font-size:1.4rem;line-height:1;flex:0 0 auto}
 .side-bg{display:none;position:fixed;inset:0;background:rgba(20,63,58,.4);z-index:290}
+
+.vd-tag{display:inline-block;background:#fef3c7;color:#92400e;border-radius:6px;padding:0 6px;font-size:.78rem;font-weight:700}
+.mon-in{min-height:40px;padding:6px 8px;min-width:120px}

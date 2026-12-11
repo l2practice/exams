@@ -51,7 +51,7 @@ export function overviewHtml() {
   const items = upcoming.slice(0, 3).map((r) => {
     const s = findSlot(r.slotId);
     return `<div class="uitem"><span class="uic">${icon("calendar")}</span><div><b>${esc(dayLabel(r.date))} – Ca ${r.ca}</b>
-      <div class="small">${s ? `${esc(slotWho(s))}${s.mon ? ` – ${esc(s.mon)}` : ""}` : ""} · ${caInfo(r.ca).start}</div></div></div>`;
+      <div class="small">${s ? `${esc(slotWho(s))}${s.mon ? ` – ${esc(s.mon)}` : ""}` : ""} · ${caInfo(r.ca).start}${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}</div></div></div>`;
   }).join("");
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
   return `<div class="greet"><h2>Xin chào, <b>${esc(S.me.name || S.me.email)}</b></h2>
@@ -118,7 +118,7 @@ const utc = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 function calEvent(r) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca);
   const start = new Date(`${r.date}T${ci.arrive}:00+07:00`), end = new Date(new Date(`${r.date}T${ci.start}:00+07:00`).getTime() + 90 * 60000);   // shortcut: ca coi thi tính 90 phút, sửa nếu ca dài hơn
-  return { id: r.id, start, end, title: `Gác thi Ca ${r.ca} (bắt đầu ${ci.start})`,
+  return { id: r.id, start, end, title: `Gác thi${s?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`,
     details: `Có mặt tại Hội đồng thi lúc ${ci.arrive}. ${s ? slotWho(s) : ""}${s?.mon ? " · " + s.mon : ""}. ${dotName(r.dotId)}`, where: S.cfg.coSo || "" };
 }
 const icsText = (v) => String(v).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");

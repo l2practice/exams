@@ -1012,7 +1012,7 @@ function buildReminder(cfg, name, items, stat, sender) {
         <tr><td style="padding:14px 16px">
           <div style="font-size:15px;color:#556070">${dateLongVN(s.date).replace(/^./, (c) => c.toUpperCase())}</div>
           <div style="font-size:28px;line-height:1.25;font-weight:700;color:#168F89;margin:2px 0 6px">Bắt đầu lúc ${start}</div>
-          <div style="font-size:17px;color:#18202c"><b>Ca ${s.ca}</b> · ${esc(slotWho(s))}${s.mon ? ' · ' + esc(s.mon) : ''}</div>
+          <div style="font-size:17px;color:#18202c"><b>Ca ${s.ca}</b>${s.vanDap ? ' · <b style="color:#b45309">VẤN ĐÁP</b>' : ''} · ${esc(slotWho(s))}${s.mon ? ' · ' + esc(s.mon) : ''}</div>
           <div style="font-size:13px;color:#7a8596;margin-top:6px">Có mặt tại Hội đồng thi (${esc(cfg.coSo)}) lúc ${arrive}</div>
           ${s.note ? `<div style="font-size:15px;color:#9a5200;margin-top:4px">Ghi chú: ${esc(s.note)}</div>` : ''}
         </td></tr>
@@ -1047,7 +1047,7 @@ function buildReminder(cfg, name, items, stat, sender) {
 </td></tr></table></body></html>`;
 
   const text = `Chào thầy/cô ${name},\n\nNhắc lịch coi thi (${cfg.coSo}):\n\n` +
-    items.map(({ s, arrive, start }) => `- ${dateLongVN(s.date)}: Ca ${s.ca}, BẮT ĐẦU ${start} (có mặt tại HĐ thi lúc ${arrive}), ${slotWho(s)}${s.mon ? ', ' + s.mon : ''}`).join('\n') +
+    items.map(({ s, arrive, start }) => `- ${dateLongVN(s.date)}: Ca ${s.ca}${s.vanDap ? ' (VẤN ĐÁP)' : ''}, BẮT ĐẦU ${start} (có mặt tại HĐ thi lúc ${arrive}), ${slotWho(s)}${s.mon ? ', ' + s.mon : ''}`).join('\n') +
     `\n\n${progress.replace(/<\/?b>/g, '')}\n\n${from}`;
   return { subject, html, text };
 }
