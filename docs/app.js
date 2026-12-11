@@ -11,7 +11,7 @@ import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, track
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
-import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml } from "./rade.js";
+import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml, radeActs } from "./rade.js";
 import { adminHtml, adminClick, adminChange, adminBusy, teamHomeHtml } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
@@ -223,7 +223,7 @@ function render() {
   const ov = S.route === "me:overview";
   $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>`
-    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : "";
+    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" ? radeActs() : "";
   $("awDate").hidden = !(ov || S.route === "me:tkb"); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân";
   $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
@@ -256,7 +256,7 @@ function render() {
 }
 S.render = render;
 
-$("pageActs").onclick = (e) => myTkbClick(e);
+$("pageActs").onclick = (e) => radeClick(e) || myTkbClick(e);
 $("page").onclick = (e) => { if (changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e) || myTkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
 $("page").onchange = (e) => { if (teamTkbChange(e) || changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("page").oninput = (e) => { trackInput(e); };

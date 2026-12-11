@@ -3,6 +3,7 @@
 import { doc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, S, $, esc, toast, manageTos, allScope, todayIso, dmOf, TO_SHORT } from "./core.js";
 import { post } from "./manage.js";
+import { icon } from "./icons.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -66,34 +67,38 @@ export function radeHtml() {
   const pick = (r, k, ph) => `<input class="field gvpick" type="text" list="rdGvList" data-rade="${esc(r.id)}" data-k="${k}" value="${k === "raDe" && r.raDe ? esc(nameOf(r.raDe)) : ""}" placeholder="${ph}" autocomplete="off">`;
   const gkCell = (r) => `<div class="gks">${r.gks.map((e) => `<span class="gkchip">${esc(nameOf(e))}<button type="button" data-rdgkdel="${esc(r.id)}" data-e="${esc(e)}" aria-label="Bỏ ${esc(nameOf(e))}">×</button></span>`).join("")}
     ${r.vanDap || r.gks.length < 2 ? pick(r, "gkAdd", r.vanDap ? "+ Thêm giám khảo" : r.gks.length ? "+ Giám khảo 2" : "+ Giám khảo 1") : ""}</div>`;
-  const N = 11;
-  let tt = 0, lastK = null;
+  const today = todayIso();
+  const status = (r) => r.daNop ? `<span class="pill ok">Đã nộp</span>` : !r.raDe ? `<span class="pill">Chưa phân công</span>`
+    : r.hanNop && r.hanNop < today ? `<span class="pill bad">Trễ hạn</span>` : `<span class="pill warn">Chưa nộp</span>`;
+  let lastK = null;
   const done = list.filter((r) => r.raDe && r.gks.length).length, waiting = list.filter((r) => (r.raDe && (r.notified || {}).raDe !== r.raDe) || r.gks.some((e) => !((r.notified || {}).gks || [r.notified?.gk1, r.notified?.gk2]).includes(e))).length;
   const body = list.map((r) => {
-    const k = khoaOf(r.lop), head = k !== lastK ? `<tr class="grp"><td colspan="${N}"><b>${k === 99 ? "Khác" : "Khoá " + k}</b></td></tr>` : "";
+    const k = khoaOf(r.lop), head = k !== lastK ? `<tr class="grp"><td colspan="7"><b>${k === 99 ? "Khác" : "Khoá " + k}</b></td></tr>` : "";
     lastK = k;
     return head + `<tr>
-      <td>${++tt}</td><td><b>${esc(r.hocPhan)}</b></td><td>${esc(r.lop)}</td><td class="small">${esc(r.gvDay) || "—"}</td>
+      <td class="rd-mon"><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)}</div>
+        <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="vanDap" ${r.vanDap ? "checked" : ""}> <span class="pill ${r.vanDap ? "warn" : ""}">Vấn đáp</span></label></td>
+      <td class="small">${esc(r.gvDay) || "—"}</td>
       <td>${pick(r, "raDe", "Gõ tên…")}</td><td>${gkCell(r)}</td>
-      <td class="center"><input type="checkbox" data-rade="${esc(r.id)}" data-k="vanDap" ${r.vanDap ? "checked" : ""} aria-label="Vấn đáp"></td>
       <td class="small">${esc(examDays(r.hocPhan)) || "—"}</td>
-      <td><input class="field" type="date" data-rade="${esc(r.id)}" data-k="hanNop" value="${esc(r.hanNop || "")}"></td>
-      <td>${r.daNop ? "✔" : ""}</td>
-      <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="${esc(phoneOf(r.raDe))}"></td></tr>`;
+      <td><input class="field" type="date" data-rade="${esc(r.id)}" data-k="hanNop" value="${esc(r.hanNop || "")}" aria-label="Hạn nộp đề"></td>
+      <td class="rd-st">${status(r)}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="${esc(phoneOf(r.raDe)) || "Ghi chú"}" aria-label="Ghi chú"></td></tr>`;
   }).join("");
-  return `<div class="card" id="radePage"><h2>Phân công ra đề & chấm thi</h2>
+  return `<div id="radePage">
     <datalist id="rdGvList">${people.map((g) => `<option value="${esc(g.name)}">${esc(TO_SHORT[g.to] || "")}</option>`).join("")}</datalist>
-    <div class="rade-bar">
+    <div class="card"><div class="rade-bar">
       <div><label for="rdHk">Học kỳ</label><select class="sel field" id="rdHk">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div>
-      <div><label for="rdDl">Hạn nộp đề (cho mọi môn)</label><div class="rade-dl"><input class="field" type="date" id="rdDl"><button class="ghost" id="rdDlAll">Áp dụng</button></div></div>
-      <div><label for="rdSign">Người ký (cuối bảng)</label><input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></div>
+      <div><label for="rdDl">Hạn nộp đề chung</label><div class="rade-dl"><input class="field" type="date" id="rdDl"><button id="rdDlAll">Áp dụng</button></div></div>
+      <div><label for="rdSign">Người ký (cuối bản Word)</label><input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></div>
+    </div></div>
+    <h3 class="sec-h">Phân công theo môn</h3>
+    <div class="card flush">
+      <div class="card-bar"><span class="small">${list.length} môn · ${done} môn đủ người ra đề và giám khảo${waiting ? ` · <b>${waiting} môn chưa gửi mail</b>` : ""}</span><span class="grow"></span><button id="rdMail">${icon("mail")} Gửi mail báo phân công</button></div>
+      <div class="err" id="rdErr" role="alert"></div>
+      ${list.length ? `<div class="tbl-wrap"><table class="list rade-tbl"><thead><tr><th>Môn · Lớp</th><th>GV dạy</th><th>GV ra đề</th><th>Giám khảo</th><th>Ngày thi</th><th>Hạn nộp</th><th>Tình trạng</th></tr></thead><tbody>${body}</tbody></table></div>`
+        : `<p class="muted" style="padding:0 16px 16px">Chưa có môn nào cho ${esc(HK[hk])}. Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này. Hoặc bấm <b>+ Thêm môn</b>.</p>`}
     </div>
-    <p class="small">${list.length} môn · ${done} môn đã có người ra đề và giám khảo${waiting ? ` · <b>${waiting} môn chưa gửi mail</b>` : ""}</p>
-    <div class="row"><button class="primary" id="rdMail">Gửi mail báo phân công ngay</button><button class="ghost" id="rdDocx">Xuất Word (.docx)</button></div>
-    <div class="err" id="rdErr" role="alert"></div>
-    ${list.length ? `<div class="tbl-wrap"><table class="tbl rade-tbl"><thead><tr><th>TT</th><th>Môn</th><th>Lớp</th><th>GV dạy</th><th>GV ra đề</th><th>Giám khảo</th><th>Vấn đáp</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp</th><th>Ghi chú</th></tr></thead><tbody>${body}</tbody></table></div>`
-      : `<p class="muted">Chưa có môn nào cho ${esc(HK[hk])}. Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này (trang Thời khoá biểu → nhập file). Hoặc thêm từng môn ở dưới.</p>`}
-    <details class="more rade-add"${list.length ? "" : " open"}><summary><b>+ Thêm môn</b> <span class="small">(môn chưa có trong thời khoá biểu)</span></summary>
+    <details class="card rade-add" id="rdAddBox"${list.length ? "" : " open"}><summary><b>+ Thêm môn</b> <span class="small">(môn chưa có trong thời khoá biểu)</span></summary>
       <div class="rade-bar">
         <div><label for="rdAddLop">Lớp</label><input class="field" type="text" id="rdAddLop" placeholder="VD: SPA K13A" maxlength="80"></div>
         <div><label for="rdAddMon">Môn</label><input class="field" type="text" id="rdAddMon" placeholder="VD: Nói 3" maxlength="120"></div>
@@ -102,6 +107,9 @@ export function radeHtml() {
       </div>
       <button class="primary" id="rdAdd">Thêm môn</button></details></div>`;
 }
+
+/** Nút trên đầu trang (cạnh tiêu đề). */
+export const radeActs = () => `<button id="rdDocx">${icon("download")} Xuất Word</button><button class="primary" id="rdAddOpen">+ Thêm môn</button>`;
 
 async function save(id, patch, row) {
   const r = row || subjects().find((x) => x.id === id);
@@ -114,6 +122,7 @@ export function radeChange(e) {
   const t = e.target;
   if (t.id === "rdHk") { hk = Number(t.value); S.render(); return true; }
   if (t.id === "rdSign") { store.set("gacthi.radeSign", t.value.trim()); return true; }
+  if (t.id === "rdMineHk") { mineHk = Number(t.value); S.render(); return true; }
   if (t.dataset.radeMine) { updateDoc(doc(db, "rade", t.dataset.radeMine), { daNop: t.checked }).then(() => toast(t.checked ? "Đã báo nộp đề." : "Đã bỏ đánh dấu.")).catch((er) => toast("Chưa lưu được: " + er.message)); return true; }
   if (!t.dataset.rade) return false;
   const id = t.dataset.rade, k = t.dataset.k, r = subjects().find((x) => x.id === id);
@@ -157,28 +166,37 @@ export function radeClick(e) {
     t.disabled = true; t.textContent = "Đang gửi…";
     post("radeNotify", {}).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
       .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Mail vẫn tự gửi trong vòng 1 giờ."; })
-      .finally(() => { t.disabled = false; t.textContent = "Gửi mail báo phân công ngay"; });
+      .finally(() => { t.disabled = false; t.innerHTML = icon("mail") + " Gửi mail báo phân công"; });
     return true;
   }
+  if (t.id === "rdAddOpen") { const d = $("rdAddBox"); d.open = true; d.scrollIntoView({ behavior: "smooth", block: "center" }); $("rdAddLop").focus({ preventScroll: true }); return true; }
   if (t.id === "rdDocx") { exportDocx().catch((er) => { $("rdErr").textContent = "Chưa xuất được: " + er.message; }); return true; }
   return false;
 }
 
 // ---------------------------------------------------------------- GV: việc của tôi
+let mineHk = null;
 export function radeMineHtml() {
-  const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).sort((a, b) => (a.hk - b.hk) || (a.hanNop || "9").localeCompare(b.hanNop || "9"));
-  const head = `<div class="card"><h2>Ra đề & chấm thi của tôi</h2>`;
-  if (!mine.length) return head + `<p class="muted">Chưa được phân công ra đề hay chấm thi.</p></div>`;
+  const all = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc);
+  if (mineHk === null) mineHk = all.some((r) => r.hk === hkNow()) || !all.length ? hkNow() : 0;
+  const mine = all.filter((r) => !mineHk || r.hk === mineHk).sort((a, b) => (a.hk - b.hk) || (a.hanNop || "9").localeCompare(b.hanNop || "9"));
+  const sel = `<div class="card"><div class="rade-bar"><div><label for="rdMineHk">Học kỳ</label><select class="sel field" id="rdMineHk">
+    ${[[0, "Cả năm học"], ...Object.entries(HK)].map(([k, v]) => `<option value="${k}" ${Number(k) === mineHk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div></div></div>
+    <h3 class="sec-h">Phân công của tôi</h3>`;
+  if (!mine.length) return sel + `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi${mineHk ? " trong " + esc(HK[mineHk]) : ""}.</p></div>`;
   const today = todayIso(), me = S.me.email;
-  return head + `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Môn / lớp</th><th>Việc của tôi</th><th>Ra đề</th><th>Giám khảo (chấm cùng)</th><th>Ngày thi</th><th>Hạn nộp đề</th><th>Đã nộp đề</th></tr></thead><tbody>
+  return sel + `<div class="card flush"><div class="tbl-wrap"><table class="list rade-mine"><thead><tr><th>Môn · Lớp</th><th>Vai trò</th><th>Hạn nộp đề</th><th>Ngày thi</th><th>Tình trạng</th></tr></thead><tbody>
     ${mine.map((r) => { const gks = [...new Set([...(r.gks || []), r.gk1, r.gk2].filter(Boolean))], isGk = gks.includes(me), isRa = r.raDe === me;
-      const roles = [isRa ? "Ra đề" : "", isGk ? (r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo") : ""].filter(Boolean);
       const late = isRa && !r.daNop && r.hanNop && r.hanNop < today;
-      return `<tr><td><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)} · ${esc(HK[r.hk] || "")}${r.vanDap ? " · vấn đáp" : ""}</div></td><td><b>${roles.join(", ")}</b></td>
-      <td>${isRa ? "<b>Tôi</b>" : esc(nameOf(r.raDe)) || "—"}</td>
-      <td>${gks.map((e) => (e === me ? "<b>Tôi</b>" : esc(nameOf(e)))).join(", ") || "—"}</td><td>${esc(examDays(r.hocPhan)) || "—"}</td>
-      <td class="${late ? "warnc" : ""}">${r.hanNop ? dmy(r.hanNop) : "—"}</td>
-      <td>${isRa ? `<label class="check"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp</label>` : r.daNop ? "✔" : ""}</td></tr>`; }).join("")}
+      const others = [!isRa && r.raDe ? "Ra đề: " + nameOf(r.raDe) : "", gks.filter((e) => e !== me).length ? (isGk ? "Chấm cùng: " : "Giám khảo: ") + gks.filter((e) => e !== me).map(nameOf).join(", ") : ""].filter(Boolean).join(" · ");
+      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : late ? "bad" : "warn"}">${r.daNop ? "Đã nộp" : late ? "Trễ hạn" : "Chưa nộp"}</span>
+          <label class="check rm-done"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp đề</label>`
+        : r.vanDap ? `<span class="pill warn">Vấn đáp</span>` : `<span class="pill ${r.daNop ? "ok" : ""}">${r.daNop ? "Đã có đề" : "Chờ đề"}</span>`;
+      return `<tr><td class="rm-mon"><b>${esc(r.hocPhan)}</b><div class="small">${esc(r.lop)}${mineHk ? "" : " · " + esc(HK[r.hk] || "")}</div>${others ? `<div class="small muted">${esc(others)}</div>` : ""}</td>
+      <td class="rm-role">${isRa ? `<span class="pill info">Ra đề</span> ` : ""}${isGk ? `<span class="pill">${r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo"}</span>` : ""}</td>
+      <td class="rm-dl ${late ? "warnc" : ""}"><span class="rm-lbl">Hạn nộp đề: </span>${r.hanNop ? dmy(r.hanNop) : "—"}</td>
+      <td class="rm-day"><span class="rm-lbl">Ngày thi: </span>${esc(examDays(r.hocPhan)) || "—"}</td>
+      <td class="rm-st">${st}</td></tr>`; }).join("")}
   </tbody></table></div></div>`;
 }
 
