@@ -135,6 +135,14 @@ service cloud.firestore {
     match /news/{n} { allow read: if isManager(); allow write: if false; }
 
     // Việc cần làm của quản trị (trang Quản trị khoa) — chỉ role x
+    // Lượt truy cập: mỗi lần mở app ghi 1 dòng của chính mình; chỉ quản trị / thư ký khoa đọc
+    match /logins/{x} {
+      allow read: if isFacultyAdmin();
+      allow create: if isTeacher() && request.resource.data.keys().hasOnly(['email', 'name', 'day', 'at'])
+        && request.resource.data.email == me() && request.resource.data.at == request.time
+        && request.resource.data.day is string && request.resource.data.day.size() == 10 && shortStr(request.resource.data, 'name');
+      allow update, delete: if false;
+    }
     match /tasks/{t} {
       allow read, delete: if isFacultyAdmin();
       allow create: if isFacultyAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at'])

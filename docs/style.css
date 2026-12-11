@@ -615,3 +615,6 @@ button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
 .sec-h{font-size:1.05rem;margin:18px 0 8px;color:var(--ink-2)}
 .card .bar{height:10px;border-radius:9px;background:var(--p-lt,#e3f3ef);overflow:hidden;margin-top:8px}.card .bar span{display:block;height:100%;background:var(--p,#1a7f6e);border-radius:9px}
 .stat-tabs{margin-right:8px}.nav-lbl{font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.6;padding:8px 14px 2px}
+.visits-btn{gap:6px}.visits-btn svg{width:16px;height:16px}.visits h2 svg{width:20px;height:20px;vertical-align:-3px}
+button.ev{display:block;width:100%;text-align:left;font:inherit;color:inherit;border-top:0;border-right:0;border-bottom:0;cursor:pointer;min-height:0}
+button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 10px}

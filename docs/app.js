@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel, dualRole, allScope } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -122,7 +122,7 @@ const ROUTES = {
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
   "mg:tkb": { label: "Tạo TKB cho tổ", short: "Tạo TKB", title: "Tạo thời khoá biểu", icon: "calendarPlus" },
   "mg:team": { label: "Lịch dạy của tổ", short: "Lịch dạy", title: "Lịch dạy của tổ", icon: "calendar" },
-  "me:tkb": { label: "Lịch dạy", short: "Lịch dạy", title: "Lịch dạy", icon: "calendar" },
+  "me:tkb": { label: "Lịch dạy + gác thi", short: "Lịch", title: "Lịch dạy + gác thi", icon: "calendar" },
   "mg:changes": { label: "Theo dõi đổi lịch dạy", short: "Đổi lịch", title: "Theo dõi đổi lịch dạy", icon: "repeat" },
   "mg:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
   "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Ra đề & chấm thi của tôi", icon: "pencil" },
@@ -277,6 +277,9 @@ onAuthStateChanged(auth, async (u) => {
   }
   S.me = { email, ...t.data() };
   S.cfg = c.exists() ? c.data() : { minCa: 20 };
+  // Ghi một lượt truy cập (quản trị / thư ký khoa xem ở trang Hoạt động); lỗi thì bỏ qua, không chặn app
+  const n0 = new Date(), dayIso = `${n0.getFullYear()}-${String(n0.getMonth() + 1).padStart(2, "0")}-${String(n0.getDate()).padStart(2, "0")}`;
+  addDoc(collection(db, "logins"), { email, name: S.me.name || "", day: dayIso, at: serverTimestamp() }).catch(() => {});
 
   S.unsub.push(onSnapshot(doc(db, "config", "main"), (d) => {
     const next = d.data() || S.cfg;

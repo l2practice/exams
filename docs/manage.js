@@ -1,6 +1,6 @@
 // Trang của tổ trưởng: Thống kê giảng viên trong tổ + Thêm ca thi mới.
 // Tổ trưởng (tt1/tt2/tt3) chỉ thấy và chỉ sửa được phần của tổ mình; quản trị (x) thấy cả 3 tổ. Luật Firestore cũng ép như vậy.
-import { doc, writeBatch, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, writeBatch, updateDoc, serverTimestamp, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { scriptUrl } from "./firebase-config.js";
 import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
@@ -113,10 +113,30 @@ export function statsHtml() {
 }
 
 // =====================================================================  Hoạt động: ai đăng ký / huỷ / đổi ca (Apps Script ghi, mới nhất trước)
+// Lượt truy cập app (chỉ quản trị / thư ký khoa): nút nhỏ ở trang Hoạt động, bấm mới tải
+const visits = { open: false, day: "", list: null, err: "" };
+function loadVisits() {
+  visits.list = null; visits.err = "";
+  getDocs(query(collection(db, "logins"), where("day", "==", visits.day)))
+    .then((qs) => { visits.list = qs.docs.map((d) => d.data()).sort((a, b) => (b.at?.toMillis?.() || 0) - (a.at?.toMillis?.() || 0)); S.render(); })
+    .catch((e) => { visits.err = "Chưa tải được (" + (e.code || e.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."; S.render(); });
+}
+function visitsHtml() {
+  if (!isFaculty() || !allScope()) return "";
+  const btn = `<button class="ghost mini visits-btn" data-visits title="Lượt truy cập app">${icon("eye")} Lượt truy cập</button>`;
+  if (!visits.open) return `<div class="row" style="justify-content:flex-end">${btn}</div>`;
+  const L = visits.list, ppl = L ? [...new Set(L.map((v) => v.email))].length : 0;
+  const tm = (v) => (v.at?.toDate ? v.at.toDate().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "");
+  return `<div class="card visits"><div class="card-h"><h2>${icon("eye")} Lượt truy cập</h2><button class="link" data-visits>Đóng</button></div>
+    <div class="toolbar"><label for="visitDay" style="margin:0"><b>Ngày</b></label><input class="field" type="date" id="visitDay" value="${esc(visits.day)}" style="max-width:200px"></div>
+    ${visits.err ? `<div class="err">${esc(visits.err)}</div>` : !L ? `<p class="muted">Đang tải…</p>` : `<p><b>${L.length}</b> lượt mở app · <b>${ppl}</b> người</p>
+      ${L.length ? `<div class="tbl-wrap"><table class="list"><thead><tr><th>Giờ</th><th>Giảng viên</th><th>Email</th></tr></thead><tbody>${L.map((v) => `<tr><td>${tm(v)}</td><td>${esc(v.name)}</td><td class="small">${esc(v.email)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Không có ai mở app trong ngày này.</p>`}`}</div>`;
+}
+
 export function newsHtml() {
   const tos = manageTos(), today = todayIso();
   const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (allScope() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
-  if (!items.length) return `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
+  if (!items.length) return visitsHtml() + `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
   const verb = { register: ["ok", "đã đăng ký"], cancel: ["bad", "đã huỷ"], exchange: ["warn", "đã đổi ca cho"] };
   const hm = (at) => at.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
   // Gom các thao tác liền nhau của cùng một người, cùng loại, cùng phút thành 1 dòng gọn; bấm vào mới bung chi tiết
@@ -137,7 +157,7 @@ export function newsHtml() {
     html += `<details class="news"><summary><span class="small">${hm(f.at)}</span><div>${what} <span class="small">· ${days.slice(0, 4).join(", ")}${days.length > 4 ? "…" : ""}</span></div></summary>
       <div class="news-d">${list.map((n) => `<div class="small">${f.byMgr || list.length > 1 ? `<b>${esc(n.who)}</b> · ` : ""}${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div>`).join("")}</div></details>`;
   }
-  return `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
+  return visitsHtml() + `<p class="small">Tổ trưởng không nhận email mỗi lần có thay đổi. 48 giờ trước hạn chót, nếu tổ còn ca thiếu người, hệ thống gửi một email nhắc.</p>${html}`;
 }
 
 function downloadCsv() {
@@ -618,6 +638,7 @@ async function applyScan() {
 /** Các thay đổi (change) trong trang; trả true nếu là của tổ trưởng. */
 export function manageChange(e) {
   const t = e.target;
+  if (t.id === "visitDay") { visits.day = t.value || todayIso(); loadVisits(); S.render(); return true; }
   if (t.id === "slotDot") { knSel.clear(); refreshAddList(); return true; }
   if (t.id === "newDotRemind") { $("newDotDlBox").hidden = $("newDotDeadline").hidden = t.checked; return true; }
   if (t.dataset && t.dataset.vd) { updateDoc(doc(db, "slots", t.dataset.vd), { vanDap: t.checked }).then(() => toast(t.checked ? "Đã đặt là ca vấn đáp: GV không tự đăng ký / huỷ, bạn phân công trên Bảng giảng viên." : "Đã bỏ đánh dấu vấn đáp.")).catch(() => { t.checked = !t.checked; toast("Không lưu được (đợt có thể đã đóng)."); }); return true; }
@@ -803,6 +824,7 @@ export function manageClick(e) {
     el.parentNode.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === el));
     return true;
   }
+  if (e.target.closest("[data-visits]")) { visits.open = !visits.open; if (visits.open) { visits.day ||= todayIso(); loadVisits(); } S.render(); return true; }
   if ((el = e.target.closest("[data-stattab]"))) { S.statTab = el.dataset.stattab; S.render(); return true; }
   if ((el = e.target.closest("[data-daysort]"))) { const k = el.dataset.daysort; S.daySort = { k, dir: S.daySort?.k === k ? -S.daySort.dir : k === "name" || k === "to" ? 1 : -1 }; S.render(); return true; }
   if ((el = e.target.closest("[data-gvsort]"))) { const k = el.dataset.gvsort; S.gvSort = { k, dir: S.gvSort?.k === k ? -S.gvSort.dir : k === "name" || k === "to" ? 1 : -1 }; S.render(); return true; }

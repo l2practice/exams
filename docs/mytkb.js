@@ -1,5 +1,5 @@
 // Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca gác thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
-import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT } from "./core.js";
+import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, khoaTxt, nganhTxt, coSoTxt, fmtLong } from "./core.js";
 import { THU, thuOf } from "./tkb.js";
 
 // Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
@@ -26,7 +26,8 @@ export function sessionsOf(t) {
 export const tietOf = (rows) => rows.reduce((a, t) => a + tietCount(t) * sessionsOf(t), 0);
 
 /** Mọi việc trong một ngày: buổi dạy, ghi nhận đổi lịch, ca gác thi. src: nguồn dữ liệu (của tôi hoặc của tổ). */
-const mine = () => ({ tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], team: false });
+let showDay = true, showThi = true;                        // 2 ô tick ở trang Lịch dạy + gác thi (mặc định xem cả hai)
+const mine = () => ({ tkb: showDay ? S.tkbMine || [] : [], changes: S.changesMine || [], regs: showThi ? S.myYear || [] : [], team: false });
 function dayItems(iso, src = mine()) {
   const teach = src.tkb.filter((t) => active(t, iso)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
     .map((t) => ({ k: "day", t, team: src.team, ch: src.changes.filter((c) => (!src.team || c.email === t.email) && c.ngay <= iso && iso <= (c.denNgay || c.ngay) && c.hocPhan === t.hocPhan && c.lop === t.lop) }));
@@ -36,10 +37,31 @@ function dayItems(iso, src = mine()) {
 const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
 const itemHtml = (x, small) => x.k === "thi"
-  ? `<div class="ev ev-thi"><b>Gác thi · Ca ${x.r.ca}</b>${small ? "" : ` <span class="small">${caInfo(x.r.ca).start}</span>`}</div>`
+  ? thiHtml(x.r, small)
   : `<div class="ev${x.ch.some((c) => c.type === "NGHI") ? " ev-off" : ""}">${x.team ? `<div class="ev-gv">${esc(small ? lastName(x.t.name) : x.t.name)}</div>` : ""}<b>${esc(x.t.hocPhan)}</b>${small ? ` <span class="small">T${esc(x.t.tiet)}</span>` : `
       <div class="small">Tiết ${esc(x.t.tiet)}${tietTime(x.t.tiet) ? ` (${tietTime(x.t.tiet)})` : ""} · ${esc(x.t.lop)}${x.t.phong ? ` · P. ${esc(x.t.phong)}` : ""}</div>`}
       ${x.ch.map((c) => `<div class="ev-ch">${esc(CH[c.type] || c.type)}${c.chiTiet && !small ? `: ${esc(c.chiTiet)}` : ""}</div>`).join("")}</div>`;
+
+/** Ô gác thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
+function thiHtml(r, small) {
+  const s = findSlot(r.slotId), cs = s && Number(s.coSo) ? `CS${s.coSo}` : "";
+  return small ? `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Thi · Ca ${r.ca}</b>${cs ? ` <span class="small">${cs}</span>` : ""}</button>`
+    : `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><b>Gác thi · Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>
+      ${s ? `<div class="small">${esc(nganhTxt(s))}${cs ? ` · <b>Cơ sở ${s.coSo}</b>` : ""}</div>` : ""}</button>`;
+}
+/** Chi tiết ca gác: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa gác cùng ngày. */
+function thiDetail(id) {
+  const r = (S.myYear || []).find((x) => x.id === id); if (!r) return;
+  const s = findSlot(r.slotId), ci = caInfo(r.ca), min = S.cfg.minCa || 20;
+  const mineSorted = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), k = Number(S.me.prior || 0) + mineSorted.findIndex((x) => x.id === id) + 1;
+  const nameOf = (e) => S.roster.find((x) => x.email === e)?.name || e;
+  const sameDay = Object.values(S.regsBy).flat().filter((x) => x.date === r.date), byCa = {};
+  sameDay.forEach((x) => (byCa[x.ca] ||= []).push(x.email === S.me.email ? "Tôi" : nameOf(x.email)));
+  const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
+  ask({ title: `Gác thi · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đã hiểu", cancel: "Đóng",
+    rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Đợt", dot],
+      ...Object.keys(byCa).sort().map((ca) => [`GV gác ca ${ca} (${byCa[ca].length})`, byCa[ca].sort((a, b) => a.localeCompare(b, "vi")).join(", ")])] });
+}
 
 let view = "week", anchor = "", teamGv = "";
 
@@ -78,8 +100,9 @@ function listHtml(rows) {
 
 export function myTkbHtml() {
   const n = (S.tkbMine || []).length;
-  return `<div class="card"><h2>Lịch dạy</h2>
+  return `<div class="card"><h2>Lịch dạy + gác thi</h2>
     <p class="small">Theo thời khoá biểu tổ trưởng / khoa đã nhập (${n} buổi mỗi tuần), kèm ca gác thi và các lần bạn ghi đổi lịch. Giờ học tính theo tiết: tiết 1 bắt đầu ${TIET[1]}, tiết 6 bắt đầu ${TIET[6]}.</p>
+    <div class="cal-show"><label class="check"><input type="checkbox" id="calDay" ${showDay ? "checked" : ""}> Lịch dạy</label><label class="check"><input type="checkbox" id="calThi" ${showThi ? "checked" : ""}> Lịch gác thi</label></div>
     ${n || (S.myYear || []).length ? calHtml(mine(), ["week", "month"]) : `<p class="muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</p>`}</div>
     <div class="card"><h2>Đưa vào lịch điện thoại / Google Calendar</h2>
       <p class="small">Tải file lịch (.ics) gồm các buổi dạy lặp hằng tuần và các ca gác thi sắp tới.</p>
@@ -99,7 +122,11 @@ export function teamTkbHtml() {
     <div class="toolbar"><label for="teamGv" style="margin:0"><b>Giảng viên</b></label><select class="sel" id="teamGv"><option value="">Tất cả (${gvs.length})</option>${gvs.map(([e, n]) => `<option value="${esc(e)}" ${e === teamGv ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
     ${all.length ? calHtml(src, ["list", "week", "month"]) : `<p class="muted">Chưa có thời khoá biểu. Nhập ở trang <b>Tạo TKB</b>.</p>`}</div>`;
 }
-export function teamTkbChange(e) { if (e.target.id !== "teamGv") return false; teamGv = e.target.value; S.render(); return true; }
+export function teamTkbChange(e) {
+  if (e.target.id === "calDay") { showDay = e.target.checked; S.render(); return true; }
+  if (e.target.id === "calThi") { showThi = e.target.checked; S.render(); return true; }
+  if (e.target.id !== "teamGv") return false; teamGv = e.target.value; S.render(); return true;
+}
 
 // ---- .ics: giờ Việt Nam = UTC+7, không đổi giờ mùa hè, nên ghi giờ UTC cho đơn giản
 const utc = (iso, hm) => { const [y, m, d] = iso.split("-").map(Number), [h, mm] = hm.split(":").map(Number); return new Date(Date.UTC(y, m - 1, d, h - 7, mm)).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z"; };
@@ -134,6 +161,7 @@ export function myTkbClick(e) {
     else { const d = new Date(anchor + "T00:00:00"); d.setDate(1); d.setMonth(d.getMonth() + n); anchor = isoOf(d); }
     S.render(); return true;
   }
+  if ((el = e.target.closest("[data-thi]"))) { thiDetail(el.dataset.thi); return true; }
   if ((el = e.target.closest("[data-calv]"))) { view = el.dataset.calv; S.render(); return true; }
   if (e.target.closest("#calIcs")) {
     const a = document.createElement("a");
