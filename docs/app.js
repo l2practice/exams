@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, isFaculty, statusOf, roleLabel, dualRole, allScope } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, trackInput, trackBusy } from "./changes.js";
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
@@ -160,7 +160,6 @@ $("btnPwNow").onclick = () => go("settings");
 $("btnSetClose").onclick = () => go(isFaculty() ? "ad:home" : isManager() ? "mg:stats" : "me:overview");
 
 const initials = (n) => String(n || "?").trim().split(/\s+/).slice(-2).map((w) => w[0] || "").join("").toUpperCase();
-const scopeText = () => (allScope() ? "Phạm vi: cả 3 tổ" : "Phạm vi: tổ mình");
 
 function navHtml() {
   const on = (k, sc) => S.route === k && (!sc || !dualRole() || (sc === "all") === (S.scope === "all"));   // quản trị kiêm tổ trưởng: cùng trang, khác vùng
@@ -171,23 +170,35 @@ function navHtml() {
   // Quản trị riêng (trưởng khoa): Quản trị khoa · Cá nhân. Thư ký: Quản lý cả 3 tổ. Tổ trưởng: Quản lý tổ.
   // Quản trị / thư ký khoa: vùng "Quản trị khoa" (cả 3 tổ); kiêm tổ trưởng thì thêm vùng "Quản lý Tổ"; ai cũng có vùng "Cá nhân".
   // Trong mỗi vùng: phần dạy (thống kê, TKB, lịch dạy, đổi lịch) trước, phần thi (ra đề, ca thi, hoạt động) sau.
-  let n = 0;
-  const head = (t, ic) => (n++ ? `<div class="nav-sep d-only"></div>` : "") + `<div class="nav-group d-only">${icon(ic)}${esc(t)}</div>`;
-  const sub = (t) => `<div class="nav-lbl d-only">${esc(t)}</div>`;
+  const sub = (t) => `<div class="nav-lbl">${esc(t)}</div>`;
   const ALL_LBL = { "mg:tkb": "Tạo TKB", "mg:team": "Lịch dạy cả khoa" };   // vùng cả khoa
-  const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in d-only", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
-  let h = "";
-  if (isFaculty()) h += head("Quản trị khoa", "overview") + full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true);
-  if (dualRole()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST], "to");
-  else if (isManager() && !isFaculty()) h += head("Quản lý Tổ", "users") + mg(["mg:home", ...MG_LIST]);
-  if (isManager()) h += head("Cá nhân", "home");
-  h += full("me:overview", isManager() ? "nav-in" : "");
-  if (S.me.to) h += sub("Giảng dạy") + full("me:tkb", "nav-in");
-  h += full("me:changes", "nav-in");
-  h += sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in d-only") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không gác thi
-  h += `<div class="nav-sep d-only"></div>` + full("settings") + `<button class="nav-item d-only" data-logout>${icon("logout")}<span>Thoát</span></button>`;
-  return h;
+  const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
+  const personal = full("me:overview", "nav-in") + (S.me.to ? sub("Giảng dạy") + full("me:tkb", "nav-in") : "") + full("me:changes", "nav-in")
+    + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không gác thi
+  // Mỗi vùng là một nhóm thu gọn; nhóm đang xem tự mở
+  const areas = [];
+  if (isFaculty()) areas.push(["khoa", "Quản trị khoa", "overview", full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true)]);
+  if (dualRole() || (isManager() && !isFaculty())) areas.push(["to", "Quản trị tổ", "users", mg(["mg:home", ...MG_LIST], dualRole() ? "to" : "")]);
+  const foot = `<div class="nav-foot">${full("settings")}<button class="nav-item" data-logout>${icon("logout")}<span>Thoát</span></button></div>`;
+  if (!areas.length) return personal + foot;
+  areas.push(["me", "Cá nhân", "home", personal]);
+  const cur = curArea();
+  if (cur !== lastArea) { navOpenSet.add(cur); lastArea = cur; }
+  return areas.map(([k, t, ic, body]) => `<details class="nav-area" data-area="${k}" ${navOpenSet.has(k) ? "open" : ""}><summary>${icon(ic)}<span>${esc(t)}</span>${icon("chevron")}</summary><div class="nav-body">${body}</div></details>`).join("") + foot;
 }
+const navOpenSet = new Set();
+let lastArea = "";
+/** Vùng của trang đang xem: khoa / tổ / cá nhân. */
+function curArea() {
+  if (S.route === "ad:home") return "khoa";
+  if (S.route.startsWith("mg:")) return dualRole() ? (S.scope === "all" ? "khoa" : "to") : isFaculty() ? "khoa" : "to";
+  return S.route === "settings" ? "" : "me";
+}
+document.addEventListener("toggle", (e) => {
+  const a = e.target.dataset?.area; if (!a) return;
+  if (e.target.open) navOpenSet.add(a); else navOpenSet.delete(a);
+}, true);
+
 
 function render() {
   if (!S.me || !S.cfg || $("app").hidden) return;
@@ -197,13 +208,16 @@ function render() {
   const r = ROUTES[S.route];
 
   $("awNav").innerHTML = navHtml();
+  const area = curArea();
+  $("awCrumb").textContent = S.route === "settings" ? "Cài đặt" : area === "khoa" ? "Quản trị khoa" : area === "to" ? "Quản trị tổ" : "Không gian giảng viên";
   $("qBox").hidden = !mgr; if (mgr) initSearch();
   $("awPageTitle").textContent = S.route === "mg:team" && allScope() ? "Lịch dạy cả khoa" : r.title;
-  $("awSub").textContent = !S.route.startsWith("mg:") ? "" : dualRole() ? (allScope() ? "Quản trị khoa · cả 3 tổ" : `Quản lý Tổ ${TO_LABEL[S.me.leadTo] || ""} · chỉ GV trong tổ`) : `${roleLabel()} · ${scopeText()}`;
-  $("awYearBadge").textContent = S.cfg.namHoc ? `Năm học ${S.cfg.namHoc}` : "";
+  const chip = area === "khoa" ? "Cả 3 tổ" : area === "to" ? `Tổ ${TO_LABEL[manageTos()[0]] || ""}` : "";
+  $("awSub").textContent = chip; $("awSubWrap").hidden = !chip;
+  $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
-  $("awUserRole").textContent = roleLabel();
+  $("awUserRole").textContent = $("awUserRole2").textContent = roleLabel();
   $("pwBanner").hidden = !S.me.pwTemp || S.route === "settings";
   $("settings").hidden = S.route !== "settings";
   $("yearEndPanel").hidden = !(S.route === "settings" && S.me.admin);

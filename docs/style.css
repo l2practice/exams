@@ -634,3 +634,79 @@ button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap
 .vd-tag{display:inline-block;background:#fef3c7;color:#92400e;border-radius:6px;padding:0 6px;font-size:.78rem;font-weight:700}
 .mon-in{min-height:40px;padding:6px 8px;min-width:120px}
 .aw-od:has(.aw-od-x) h2{padding:0 40px}
+
+/*───────────────────────────────────────────────────
+  Giao diện v2 (theo bộ mockup): sidebar trắng, nhóm thu gọn,
+  breadcrumb, tiêu đề trang lớn, thẻ phẳng, nút đặc / nút viền.
+  Giữ bảng màu xanh ngọc và trang đăng nhập cũ.
+───────────────────────────────────────────────────*/
+.shell{background:var(--bg)}
+.side{background:#fff;border-right:1px solid var(--line);padding:18px 14px 14px;gap:6px}
+.brand{padding:2px 6px 16px;gap:10px}
+.brand-t{font-size:.98rem;font-weight:700;color:var(--nv)}
+.brand-t small{font-size:.66rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);opacity:1}
+.brand-mark.sm{width:32px;height:32px;border-radius:10px}
+.side nav{flex:1;gap:2px}
+.nav-item{min-height:42px;padding:8px 12px;border-radius:10px;color:var(--ink-2);font-size:.93rem;gap:11px}
+.nav-item svg{width:19px;height:19px}
+.nav-item:hover{background:var(--soft);color:var(--nv);box-shadow:none}
+.nav-item.active,.nav-item.active:hover{background:var(--p-lt);color:var(--p-hv);font-weight:700;box-shadow:none}
+.nav-in{min-height:40px}
+.nav-lbl{display:block;padding:12px 12px 4px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.nav-area{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:8px}
+.nav-area[open]{background:var(--soft)}
+.nav-area summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;font-weight:700;font-size:.92rem;color:var(--nv);cursor:pointer;border-radius:14px}
+.nav-area summary::-webkit-details-marker{display:none}
+.nav-area summary svg{width:18px;height:18px;flex:0 0 auto}
+.nav-area summary span{flex:1}
+.nav-area summary svg:last-child{transform:rotate(-90deg);transition:transform .15s;color:var(--ink-3)}
+.nav-area[open] summary svg:last-child{transform:none}
+.nav-body{padding:0 6px 6px}
+.nav-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line-2)}
+.topbar{min-height:72px;padding:12px 32px;gap:18px}
+.crumb{display:flex;align-items:center;gap:10px;font-size:.88rem;color:var(--ink-3);white-space:nowrap}
+.crumb b{color:var(--nv);font-weight:700}
+.crumb-sep{opacity:.6}
+.m-brand{display:none;align-items:center;gap:8px;font-size:.95rem;color:var(--nv);flex:1;min-width:0}
+.year-top{display:inline-flex;align-items:center;gap:7px;font-size:.86rem;color:var(--ink-2);white-space:nowrap;padding-right:18px;border-right:1px solid var(--line)}
+.year-top svg{width:16px;height:16px}
+.year-top:empty{display:none}
+.qsearch{margin-left:auto}
+.avatar{background:var(--p-lt);color:var(--p-hv)}
+.uname{display:flex;flex-direction:column;line-height:1.25;text-align:left}
+.uname b{font-size:.9rem}
+.uname small{font-size:.75rem;color:var(--ink-3);font-weight:500}
+.content{padding:30px 40px 48px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+.page-head h1{font-size:2.15rem;font-weight:800;letter-spacing:-.025em;color:var(--nv);line-height:1.15}
+.page-head .topsub{margin-top:8px}
+.scope-chip{display:inline-flex;align-items:center;background:var(--p-lt);color:var(--p-hv);border-radius:8px;padding:4px 10px;font-size:.8rem;font-weight:700}
+/* thẻ, bảng: phẳng, viền mảnh */
+.card,.kpi{border-radius:16px;box-shadow:none}
+table.list th{background:var(--soft);color:var(--ink-3);font-size:.8rem;padding:12px 16px}
+table.list td{padding:14px 16px}
+/* nút: chính = đặc xanh đậm; phụ = nền trắng có viền */
+button{border-radius:10px;background:#fff;border:1px solid var(--line);color:var(--nv)}
+button:hover{background:var(--soft);color:var(--nv)}
+button.primary{background:var(--nv-2);border-color:var(--nv-2);color:#fff}
+button.primary:hover{background:var(--nv);border-color:var(--nv);box-shadow:none;transform:none}
+button.danger{border-color:#F3CFCF}
+button.link,button.ghost,.nav-item,.nav-area summary,.user,.seg button,.aw-od-foot #askNo{border-color:transparent}
+button.link,button.ghost{background:transparent}
+.seg{background:var(--soft);border-color:var(--line-2);border-radius:10px}
+.seg button.on{background:#fff;color:var(--nv);box-shadow:0 1px 3px rgba(20,63,58,.12)}
+.user{background:transparent}
+@media(max-width:860px){
+  .menu-btn{border:1px solid var(--line);background:#fff}
+  .m-brand{display:flex}
+  .crumb,.year-top{display:none}
+  .topbar{min-height:60px;padding:10px 14px}
+  .uname{display:none}
+  .content{padding:18px 14px 40px}
+  .page-head{margin-bottom:14px}
+  .page-head h1{font-size:1.65rem}
+}
+.shell{grid-template-columns:262px minmax(0,1fr)}
+.crumb{margin-right:auto}
+.qsearch{margin-left:0;max-width:340px}
+@media(max-width:860px){.shell{grid-template-columns:minmax(0,1fr)}.qsearch{max-width:none}}
