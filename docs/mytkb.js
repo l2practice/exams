@@ -55,12 +55,12 @@ function thiDetail(id) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca), min = S.cfg.minCa || 20;
   const mineSorted = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), k = Number(S.me.prior || 0) + mineSorted.findIndex((x) => x.id === id) + 1;
   const nameOf = (e) => S.roster.find((x) => x.email === e)?.name || e;
-  const sameDay = Object.values(S.regsBy).flat().filter((x) => x.date === r.date), byCa = {};
-  sameDay.forEach((x) => (byCa[x.ca] ||= []).push(x.email === S.me.email ? "Tôi" : nameOf(x.email)));
+  const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
+    .map((x) => nameOf(x.email)).sort((a, b) => a.localeCompare(b, "vi"));
   const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
   ask({ title: `Gác thi · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đã hiểu", cancel: "Đóng",
-    rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Đợt", dot],
-      ...Object.keys(byCa).sort().map((ca) => [`GV gác ca ${ca} (${byCa[ca].length})`, byCa[ca].sort((a, b) => a.localeCompare(b, "vi")).join(", ")])] });
+    rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Đợt", dot]],
+    chips: same.length ? { label: `Gác cùng ca ${r.ca} (${same.length})`, names: same } : null });
 }
 
 let view = "week", anchor = "", teamGv = "";

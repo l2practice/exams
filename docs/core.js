@@ -124,7 +124,7 @@ export const chipsHtml = (items, cur, attr) =>
  * Hộp thoại xác nhận (thay cho confirm() mặc định của trình duyệt): chữ lớn, nút to, hiện rõ từng thông tin.
  * rows = [[nhãn, giá trị]]. Trả Promise<boolean>. Esc hoặc bấm nền = không đồng ý.
  */
-export function ask({ title, rows = [], text = "", warn = "", ok = "Đồng ý", cancel = "Không", danger = false, ic = "tasks", confirmText = "" }) {
+export function ask({ title, rows = [], text = "", warn = "", ok = "Đồng ý", cancel = "Không", danger = false, ic = "tasks", confirmText = "", chips = null }) {
   return new Promise((resolve) => {
     const bg = document.createElement("div");
     bg.className = "aw-od-bg";
@@ -133,6 +133,7 @@ export function ask({ title, rows = [], text = "", warn = "", ok = "Đồng ý",
       <h2 id="askT">${esc(title)}</h2>
       ${text ? `<p class="aw-od-sub">${esc(text)}</p>` : ""}
       ${rows.length ? `<dl class="aw-od-rows">${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+      ${chips ? `<div class="aw-od-chips"><b>${esc(chips.label)}</b><div>${chips.names.map((n) => `<span class="nchip">${esc(n)}</span>`).join("")}</div></div>` : ""}
       ${warn ? `<div class="aw-od-warn"><b>⚠ Lưu ý</b><br>${esc(warn)}</div>` : ""}
       ${confirmText ? `<label for="askType" class="aw-od-type">Gõ <b>${esc(confirmText)}</b> để xác nhận</label><input id="askType" class="field" autocomplete="off" autocapitalize="off" spellcheck="false">` : ""}
       <div class="aw-od-foot"><button type="button" id="askNo">${esc(cancel)}</button><button type="button" id="askOk" class="${danger ? "danger" : "primary"}">${esc(ok)}</button></div>

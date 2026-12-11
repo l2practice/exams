@@ -618,3 +618,10 @@ button.mini{padding:4px 10px;font-size:.85rem;min-height:0}
 .visits-btn{gap:6px}.visits-btn svg{width:16px;height:16px}.visits h2 svg{width:20px;height:20px;vertical-align:-3px}
 button.ev{display:block;width:100%;text-align:left;font:inherit;color:inherit;border-top:0;border-right:0;border-bottom:0;cursor:pointer;min-height:0}
 button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap:wrap;margin:6px 0 10px}
+
+.aw-od{max-height:calc(100dvh - 32px);overflow-y:auto}
+.aw-od-chips{margin-top:12px;text-align:left}
+.aw-od-chips b{font-size:.85rem;color:var(--ink-3);font-weight:600}
+.aw-od-chips div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.nchip{background:var(--p-lt,#e3f3ef);border-radius:999px;padding:3px 10px;font-size:.88rem;white-space:nowrap}
+@media (max-width:700px){.aw-od{padding:18px 16px 14px}.aw-od-ic{display:none}}
