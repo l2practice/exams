@@ -768,3 +768,53 @@ button.link,button.ghost{background:transparent}
   body.gv-tabs #toast{bottom:90px}
 }
 @media(max-width:860px){.tabbar button{font-size:.68rem;padding:6px 0;letter-spacing:-.01em}body.gv-tabs .tabbar{gap:0;padding-left:2px;padding-right:2px}}
+
+/* Tổng quan GV (theo mockup) */
+.page-date{color:var(--ink-3);font-size:.92rem;margin-top:6px}
+.page-date::first-letter{text-transform:uppercase}
+#pageActs button{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 20px}
+#pageActs svg{width:18px;height:18px}
+.ov-hero{display:flex;align-items:center;gap:22px;background:var(--nv-2);color:#fff;border-radius:18px;padding:22px 24px;margin-bottom:16px}
+.ov-date{flex:0 0 auto;width:104px;height:96px;border-radius:14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ov-date b{font-size:2.3rem;line-height:1}
+.ov-date span{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;opacity:.85;margin-top:6px}
+.ov-hero-main{flex:1;min-width:0}
+.ov-k{font-size:.8rem;opacity:.8}
+.ov-hero h2{font-size:1.55rem;margin:4px 0 10px;color:#fff}
+.ov-meta{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:.9rem;opacity:.92}
+.ov-meta span{display:inline-flex;align-items:center;gap:6px}
+.ov-meta svg{width:16px;height:16px}
+.ov-hero-btn{background:var(--p-lt);color:var(--nv);border:0;display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
+.ov-hero-btn:hover{background:#fff}
+.ov-hero-btn svg{width:18px;height:18px}
+.ov-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ov-bottom{grid-template-columns:1.2fr 1fr}
+.ov-card h2,.card-h h2{display:flex;align-items:center;gap:10px}
+.ov-ic{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--p-lt);color:var(--p-hv);flex:0 0 auto}
+.ov-ic svg{width:18px;height:18px}
+.ov-big{margin:6px 0 10px;color:var(--ink-2)}
+.ov-big b{font-size:2.1rem;color:var(--nv);margin-right:2px}
+.bar.teach span{background:var(--info)}
+.bar.stack{display:flex;overflow:hidden}
+.bar.stack span{border-radius:0}
+.bar.stack .s1{background:var(--p)}.bar.stack .s2{background:#8FD0C3}
+.ov-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px}
+.ov-legend i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-left:6px}
+.ov-legend i:first-child{margin-left:0}
+.ov-legend .s1{background:var(--p)}.ov-legend .s2{background:#8FD0C3}.ov-legend .s3{background:var(--line)}
+.ov-row{display:flex;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--line-2)}
+.ov-d{width:70px;flex:0 0 auto;display:flex;flex-direction:column}
+.ov-d b{font-size:.95rem}.ov-d span,.ov-t span{font-size:.78rem;color:var(--ink-3)}
+.ov-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.ov-t b{font-size:.95rem}
+.ov-dot{display:flex;align-items:center;gap:12px;padding:14px;margin-top:12px;border:1px solid #CFE9E2;background:#ECF7F3;border-radius:12px}
+.ov-go{margin-top:10px;font-size:1rem}
+@media(max-width:860px){
+  .page-head{flex-wrap:wrap}
+  #pageActs{width:100%}#pageActs button{width:100%;justify-content:center}
+  .ov-hero{flex-wrap:wrap;gap:14px;padding:18px}
+  .ov-date{width:72px;height:72px}.ov-date b{font-size:1.8rem}
+  .ov-hero h2{font-size:1.25rem}
+  .ov-hero-btn{width:100%;justify-content:center}
+  .ov-two,.ov-bottom{grid-template-columns:1fr;gap:0}
+}

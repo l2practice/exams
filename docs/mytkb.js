@@ -34,6 +34,20 @@ function dayItems(iso, src = mine()) {
   const exams = src.regs.filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
   return [...teach, ...exams];
 }
+/** n mục sắp tới (dạy + gác thi) trong 21 ngày, cho trang Tổng quan. */
+export function upcomingItems(n) {
+  const src = { tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], team: false }, out = [];
+  for (let i = 0, d = todayIso(); i < 21 && out.length < n; i++, d = addDays(d, 1)) {
+    for (const x of dayItems(d, src)) {
+      if (x.k === "thi") { const s = findSlot(x.r.slotId), ci = caInfo(x.r.ca);
+        out.push({ date: d, kind: "thi", title: s?.mon || `Gác thi ca ${x.r.ca}`, time: ci.start, ca: x.r.ca, arrive: ci.arrive, where: s ? coSoTxt(s) : "", sub: s ? `${khoaTxt(s)} · ${nganhTxt(s)}` : "", vanDap: !!s?.vanDap, id: x.r.id });
+      } else if (!x.ch.some((c) => c.type === "NGHI")) {
+        out.push({ date: d, kind: "day", title: x.t.hocPhan, time: tietTime(x.t.tiet) || `Tiết ${x.t.tiet}`, tiet: x.t.tiet, where: x.t.phong ? `Phòng ${x.t.phong}` : "", sub: x.t.lop || "" });
+      }
+    }
+  }
+  return out.slice(0, n);
+}
 const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
 const itemHtml = (x, small) => x.k === "thi"

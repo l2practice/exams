@@ -220,6 +220,9 @@ function render() {
   $("awPageTitle").textContent = S.route === "mg:team" && allScope() ? "Lịch dạy cả khoa" : r.title;
   const chip = area === "khoa" ? "Cả 3 tổ" : area === "to" ? `Tổ ${TO_LABEL[manageTos()[0]] || ""}` : "";
   $("awSub").textContent = chip; $("awSubWrap").hidden = !chip;
+  const ov = S.route === "me:overview";
+  $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>` : "";
   $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;

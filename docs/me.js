@@ -4,7 +4,7 @@ import {
   statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, coSoTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
 } from "./core.js";
 import { icon } from "./icons.js";
-import { tietOf, TIET_CHUAN } from "./mytkb.js";
+import { tietOf, TIET_CHUAN, upcomingItems } from "./mytkb.js";
 import { scriptUrl } from "./firebase-config.js";
 
 const dotOf = (s) => S.dots.find((d) => d.id === s.dotId);
@@ -44,44 +44,36 @@ function reason(s, cnts) {
 // =====================================================================  Tổng quan
 export function overviewHtml() {
   const min = S.cfg.minCa || 20, prior = Number(S.me.prior || 0), today = todayIso();
-  const regs = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
-  const past = regs.filter((r) => r.date < today).length, upcoming = regs.filter((r) => r.date >= today);
-  const done = prior + past, total = prior + regs.length, short = Math.max(0, min - total);
-  const pct = Math.min(100, Math.round((done / min) * 100)), C = 2 * Math.PI * 54;
-  const items = upcoming.slice(0, 3).map((r) => {
-    const s = findSlot(r.slotId);
-    return `<div class="uitem"><span class="uic">${icon("calendar")}</span><div><b>${esc(dayLabel(r.date))} – Ca ${r.ca}</b>
-      <div class="small">${s ? `${esc(slotWho(s))}${s.mon ? ` – ${esc(s.mon)}` : ""}` : ""} · ${caInfo(r.ca).start}${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}</div></div></div>`;
-  }).join("");
-  const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  return `<div class="greet"><h2>Xin chào, <b>${esc(S.me.name || S.me.email)}</b></h2>
-      <p>${esc(roleLabel())}</p></div>
-    ${teachHtml()}
-    <h2 class="sec-h">Coi thi</h2>
-    <div class="kpis4">${kpi("violet", "calendar", min, "Tổng số ca (định mức)")}${kpi("green", "checkCircle", done, "Đã gác")}${kpi("blue", "calendarCheck", upcoming.length, "Sắp tới")}${kpi("orange", "hourglass", short, "Còn thiếu")}</div>
-    <div class="dash">
-      <div class="card ringcard">
-        <div class="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="54" fill="none" style="stroke:var(--p-lt)" stroke-width="12"/>
-          <circle cx="66" cy="66" r="54" fill="none" style="stroke:${done >= min ? "var(--ok)" : "var(--p)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct / 100)).toFixed(1)}"/></svg>
-          <div class="t"><div><b>${done}/${min}</b><span>ca</span></div></div></div>
-        <div><h2>Tiến độ gác thi</h2><p class="small" style="margin:4px 0">Đã hoàn thành ${pct}%</p>
-          <p style="margin:6px 0 0">${short ? `Còn thiếu <b>${short}</b> ca để đủ định mức.` : "Đã đủ định mức, cảm ơn thầy/cô."}</p>
-          ${prior ? `<p class="small" style="margin:6px 0 0">Gồm ${prior} ca trước khi dùng app.</p>` : ""}</div>
-      </div>
-      <div class="card"><div class="card-h"><h2>Ca sắp tới của bạn</h2><button class="link" data-go="me:mine">Xem tất cả</button></div>
-        ${items || `<p class="muted">Chưa có ca nào sắp tới.</p>`}</div>
-    </div>`;
-}
-
-/** Tổng quan giảng dạy: tổng tiết theo TKB, tiết chuẩn và phần thừa giờ. */
-function teachHtml() {
-  if (!S.me.to) return "";
-  const list = S.tkbMine || [], tiet = tietOf(list), chuan = TIET_CHUAN(), thua = Math.max(0, tiet - chuan), pct = Math.min(100, Math.round((tiet / chuan) * 100));
-  return `<h2 class="sec-h">Giảng dạy</h2>
-    <div class="card"><div class="card-h"><h2>${tiet} / ${chuan} tiết chuẩn</h2><button class="link" data-go="me:tkb">Xem lịch dạy</button></div>
-      <div class="bar"><span style="width:${pct}%"></span></div>
-      <p style="margin:8px 0 0">${!list.length ? "Chưa có thời khoá biểu của bạn." : thua ? `Thừa giờ: <b>${thua} tiết</b>.` : `Còn <b>${chuan - tiet}</b> tiết nữa để đủ chuẩn.`}</p>
-      <p class="small" style="margin:4px 0 0">${list.length} buổi mỗi tuần</p></div>`;
+  const regs = S.myYear || [], up = regs.filter((r) => r.date >= today).length, done = prior + regs.length - up;
+  const short = Math.max(0, min - done - up), w = (v) => Math.min(100, (v / min) * 100).toFixed(1);
+  const items = upcomingItems(5), next = items[0];
+  const DOW = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"], dowName = (iso) => DOW[new Date(iso + "T00:00:00").getDay()];
+  const hero = next ? `<div class="ov-hero">
+      <div class="ov-date"><b>${Number(next.date.slice(8))}</b><span>Tháng ${Number(next.date.slice(5, 7))}</span></div>
+      <div class="ov-hero-main"><div class="ov-k">Lịch gần nhất · ${next.date === today ? "Hôm nay" : dowName(next.date)}</div>
+        <h2>${next.kind === "thi" ? `Coi thi${next.vanDap ? " vấn đáp" : ""}${next.title.startsWith("Gác thi") ? "" : ` môn ${esc(next.title)}`}` : esc(next.title)}</h2>
+        <div class="ov-meta">${next.kind === "thi"
+          ? `<span>${icon("clock")} Ca ${next.ca} · ${next.time}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}<span>${icon("calendar")} Có mặt lúc ${next.arrive}</span>`
+          : `<span>${icon("clock")} ${esc(next.time)}</span><span>${icon("users")} ${esc(next.sub)}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}`}</div></div>
+      <button class="ov-hero-btn" data-go="me:tkb">${icon("calendar")} Xem lịch cá nhân</button></div>` : "";
+  const list = S.tkbMine || [], tiet = tietOf(list), chuan = TIET_CHUAN(), thua = Math.max(0, tiet - chuan);
+  const teach = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendar")}</span>Giảng dạy</h2><button class="link" data-go="me:tkb">Xem lịch ›</button></div>
+      <div class="ov-big"><b>${tiet}</b> / ${chuan} tiết chuẩn</div>
+      <div class="bar teach"><span style="width:${Math.min(100, (tiet / chuan) * 100).toFixed(1)}%"></span></div>
+      <p class="small">${!list.length ? "Chưa có thời khoá biểu" : thua ? `Thừa ${thua} tiết` : `Còn ${chuan - tiet} tiết để đủ chuẩn`} · ${list.length} buổi mỗi tuần</p></div>` : "";
+  const exam = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendarCheck")}</span>Chỉ tiêu coi thi</h2><button class="link" data-go="me:mine">Xem thống kê ›</button></div>
+      <div class="ov-big"><b>${done}</b> / ${min} ca theo định mức</div>
+      <div class="bar stack"><span class="s1" style="width:${w(done)}%"></span><span class="s2" style="width:${w(up)}%"></span></div>
+      <p class="small ov-legend"><i class="s1"></i>${done} đã gác <i class="s2"></i>${up} sắp tới <i class="s3"></i>${short} còn thiếu</p></div>` : "";
+  const rows = items.map((x) => `<div class="ov-row"><div class="ov-d"><b>${dmOf(x.date)}</b><span>${dowName(x.date)}</span></div>
+      <div class="ov-t"><b>${esc(x.title)}</b><span>${esc(x.kind === "thi" ? [x.time, x.where].filter(Boolean).join(" · ") : [x.time, x.where || x.sub].filter(Boolean).join(" · "))}</span></div>
+      <span class="pill ${x.kind === "thi" ? (x.vanDap ? "warn" : "ok") : "info"}">${x.kind === "thi" ? (x.vanDap ? "Vấn đáp" : "Coi thi") : "Giảng dạy"}</span></div>`).join("");
+  const dots = S.dots.filter((d) => isRegOpen(d)).sort((a, b) => (b.order || 0) - (a.order || 0));
+  const dotBox = S.me.to ? `<div class="card"><h2>Đợt thi đang nhận đăng ký</h2>
+      ${dots.map((d) => `<div class="ov-dot"><span class="ov-ic">${icon("clock")}</span><div><b>${esc(d.name)}</b><div class="small">${d.deadline ? `Hạn đăng ký ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }))}` : "Đang mở"}</div></div></div>`).join("") || `<p class="muted">Chưa có đợt nào đang mở.</p>`}
+      ${dots.length ? `<button class="link ov-go" data-go="me:register">→ Xem ca còn chỗ</button>` : ""}</div>` : "";
+  return `${hero}${teach || exam ? `<div class="ov-two">${teach}${exam}</div>` : ""}
+    <div class="ov-two ov-bottom"><div class="card"><div class="card-h"><h2>Lịch sắp tới</h2><button class="link" data-go="me:tkb">Xem tất cả ›</button></div>${rows || `<p class="muted">Chưa có lịch nào trong 3 tuần tới.</p>`}</div>${dotBox}</div>`;
 }
 
 // =====================================================================  Ca của tôi / Lịch sử
