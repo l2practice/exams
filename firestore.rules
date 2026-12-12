@@ -55,7 +55,7 @@ service cloud.firestore {
       allow create, delete: if false;     // do Apps Script ghi
     }
 
-    // Tên + tổ của mọi GV để vẽ bảng; KHÔNG có số ca đã gác (nằm ở teachers)
+    // Tên + tổ của mọi GV để vẽ bảng; KHÔNG có số ca đã coi thi (nằm ở teachers)
     match /roster/{e} { allow read: if isTeacher(); allow write: if false; }
     match /config/{d} { allow read: if isTeacher(); allow write: if false; }
     match /dots/{d}   { allow read: if isTeacher(); allow write: if false; }
@@ -96,7 +96,7 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------------- Đăng ký (server-authoritative)
-    // Tạo/đổi/huỷ được tuần tự hoá trong Apps Script để hỗ trợ gác chéo tổ, ưu tiên tổ nhà,
+    // Tạo/đổi/huỷ được tuần tự hoá trong Apps Script để hỗ trợ coi thi chéo tổ, ưu tiên tổ nhà,
     // áp dụng hạn 48 giờ và gửi email tổ trưởng. Client chỉ được đọc.
     match /claims/{c} {
       allow read: if false;

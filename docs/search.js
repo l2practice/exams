@@ -1,4 +1,4 @@
-// Tra cứu nhanh trên thanh trên cùng: "15/12 nói 3", "ca 3 16/12", "Lê Ngọc Diệp"... → ca thi khớp + ai gác.
+// Tra cứu nhanh trên thanh trên cùng: "15/12 nói 3", "ca 3 16/12", "Lê Ngọc Diệp"... → ca thi khớp + ai coi thi.
 import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manageTos, allScope, notOpenYet, isManager } from "./core.js";
 import { THU, thuOf } from "./tkb.js";
 import { tietTime } from "./mytkb.js";
@@ -7,7 +7,7 @@ const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").rep
 // khớp đầu từ: "hà" không lẫn vào "nhâm", "thanh"
 const hasWords = (text, words) => { const toks = norm(text).split(/[^a-z0-9]+/); return words.flatMap((w) => w.split(/[^a-z0-9]+/)).filter(Boolean).every((w) => toks.some((t) => t.startsWith(w))); };
 
-/** Hàm thuần (thử được): trả các ca khớp câu tra cứu, mỗi ca kèm danh sách người gác. */
+/** Hàm thuần (thử được): trả các ca khớp câu tra cứu, mỗi ca kèm danh sách người coi thi. */
 export function searchSlots(q, slots, regs, nameOf) {
   let t = norm(q);
   const dates = [...t.matchAll(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})(?:\s*[\/.-]\s*(\d{2,4}))?/g)].map((m) => [Number(m[1]), Number(m[2])]);
@@ -68,14 +68,14 @@ function render() {
   const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy (thời khoá biểu)</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
       <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
       <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
-  // 2 loại tra cứu: lịch gác thi và thời khoá biểu (lịch dạy); bấm nút để chỉ xem một loại
+  // 2 loại tra cứu: lịch coi thi và thời khoá biểu (lịch dạy); bấm nút để chỉ xem một loại
   const mode = qMode === "thi" && !list.length ? "all" : qMode === "day" && !tkb.length ? "all" : qMode;
-  const tabs = `<div class="qtabs">${[["all", "Tất cả"], ["thi", `Lịch gác thi (${list.length})`], ["day", `Lịch dạy (${tkb.length})`]].map(([k, l]) => `<button type="button" class="${mode === k ? "on" : ""}" data-qmode="${k}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="qtabs">${[["all", "Tất cả"], ["thi", `Lịch coi thi (${list.length})`], ["day", `Lịch dạy (${tkb.length})`]].map(([k, l]) => `<button type="button" class="${mode === k ? "on" : ""}" data-qmode="${k}">${l}</button>`).join("")}</div>`;
   const thiHtml = list.length
-    ? `<div class="small qr-h"><b>Lịch gác thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who, hit }) => `<div class="qr">
+    ? `<div class="small qr-h"><b>Lịch coi thi</b> · ${list.length} ca${list.length > 30 ? " (hiện 30 ca đầu)" : ""}</div>` + list.slice(0, 30).map(({ s, who, hit }) => `<div class="qr">
         <div><b>${esc(dowOf(s.date))} ${dmOf(s.date)}</b> · Ca ${s.ca} (${caInfo(s.ca).start}) · ${esc(slotWho(s))}${s.mon ? ` · <b>${esc(s.mon)}</b>` : ""}</div>
         <div class="small">${esc(s.dotName)} · ${who.length}/${totalNeed(s)} GV</div>
-        <div class="qr-who">${hit.length ? `${hit.map((n) => `<mark>${esc(n)}</mark>`).join(", ")}${who.length > hit.length ? ` <span class="small muted">cùng ${who.length - hit.length} GV khác</span>` : ""}` : who.length ? who.map(esc).join(", ") : `<span class="muted">Chưa có ai gác</span>`}</div></div>`).join("") : "";
+        <div class="qr-who">${hit.length ? `${hit.map((n) => `<mark>${esc(n)}</mark>`).join(", ")}${who.length > hit.length ? ` <span class="small muted">cùng ${who.length - hit.length} GV khác</span>` : ""}` : who.length ? who.map(esc).join(", ") : `<span class="muted">Chưa có ai coi thi</span>`}</div></div>`).join("") : "";
   box.innerHTML = !list.length && !tkb.length
     ? `<div class="qr muted">Không thấy ca thi hay buổi dạy nào. Thử: <b>15/12</b>, <b>15/12 ca 4</b>, <b>Nói 3</b>, <b>thứ 3 D104</b>, hoặc tên giảng viên.</div>`
     : tabs + (mode !== "day" ? thiHtml : "") + (mode !== "thi" ? tkbHtml : "");

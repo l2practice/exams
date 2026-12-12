@@ -35,7 +35,7 @@ export const IC = {
   lock: s('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
 };
 
-/** Logo của app: tờ phiếu có dấu tích (đăng ký gác thi). Cùng bố cục nét mảnh với logo ArticuWrite. */
+/** Logo của app: tờ phiếu có dấu tích (đăng ký coi thi). Cùng bố cục nét mảnh với logo ArticuWrite. */
 export const LOGO = s('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9.2 14.2l2 2 3.8-4.2"/>', 1.6);
 
 export const icon = (name) => IC[name] || "";

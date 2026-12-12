@@ -1,5 +1,5 @@
 /**
- * Đăng ký gác thi – Khoa Ngoại ngữ ĐH Đồng Nai
+ * Đăng ký coi thi – Khoa Ngoại ngữ ĐH Đồng Nai
  *
  * Phân vai:
  *  - Google Sheet (admin): danh sách GV + vai trò, các đợt thi, cấu hình, xuất MẪU nộp, mail nhắc.
@@ -27,7 +27,7 @@ const defaultPassword = () => PropertiesService.getScriptProperties().getPropert
 
 // ---------------------------------------------------------------- Menu
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Gác thi')
+  SpreadsheetApp.getUi().createMenu('Coi thi')
     .addItem('0. Tạo đợt thi mới…', 'menuNewDot')
     .addItem('1. Đồng bộ lên Firebase (GV, vai trò, đợt thi)', 'menuSyncUp')
     .addItem('   Bật tự động đồng bộ (sửa sheet là Firebase tự cập nhật)', 'installAutoSync')
@@ -61,7 +61,7 @@ function setupSheets() {
       ['coSo', 'cơ sở 1', 'Địa điểm coi thi (in trên mẫu và trong mail)'],
       ['khoaHopLe', '13,14,15,16', 'Các khoá đang học (hiện trong form thêm ca trên web)'],
       ['khoaNam1', '16', 'Khoá đang học năm 1 (16 → năm 1, 15 → năm 2…)'],
-      ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
+      ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày coi thi (gộp mọi ca của ngày hôm sau vào một thư)'],
       ['tenNguoiGui', 'Khoa Ngoại ngữ - ĐH Đồng Nai', 'Tên hiển thị khi gửi mail (nếu GV chưa có tổ trưởng)'],
       ['webUrl', '', 'Link web đăng ký (nút trong mail)'],
     ];
@@ -77,13 +77,13 @@ function setupSheets() {
 
   const have = new Set(cfg.getRange(1, 1, Math.max(cfg.getLastRow(), 1), 1).getValues().map((r) => String(r[0]).trim()));
   [['guiTu', 'dnu.khoangoaingu@gmail.com', 'Địa chỉ gửi mail (phải thêm làm "Send mail as" trong Gmail của tài khoản chạy script)'],
-   ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày gác thi (gộp mọi ca của ngày hôm sau vào một thư)'],
+   ['nhacLuc', '19:30', 'Giờ gửi mail nhắc tối hôm trước ngày coi thi (gộp mọi ca của ngày hôm sau vào một thư)'],
    ['geminiModel', 'gemini-2.5-flash', 'Model Gemini dùng để quét lịch thi từ ảnh (khoá API dán ở Script Properties: GEMINI_API_KEY)'],
    ['FIREBASE_API_KEY', 'AIzaSyBGSAH8PTumv3Acln43exAukE_0iQk16VM', 'Khoá Web của Firebase (công khai) để kiểm tra người gọi chức năng quét']]
     .filter((r) => !have.has(r[0])).forEach((r) => cfg.appendRow(r));
 
   const gv = get(SH.GV);
-  gv.getRange(1, 1, 1, 6).setValues([['Email', 'Họ tên', 'Tổ (1=SPA, 2=NNA, 3=Cơ bản)', 'Số ca đã gác trước khi dùng app (cộng dồn trong năm học)', 'Vai trò (tt1, tt2, tt3 = tổ trưởng; x = quản trị toàn khoa; trống = tổ viên)', 'Số điện thoại']]).setFontWeight('bold');
+  gv.getRange(1, 1, 1, 6).setValues([['Email', 'Họ tên', 'Tổ (1=SPA, 2=NNA, 3=Cơ bản)', 'Số ca đã coi thi trước khi dùng app (cộng dồn trong năm học)', 'Vai trò (tt1, tt2, tt3 = tổ trưởng; x = quản trị toàn khoa; trống = tổ viên)', 'Số điện thoại']]).setFontWeight('bold');
   gv.getRange('F:F').setNumberFormat('@');   // giữ số 0 đầu
   gv.setFrozenRows(1);
   try {                                                                          // tab đã chuyển thành Bảng (Table) có cột định kiểu thì Google không cho đặt lại danh sách chọn: bỏ qua
@@ -165,7 +165,7 @@ function menuNewDot() {
   if (b.getSelectedButton() !== ui.Button.OK) return;
   const ten = b.getResponseText().trim() || ma;
   SpreadsheetApp.getActive().getSheetByName(SH.DOT).appendRow([ma, ten, ten.toUpperCase(), 'SOAN', '', '', getCfg().namHoc]);
-  ui.alert(`Đã tạo đợt "${ma}" ở trạng thái SOAN (soạn lịch).\n\nCác bước tiếp theo:\n1. Điền "Hạn chót đăng ký" ở tab Dot.\n2. Gác thi → Đồng bộ lên Firebase.\n3. Tổ trưởng thêm ca thi trên web.\n4. Khi lịch đã đủ, đổi trạng thái thành MO rồi đồng bộ lại để GV đăng ký.`);
+  ui.alert(`Đã tạo đợt "${ma}" ở trạng thái SOAN (soạn lịch).\n\nCác bước tiếp theo:\n1. Điền "Hạn chót đăng ký" ở tab Dot.\n2. Coi thi → Đồng bộ lên Firebase.\n3. Tổ trưởng thêm ca thi trên web.\n4. Khi lịch đã đủ, đổi trạng thái thành MO rồi đồng bộ lại để GV đăng ký.`);
 }
 
 // ---------------------------------------------------------------- Date / id helpers
@@ -287,11 +287,11 @@ function installAutoSync() {
   ScriptApp.newTrigger('onSheetChange').forSpreadsheet(ss).onChange().create();
   logSync('BẬT', 'Đã bật tự động đồng bộ khi sửa GiaoVien / Dot / CauHinh.');
   scheduleAutoSync();                                       // đồng bộ luôn dữ liệu hiện có
-  ss.toast('Đã bật. Sửa GiaoVien / Dot / CauHinh thì khoảng 1 phút sau Firebase tự cập nhật. Xem tab NhatKyDongBo.', 'Gác thi', 10);
+  ss.toast('Đã bật. Sửa GiaoVien / Dot / CauHinh thì khoảng 1 phút sau Firebase tự cập nhật. Xem tab NhatKyDongBo.', 'Coi thi', 10);
 }
 function removeAutoSync(quiet) {
   ScriptApp.getProjectTriggers().filter((t) => ['onSheetEdit', 'onSheetChange', 'autoSyncRun'].indexOf(t.getHandlerFunction()) >= 0).forEach((t) => ScriptApp.deleteTrigger(t));
-  if (quiet !== true) { logSync('TẮT', 'Đã tắt tự động đồng bộ.'); SpreadsheetApp.getActive().toast('Đã tắt tự động đồng bộ.', 'Gác thi', 5); }
+  if (quiet !== true) { logSync('TẮT', 'Đã tắt tự động đồng bộ.'); SpreadsheetApp.getActive().toast('Đã tắt tự động đồng bộ.', 'Coi thi', 5); }
 }
 function onSheetEdit(e) {
   CacheService.getScriptCache().remove('cfg');                                 // sửa sheet (kể cả CauHinh): bỏ cấu hình đã nhớ
@@ -385,7 +385,7 @@ function syncUp(opts) {
   teachers.forEach((t, i) => {
     writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, phone: t.phone } });   // SĐT chỉ ở teachers (GV tự xem + quản lý), không ở roster
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
-    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });   // người không thuộc tổ (thư ký) không gác thi: không hiện trong bảng
+    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });   // người không thuộc tổ (thư ký) không coi thi: không hiện trong bảng
   });
   const caTimes = {}; [1, 2, 3, 4].forEach((c) => (caTimes[c] = cfg.ca[c]));
   writes.push({ path: 'config/main', data: { namHoc: cfg.namHoc, minCa: cfg.toiThieu, khoaNam1: Number(cfg.khoaNam1 || 0),
@@ -529,9 +529,9 @@ function endAcademicYear(req) {
         total < min ? `Thiếu ${min - total}` : total === min ? 'Đủ' : `Dư ${total - min}`];
     }).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'vi'));
 
-    const report = SpreadsheetApp.create(`Thống kê gác thi năm học ${year}`);
+    const report = SpreadsheetApp.create(`Thống kê coi thi năm học ${year}`);
     const sumSheet = report.getSheets()[0]; sumSheet.setName('Tổng hợp');
-    sumSheet.getRange(1, 1, 1, 8).merge().setValue(`THỐNG KÊ GÁC THI NĂM HỌC ${year}`).setFontWeight('bold').setFontSize(16);
+    sumSheet.getRange(1, 1, 1, 8).merge().setValue(`THỐNG KÊ COI THI NĂM HỌC ${year}`).setFontWeight('bold').setFontSize(16);
     sumSheet.getRange(2, 1, 1, 2).merge().setValue(`Ngày kết thúc: ${Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm')}`);
     sumSheet.getRange(4, 1, 1, 8).setValues([['Họ tên', 'Email', 'Tổ', 'Ca trước app', 'Ca trên app', 'Tổng ca', 'Định mức', 'Trạng thái']]).setFontWeight('bold');
     if (summary.length) sumSheet.getRange(5, 1, summary.length, 8).setValues(summary);
@@ -564,9 +564,9 @@ function endAcademicYear(req) {
 
     let mailSent = true;
     try {
-      sendMail({ to: 'duongthanhtu.dnu@gmail.com', name: cfg.tenNguoiGui || 'Gác thi DNU',
-        subject: `Thống kê và kết thúc năm học ${year} – Gác thi DNU`,
-        body: `Đã kết thúc năm học ${year}. Báo cáo thống kê ${teachers.length} giảng viên và ${regs.length} lượt gác thi: ${reportUrl}\n\nNăm học tiếp theo đã chuyển sang ${nextYear}; danh sách khóa học đã nâng lên ${cohorts.join(', ')}. Số ca gác trước ứng dụng đã được đặt lại về 0. Lịch sử năm cũ vẫn được giữ trong báo cáo và Firestore.` });
+      sendMail({ to: 'duongthanhtu.dnu@gmail.com', name: cfg.tenNguoiGui || 'Coi thi DNU',
+        subject: `Thống kê và kết thúc năm học ${year} – Coi thi DNU`,
+        body: `Đã kết thúc năm học ${year}. Báo cáo thống kê ${teachers.length} giảng viên và ${regs.length} lượt coi thi: ${reportUrl}\n\nNăm học tiếp theo đã chuyển sang ${nextYear}; danh sách khóa học đã nâng lên ${cohorts.join(', ')}. Số ca coi thi trước ứng dụng đã được đặt lại về 0. Lịch sử năm cũ vẫn được giữ trong báo cáo và Firestore.` });
     } catch (mailError) { mailSent = false; }
     fsCommit([{ path: 'yearClosures/' + year, data: { namHoc: year, nextYear, reportUrl, teacherCount: teachers.length, regCount: regs.length, mailSent, closedAt: new Date() } }]);
     return { ok: true, mailSent, year, nextYear, reportUrl, teachers: teachers.length, regs: regs.length, cohorts };
@@ -605,12 +605,12 @@ function resetPassword(email) {
     if (r.code >= 300) return { ok: false, error: 'auth' };
     fsCommit([{ path: 'teachers/' + email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, pwTemp: true } }]);
 
-    const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#168F89;font-weight:bold">Mở trang đăng ký gác thi</a></p>` : '';
+    const link = cfg.webUrl ? `<p><a href="${esc(cfg.webUrl)}" style="color:#168F89;font-weight:bold">Mở trang đăng ký coi thi</a></p>` : '';
     sendMail({
-      to: email, name: cfg.tenNguoiGui, subject: 'Mật khẩu mới cho hệ thống đăng ký gác thi',
+      to: email, name: cfg.tenNguoiGui, subject: 'Mật khẩu mới cho hệ thống đăng ký coi thi',
       body: `Chào ${t.name},\n\nMật khẩu mới của thầy/cô: ${pw}\n\nHãy đăng nhập bằng email này và mật khẩu trên, rồi vào Cài đặt để đổi mật khẩu.\nNếu thầy/cô không yêu cầu, hãy báo cho khoa.\n\n${cfg.tenNguoiGui}`,
       htmlBody: `<div style="font-family:Arial,sans-serif;font-size:17px;line-height:1.5;color:#18202c"><p>Chào <b>${esc(t.name)}</b>,</p>` +
-        `<p>Mật khẩu mới của thầy/cô để đăng nhập hệ thống đăng ký gác thi:</p>` +
+        `<p>Mật khẩu mới của thầy/cô để đăng nhập hệ thống đăng ký coi thi:</p>` +
         `<p style="font-size:26px;font-weight:700;letter-spacing:2px;background:#f3f5f9;border-radius:10px;padding:14px 18px;display:inline-block">${esc(pw)}</p>` +
         `<p>Hãy đăng nhập bằng email này, sau đó vào <b>Cài đặt</b> để đổi sang mật khẩu của riêng thầy/cô.</p>${link}` +
         `<p style="font-size:14px;color:#556070">Nếu thầy/cô không yêu cầu cấp lại mật khẩu, hãy báo cho khoa.</p>` +
@@ -797,7 +797,7 @@ function changeShift(req) {
     if (windowError) return shiftError(windowError);
     const dot = readDoc('dots/' + slot.dotId);
     if (!dot) return shiftError('dot');
-    if (slot.vanDap && mode !== 'exchange') return shiftError(mode === 'cancel' ? 'vandap_cancel' : 'vandap');   // ca vấn đáp: tổ trưởng phân công, GV chỉ đổi người gác
+    if (slot.vanDap && mode !== 'exchange') return shiftError(mode === 'cancel' ? 'vandap_cancel' : 'vandap');   // ca vấn đáp: tổ trưởng phân công, GV chỉ đổi người coi thi
     if (mode === 'cancel' && dot.deadline && new Date(dot.deadline).getTime() <= Date.now()) return shiftError('cancel_closed');   // sau hạn chót chỉ được đổi ca
 
     if (mode === 'register') {
@@ -1024,7 +1024,7 @@ function buildReminder(cfg, name, items, stat, sender) {
     ? `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}, còn thiếu <b>${short}</b> ca.`
     : `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}: đã đủ định mức.`;
   const button = cfg.webUrl
-    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch gác thi</a></td></tr>` : '';
+    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch coi thi</a></td></tr>` : '';
 
   const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
@@ -1040,7 +1040,7 @@ function buildReminder(cfg, name, items, stat, sender) {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cards}</table>
       <p style="font-size:16px;line-height:1.5;margin:6px 0 16px;color:#18202c;background:#f3f5f9;border-radius:10px;padding:12px 14px">${progress}</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
-      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Cần hỗ trợ thì trả lời thư này.' : 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người gác thay (sau hạn chót chỉ đổi được, không huỷ). Thư này gửi tự động, vui lòng không trả lời.'}</p>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">${sender && sender.replyTo ? 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người coi thi thay (sau hạn chót chỉ đổi được, không huỷ). Cần hỗ trợ thì trả lời thư này.' : 'Cần đổi ca? Vào <b>Ca của tôi</b> → <b>Đổi / Huỷ</b> để nhờ người coi thi thay (sau hạn chót chỉ đổi được, không huỷ). Thư này gửi tự động, vui lòng không trả lời.'}</p>
     </td></tr>
   </table>
   <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(from)}</div>
@@ -1180,8 +1180,8 @@ function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
       const leads = teachers.filter((t) => t.leadTo === to);
       if (!short.length || !leads.length) return;
       const lines = short.map((x) => `- ${dateLongVN(x.s.date)}, Ca ${x.s.ca} (${cfg.ca[x.s.ca].start}) · ${slotWho(x.s)}: còn thiếu ${x.need - x.got}/${x.need}`).join('\n');
-      sendMail({ to: leads.map((t) => t.email).join(','), name: cfg.tenNguoiGui || 'Gác thi DNU',
-        subject: `[Gác thi] Còn ${short.length} ca thiếu người – hạn chót ${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}`,
+      sendMail({ to: leads.map((t) => t.email).join(','), name: cfg.tenNguoiGui || 'Coi thi DNU',
+        subject: `[Coi thi] Còn ${short.length} ca thiếu người – hạn chót ${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}`,
         body: `Đợt "${d.name}" sắp hết hạn đăng ký (${Utilities.formatDate(new Date(d.deadline), TZ, 'HH:mm dd/MM/yyyy')}). Các ca của tổ ${TO_LABEL[to]} còn thiếu người:\n\n${lines}\n\nXem và nhắc giảng viên tại: ${cfg.webUrl || ''}` });
       log.appendRow([key, new Date(), leads.map((t) => t.email).join(',')]);
     });
@@ -1325,7 +1325,7 @@ function wideTableToRows(table, cfg, norm) {
   });
   const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need, txt: raw[i].txt }));
   const first = cols[0] || 3;
-  // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó gác ca đó
+  // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó coi thi ca đó
   const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;
   const assign = [];
   table.slice(start).forEach((r) => {

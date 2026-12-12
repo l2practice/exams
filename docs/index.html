@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#168F89">
-<title>Hệ thống quản lý lịch dạy - gác thi</title>
+<title>Hệ thống quản lý lịch dạy - coi thi</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,10 +20,10 @@
       <span class="brand-mark big"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span>
       <div class="hero-org"><b>TRƯỜNG ĐẠI HỌC ĐỒNG NAI</b><span>KHOA NGOẠI NGỮ</span></div>
     </div>
-    <div class="hero-title"><h2>Hệ thống quản lý<br><span class="hero-accent">lịch dạy – gác thi</span></h2></div>
+    <div class="hero-title"><h2>Hệ thống quản lý<br><span class="hero-accent">lịch dạy – coi thi</span></h2></div>
     <span id="heroIc" hidden></span>
     <div class="hero-rule" aria-hidden="true"></div>
-    <div class="hero-foot">Lịch dạy, đổi lịch, lịch thi, đăng ký ca gác và thống kê của giảng viên tại một nơi.</div>
+    <div class="hero-foot">Lịch dạy, đổi lịch, lịch thi, đăng ký ca coi thi và thống kê của giảng viên tại một nơi.</div>
     <div class="auth-art"><img src="login-illustration-v2.png?v=20261110-laptop-plant-plane" alt=""></div>
   </section>
 
@@ -66,14 +66,14 @@
 <div id="app" class="shell" hidden>
   <div class="side-bg" id="sideBg"></div>
   <aside class="side" id="awSide">
-    <div class="brand"><span class="brand-mark"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span><b class="brand-t">Lịch dạy – Gác thi<small>Đại học Đồng Nai</small></b></div>
+    <div class="brand"><span class="brand-mark"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span><b class="brand-t">Lịch dạy – Coi thi<small>Đại học Đồng Nai</small></b></div>
     <nav id="awNav" aria-label="Điều hướng"></nav>
   </aside>
 
   <div class="main">
     <header class="topbar">
       <button class="menu-btn" id="menuBtn" aria-label="Mở menu">☰</button>
-      <div class="m-brand"><span class="brand-mark sm"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span><b>Lịch dạy – Gác thi</b></div>
+      <div class="m-brand"><span class="brand-mark sm"><img src="logo.png" alt="" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><i>DNU</i></span><b>Lịch dạy – Coi thi</b></div>
       <nav class="crumb" aria-label="Vị trí"><span>Khoa Ngoại ngữ</span><span class="crumb-sep">›</span><b id="awCrumb"></b></nav>
       <div class="qsearch" id="qBox" hidden><input id="qSearch" type="search" placeholder="Tra cứu ca thi, lịch dạy: 15/12, Nói 3, D104, tên GV…" aria-label="Tra cứu ca thi" autocomplete="off"><div class="qresults" id="qResults" hidden></div></div>
       <span id="awYearBadge" class="year-top" aria-label="Năm học hiện tại"></span>
@@ -117,7 +117,7 @@
 
       <section id="yearEndPanel" class="year-end card narrow" hidden>
         <h2>Kết thúc năm học</h2>
-        <p class="small">Tạo Google Sheet thống kê và gửi liên kết đến duongthanhtu.dnu@gmail.com. Sau đó hệ thống chuyển sang năm học mới, reset số ca trước app về 0 và nâng khóa học lên một khóa. Lịch sử gác thi năm cũ vẫn được giữ.</p>
+        <p class="small">Tạo Google Sheet thống kê và gửi liên kết đến duongthanhtu.dnu@gmail.com. Sau đó hệ thống chuyển sang năm học mới, reset số ca trước app về 0 và nâng khóa học lên một khóa. Lịch sử coi thi năm cũ vẫn được giữ.</p>
         <p class="year-end-current">Đang quản lý: <b id="yearEndCurrent"></b></p>
         <p class="small"><b>Chỉ quản trị toàn khoa</b> được dùng chức năng này. Bạn sẽ phải gõ lại năm học để xác nhận.</p>
         <button type="button" id="btnEndYear" class="danger wide">Xuất thống kê và kết thúc năm học</button>

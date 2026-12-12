@@ -1,5 +1,5 @@
 /*───────────────────────────────────────────────────
-  Gác thi DNU — mint sáng · xanh ngọc · điểm nhấn gradient
+  Coi thi DNU — mint sáng · xanh ngọc · điểm nhấn gradient
   thẻ kính mờ · nút pill liền mạch · chữ rõ trên điện thoại
   Chữ cỡ lớn (nhiều giảng viên lớn tuổi, dùng trên điện thoại).
 ───────────────────────────────────────────────────*/
@@ -818,7 +818,7 @@ button.link,button.ghost{background:transparent}
   .ov-two,.ov-bottom{grid-template-columns:1fr;gap:0}
 }
 
-/* Lịch dạy + gác thi (theo mockup) */
+/* Lịch dạy + coi thi (theo mockup) */
 .cal-card{overflow:hidden}
 .cal-top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-2);flex-wrap:wrap}
 .cal-top .grow{flex:1}

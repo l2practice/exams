@@ -33,10 +33,10 @@ function detailHtml(p, cols) {
   const rows = p.list.map((r) => {
     const s = findSlot(r.slotId), ci = caInfo(r.ca);
     return `<tr><td>${esc(fmtLong(r.date))}</td><td>Ca ${r.ca} · ${ci.start} <span class="small">(có mặt ${ci.arrive})</span></td><td>${s ? esc(khoaTxt(s)) : "—"}</td><td>${s ? esc(nganhTxt(s)) : "—"}</td>
-      <td>${esc(s?.mon || "")}</td><td>${esc(dotName(r.dotId))}</td><td><span class="pill ${r.date < today ? "ok" : "warn"}">${r.date < today ? "Đã gác" : "Sắp tới"}</span></td></tr>`;
+      <td>${esc(s?.mon || "")}</td><td>${esc(dotName(r.dotId))}</td><td><span class="pill ${r.date < today ? "ok" : "warn"}">${r.date < today ? "Đã coi thi" : "Sắp tới"}</span></td></tr>`;
   }).join("");
   return `<tr class="gv-detail"><td colspan="${cols}"><div class="detail">
-    <div class="small">${p.prior} ca đã gác trước khi dùng app (chỉ có số lượng, không có chi tiết)</div>
+    <div class="small">${p.prior} ca đã coi thi trước khi dùng app (chỉ có số lượng, không có chi tiết)</div>
     <table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá</th><th>Ngành</th><th>Môn</th><th>Đợt</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="7" class="muted">Chưa đăng ký ca nào trên app.</td></tr>`}</tbody></table></div></td></tr>`;
 }
@@ -63,8 +63,8 @@ function missingHtml() {
 const skeleton = () => `<div class="kpis4">${[1, 2, 3, 4].map(() => `<div class="kpi skel"><span class="kicon"></span><div><div class="kv">&nbsp;</div><div class="kl">&nbsp;</div></div></div>`).join("")}</div>
   <div class="card skel-rows" aria-busy="true" aria-live="polite"><p class="small">Đang tải danh sách giảng viên…</p>${[1, 2, 3, 4].map(() => `<div class="skel-row"></div>`).join("")}</div>`;
 
-// 2 thẻ con: giờ gác thi / giờ dạy
-const statTabs = () => `<div class="seg stat-tabs"><button class="${S.statTab !== "day" ? "on" : ""}" data-stattab="thi">Giờ gác thi</button><button class="${S.statTab === "day" ? "on" : ""}" data-stattab="day">Giờ dạy</button></div>`;
+// 2 thẻ con: giờ coi thi / giờ dạy
+const statTabs = () => `<div class="seg stat-tabs"><button class="${S.statTab !== "day" ? "on" : ""}" data-stattab="thi">Giờ coi thi</button><button class="${S.statTab === "day" ? "on" : ""}" data-stattab="day">Giờ dạy</button></div>`;
 function dayStatsHtml() {
   const chuan = TIET_CHUAN(), tos = manageTos(), by = {};
   (S.tkbAll || []).filter((t) => tos.includes(Number(t.to))).forEach((t) => (by[t.email] ||= []).push(t));
@@ -101,11 +101,11 @@ export function statsHtml() {
       <td><span class="pill ${p.short ? "bad" : "ok"}">${p.short ? "Chưa đủ" : "Đủ"}</span></td></tr>
     ${S.openGv === p.email ? detailHtml(p, cols + 1) : ""}`).join("");
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  return `<div class="kpis4">${kpi("violet", "users", all.length, "Giảng viên")}${kpi("green", "checkCircle", nOk, `Đủ ${min} ca`)}${kpi("orange", "hourglass", nShort, "Chưa đủ")}${kpi("blue", "calendarCheck", sumDone, "Tổng số ca đã gác")}</div>
+  return `<div class="kpis4">${kpi("violet", "users", all.length, "Giảng viên")}${kpi("green", "checkCircle", nOk, `Đủ ${min} ca`)}${kpi("orange", "hourglass", nShort, "Chưa đủ")}${kpi("blue", "calendarCheck", sumDone, "Tổng số ca đã coi thi")}</div>
     <div class="toolbar">${statTabs()}<span class="grow"></span>
       <select class="sel" data-sel="gvf" aria-label="Trạng thái">${[["all", "Tất cả trạng thái"], ["short", "Chưa đủ"], ["ok", "Đã đủ"]].map(([v, l]) => `<option value="${v}" ${S.gvFilter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
-    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("total", "Tổng ca")}${th("done", "Đã gác", "m-hide")}${th("upcoming", "Sắp tới", "m-hide")}${th("short", "Còn thiếu")}<th>Tình trạng</th></tr></thead>
+    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("total", "Tổng ca")}${th("done", "Đã coi thi", "m-hide")}${th("upcoming", "Sắp tới", "m-hide")}${th("short", "Còn thiếu")}<th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
     ${missingHtml()}`;
 }
@@ -160,7 +160,7 @@ export function newsHtml() {
 
 function downloadCsv() {
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = [["Họ tên", "Email", "Tổ", "Số ca trước đó", "Số ca đăng ký", "Tổng", "Đã gác", "Sắp tới", "Còn thiếu"].map(q).join(",")]
+  const lines = [["Họ tên", "Email", "Tổ", "Số ca trước đó", "Số ca đăng ký", "Tổng", "Đã coi thi", "Sắp tới", "Còn thiếu"].map(q).join(",")]
     .concat(peopleStats().map((p) => [p.name, p.email, TO_LABEL[p.to] || p.to, p.prior, p.list.length, p.total, p.done, p.upcoming, p.short].map(q).join(",")));
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -207,7 +207,7 @@ export function addHtml() {
       <div id="ownBox">
       <label>Khoá – Ngành dự thi</label>
       <div id="addKn">${knPicker("m", { khoas: [], nganhs: [] }).replace('<details class="knp"', '<details class="knp" open')}</div>
-      <button type="button" class="chip-add" id="btnAddOther">+ Gác cho khoa khác</button>
+      <button type="button" class="chip-add" id="btnAddOther">+ Coi thi cho khoa khác</button>
       <div id="otherBox" hidden>
         <label for="addDonVi">Tên khoa khác</label>
         <input class="field" id="addDonVi" type="text" maxlength="60" placeholder="Ví dụ: Khoa Kinh tế">
@@ -286,7 +286,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
   if (combos.some((c) => !(c.need > 0)) && tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
   const dot = S.dots.find((d) => d.id === dotId);
   if (!dot) throw new Error("Chọn đợt thi.");
-  const pastDays = allowPast ? [] : [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // nhập tay / quét AI; file có sẵn dấu "x" thì được ghi lại ca đã gác
+  const pastDays = allowPast ? [] : [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // nhập tay / quét AI; file có sẵn dấu "x" thì được ghi lại ca đã coi thi
   if (pastDays.length) throw new Error("Không thêm được ca vào ngày đã qua: " + pastDays.slice(0, 3).map((d) => fmtLong(d)).join("; ") + ". Hãy chọn ngày từ hôm nay trở đi.");
   const have = new Map((S.slotsBy[dotId] || []).map((s) => [s.id, s]));
   const creates = [], updates = [], seen = new Set();
@@ -324,7 +324,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   let skippedNew = [];
-  if (!canEditCa(dot)) {                                 // đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã gác)
+  if (!canEditCa(dot)) {                                 // đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã coi thi)
     if (!allowPast) skippedNew = creates.splice(0);
     const ALLOW = ["khoas", "nganhs", "coSo"];          // đợt đóng vẫn được ghi rõ khoá, ngành, địa điểm
     for (const u of updates.splice(0)) {

@@ -115,14 +115,14 @@ const ROUTES = {
   "me:overview": { label: "Tổng quan", short: "Tổng quan", title: "Tổng quan", icon: "home" },
   "me:register": { label: "Đăng ký coi thi", short: "Đăng ký", title: "Đăng ký coi thi", icon: "calendarCheck" },
   "me:mine": { label: "Thống kê coi thi", short: "Coi thi", title: "Thống kê coi thi", icon: "listCheck" },
-  "me:history": { label: "Lịch sử gác thi", short: "Lịch sử", title: "Lịch sử gác thi", icon: "history" },
+  "me:history": { label: "Lịch sử coi thi", short: "Lịch sử", title: "Lịch sử coi thi", icon: "history" },
   "me:changes": { label: "Đổi giờ giảng", short: "Giờ giảng", title: "Ghi nhận thay đổi giờ giảng", icon: "building" },
   "mg:stats": { label: "Thống kê giảng viên", short: "Thống kê", title: "Thống kê giảng viên", icon: "users" },
   "mg:add": { label: "Tạo ca thi mới", short: "Tạo ca", title: "Tạo ca thi mới", icon: "calendarPlus" },
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
   "mg:tkb": { label: "Tạo TKB cho tổ", short: "Tạo TKB", title: "Tạo thời khoá biểu", icon: "calendarPlus" },
   "mg:team": { label: "Lịch dạy của tổ", short: "Lịch dạy", title: "Lịch dạy của tổ", icon: "calendar" },
-  "me:tkb": { label: "Lịch dạy + gác thi", short: "Lịch", title: "Lịch dạy + gác thi", icon: "calendar" },
+  "me:tkb": { label: "Lịch dạy + coi thi", short: "Lịch", title: "Lịch dạy + coi thi", icon: "calendar" },
   "mg:changes": { label: "Theo dõi đổi lịch dạy", short: "Đổi lịch", title: "Theo dõi đổi lịch dạy", icon: "repeat" },
   "mg:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
   "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Ra đề & chấm thi của tôi", icon: "pencil" },
@@ -174,7 +174,7 @@ function navHtml() {
   const ALL_LBL = { "mg:tkb": "Tạo TKB", "mg:team": "Lịch dạy cả khoa" };   // vùng cả khoa
   const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
   const personal = full("me:overview", "nav-in") + (S.me.to ? sub("Giảng dạy") + full("me:tkb", "nav-in") : "") + full("me:changes", "nav-in")
-    + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không gác thi
+    + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không coi thi
   // Mỗi vùng là một nhóm thu gọn; nhóm đang xem tự mở
   const areas = [];
   if (isFaculty()) areas.push(["khoa", "Quản trị khoa", "overview", full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true)]);

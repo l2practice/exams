@@ -1,4 +1,4 @@
-// Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca gác thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
+// Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca coi thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
 import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, khoaTxt, nganhTxt, coSoTxt, fmtLong } from "./core.js";
 import { THU, thuOf } from "./tkb.js";
 
@@ -25,8 +25,8 @@ export function sessionsOf(t) {
 }
 export const tietOf = (rows) => rows.reduce((a, t) => a + tietCount(t) * sessionsOf(t), 0);
 
-/** Mọi việc trong một ngày: buổi dạy, ghi nhận đổi lịch, ca gác thi. src: nguồn dữ liệu (của tôi hoặc của tổ). */
-let showDay = true, showThi = true;                        // 2 ô tick ở trang Lịch dạy + gác thi (mặc định xem cả hai)
+/** Mọi việc trong một ngày: buổi dạy, ghi nhận đổi lịch, ca coi thi. src: nguồn dữ liệu (của tôi hoặc của tổ). */
+let showDay = true, showThi = true;                        // 2 ô tick ở trang Lịch dạy + coi thi (mặc định xem cả hai)
 const mine = () => ({ tkb: showDay ? S.tkbMine || [] : [], changes: S.changesMine || [], regs: showThi ? S.myYear || [] : [], team: false });
 function dayItems(iso, src = mine()) {
   const teach = src.tkb.filter((t) => active(t, iso)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
@@ -34,13 +34,13 @@ function dayItems(iso, src = mine()) {
   const exams = src.regs.filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
   return [...teach, ...exams];
 }
-/** n mục sắp tới (dạy + gác thi) trong 21 ngày, cho trang Tổng quan. */
+/** n mục sắp tới (dạy + coi thi) trong 21 ngày, cho trang Tổng quan. */
 export function upcomingItems(n) {
   const src = { tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], team: false }, out = [];
   for (let i = 0, d = todayIso(); i < 21 && out.length < n; i++, d = addDays(d, 1)) {
     for (const x of dayItems(d, src)) {
       if (x.k === "thi") { const s = findSlot(x.r.slotId), ci = caInfo(x.r.ca);
-        out.push({ date: d, kind: "thi", title: s?.mon || `Gác thi ca ${x.r.ca}`, time: ci.start, ca: x.r.ca, arrive: ci.arrive, where: s ? coSoTxt(s) : "", sub: s ? `${khoaTxt(s)} · ${nganhTxt(s)}` : "", vanDap: !!s?.vanDap, id: x.r.id });
+        out.push({ date: d, kind: "thi", title: s?.mon || `Coi thi ca ${x.r.ca}`, time: ci.start, ca: x.r.ca, arrive: ci.arrive, where: s ? coSoTxt(s) : "", sub: s ? `${khoaTxt(s)} · ${nganhTxt(s)}` : "", vanDap: !!s?.vanDap, id: x.r.id });
       } else if (!x.ch.some((c) => c.type === "NGHI")) {
         out.push({ date: d, kind: "day", title: x.t.hocPhan, time: tietTime(x.t.tiet) || `Tiết ${x.t.tiet}`, tiet: x.t.tiet, where: x.t.phong ? `Phòng ${x.t.phong}` : "", sub: x.t.lop || "" });
       }
@@ -50,7 +50,7 @@ export function upcomingItems(n) {
 }
 const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
-/** Ô lịch: buổi dạy (xanh dương), ca gác thi (xanh lá), đổi lịch (cam). small = ô tháng. */
+/** Ô lịch: buổi dạy (xanh dương), ca coi thi (xanh lá), đổi lịch (cam). small = ô tháng. */
 const itemHtml = (x, small) => x.k === "thi" ? thiHtml(x.r, small) : dayHtml(x, small) + x.ch.map((c) => chHtml(c, x.t, small)).join("");
 function dayHtml(x, small) {
   const t = x.t, tm = tietTime(t.tiet), off = x.ch.some((c) => c.type === "NGHI") ? " ev-off" : "", who = x.team ? `<div class="ev-gv">${esc(small ? lastName(t.name) : t.name)}</div>` : "";
@@ -61,14 +61,14 @@ const chHtml = (c, t, small) => small
   ? `<div class="ev ev-chg">${esc(CH[c.type] || c.type)}${c.chiTiet ? ` · ${esc(c.chiTiet)}` : ""}</div>`
   : `<div class="ev ev-chg"><div class="ev-t">${esc(CH[c.type] || c.type)}</div>${c.chiTiet ? `<b>${esc(c.chiTiet)}</b>` : ""}<div class="ev-s">${esc(t.hocPhan)}</div></div>`;
 
-/** Ô gác thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
+/** Ô coi thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
 function thiHtml(r, small) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca), vd = s?.vanDap ? ` <span class="vd-tag">${small ? "VĐ" : "Vấn đáp"}</span>` : "";
   if (small) return `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}">${ci.start} · Coi thi Ca ${r.ca}${vd}</button>`;
   return `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><div class="ev-t">${ci.start} · Ca ${r.ca}${vd}</div><b>${esc(s?.mon || (s ? nganhTxt(s) : "Coi thi"))}</b>
     <div class="ev-s">Coi thi${s && Number(s.coSo) ? ` · Cơ sở ${s.coSo}` : ""}</div></button>`;
 }
-/** Chi tiết ca gác: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa gác cùng ngày. */
+/** Chi tiết ca coi thi: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa coi thi cùng ngày. */
 function thiDetail(id) {
   const r = (S.myYear || []).find((x) => x.id === id); if (!r) return;
   const s = findSlot(r.slotId), ci = caInfo(r.ca), min = S.cfg.minCa || 20;
@@ -77,16 +77,16 @@ function thiDetail(id) {
   const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
     .map((x) => nameOf(x.email)).sort((a, b) => a.localeCompare(b, "vi"));
   const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
-  ask({ title: `Gác thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đóng", cancel: null,
+  ask({ title: `Coi thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đóng", cancel: null,
     rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Hình thức", s?.vanDap ? "Vấn đáp" : ""], ["Đợt", dot]],
-    chips: same.length ? { label: `Gác cùng ca ${r.ca} (${same.length})`, names: same } : null });
+    chips: same.length ? { label: `Coi thi cùng ca ${r.ca} (${same.length})`, names: same } : null });
 }
 
 let view = "week", anchor = "", teamGv = "", selDay = "";
 const THU_FULL = ["", "", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
 const thuFull = (iso) => THU_FULL[thuOf(iso)] || THU[thuOf(iso)];
 
-/** Lịch tuần / tháng dùng chung cho "Lịch dạy + gác thi" (của tôi) và "Lịch dạy của tổ". top: phần đầu thẻ (ô tick, chú thích). */
+/** Lịch tuần / tháng dùng chung cho "Lịch dạy + coi thi" (của tôi) và "Lịch dạy của tổ". top: phần đầu thẻ (ô tick, chú thích). */
 function calHtml(src, views, top = "") {
   const today = todayIso();
   if (!anchor) anchor = today;
@@ -155,7 +155,7 @@ export function teamTkbChange(e) {
 const utc = (iso, hm) => { const [y, m, d] = iso.split("-").map(Number), [h, mm] = hm.split(":").map(Number); return new Date(Date.UTC(y, m - 1, d, h - 7, mm)).toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z"; };
 const txt = (s) => String(s || "").replace(/[\\,;]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
 function buildIcs() {
-  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DNU Khoa Ngoai ngu//Lich day//VI", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Lịch dạy & gác thi"];
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DNU Khoa Ngoai ngu//Lich day//VI", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Lịch dạy & coi thi"];
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", today = todayIso();
   (S.tkbMine || []).forEach((t, i) => {
     const r = tietRange(t.tiet); if (!r) return;
@@ -169,7 +169,7 @@ function buildIcs() {
   (S.myYear || []).filter((r) => r.date >= today).forEach((r) => {
     const ci = caInfo(r.ca);
     L.push("BEGIN:VEVENT", `UID:thi-${r.id}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(r.date, ci.arrive || ci.start)}`, `DTEND:${utc(r.date, addMin(ci.start, 90))}`,
-      `SUMMARY:${txt(`Gác thi${findSlot(r.slotId)?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`)}`, "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Gác thi", "END:VALARM", "END:VEVENT");
+      `SUMMARY:${txt(`Coi thi${findSlot(r.slotId)?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`)}`, "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Coi thi", "END:VALARM", "END:VEVENT");
   });
   L.push("END:VCALENDAR");
   return L.join("\r\n");

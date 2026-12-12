@@ -19,7 +19,7 @@ const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } }
 
 /**
  * Bảng phân công coi thi của một đợt, giống file mẫu: mỗi cột một ca (ngày gộp ô), hàng "Khoa Ngoại ngữ" = số CBCT cần,
- * mỗi GV đã đăng ký một hàng, ô "x" ở ca họ gác, dòng "Cộng" và phần lưu ý.
+ * mỗi GV đã đăng ký một hàng, ô "x" ở ca họ coi thi, dòng "Cộng" và phần lưu ý.
  * slots: ca của đợt; regs: đăng ký; roster: [{email,name,order}]; cfg: {namHoc, coSo, caTimes}.
  */
 export async function exportExamXlsx({ dot, slots, regs, roster, cfg }) {

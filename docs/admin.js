@@ -54,7 +54,7 @@ export function adminHtml() {
 
   return `<div class="ad-hero"><p>${greet()}, ${esc(S.me.name || "")} · ${esc(fmtLong(today))}${S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : ""}</p></div>
   <div class="mods">
-    ${card("mg:slots", "pink", "calendarCheck", "Gác thi", "Ca thi & phân công", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt gác`)}
+    ${card("mg:slots", "pink", "calendarCheck", "Coi thi", "Ca thi & phân công", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt coi thi`)}
     ${card("mg:slots", "blue", "hourglass", "Đợt đăng ký", "Mở / đóng, hạn chót", `${openDots.length} đợt đang mở`, dl ? `Hạn gần nhất ${dl.toLocaleDateString("vi-VN")}` : "Không có hạn chót")}
     ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ chỉ tiêu`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0)}
     ${card("me:changes", "green", "building", "Giờ giảng", "Sổ thay đổi giờ giảng", `${ch.length} ghi nhận`, `${ch7} trong 7 ngày qua`)}
@@ -62,7 +62,7 @@ export function adminHtml() {
     ${card("ad:home", "peach", "listCheck", "Việc cần làm", "To-do của quản trị", `${done} / ${tasks.length} đã xong`, `${late} quá hạn`, tasks.length ? (done / tasks.length) * 100 : 0)}
   </div>
   <div class="card"><div class="card-h"><h2>So sánh 3 tổ</h2><button class="link" data-go="mg:stats" data-scope="all">Xem chi tiết GV</button></div>
-    <div class="tbl-wrap"><table class="list"><thead><tr><th>Tổ</th><th>Số GV</th><th>Tổng ca gác</th><th>TB ca/GV</th><th>Chưa đủ ${min} ca</th><th>Đổi giờ giảng</th><th>Buổi TKB</th></tr></thead><tbody>${tos}</tbody></table></div></div>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th>Tổ</th><th>Số GV</th><th>Tổng ca coi thi</th><th>TB ca/GV</th><th>Chưa đủ ${min} ca</th><th>Đổi giờ giảng</th><th>Buổi TKB</th></tr></thead><tbody>${tos}</tbody></table></div></div>
   <div class="ad-grid">
     <div class="card"><div class="card-h"><h2>7 ngày tới</h2><span class="small">ca thi · đổi giờ giảng · việc</span></div>${days || `<p class="muted">Không có gì trong 7 ngày tới.</p>`}</div>
     <div class="card ad-todo"><div class="card-h"><h2>Việc cần làm</h2>
@@ -123,13 +123,13 @@ export function teamHomeHtml() {
       <td><b>${t}</b> / ${chuan}</td><td>${t > chuan ? `<span class="pill ok">+${t - chuan}</span>` : ""}</td></tr>`; }).join("");
   return `<div class="ad-hero"><p>${greet()}, ${esc(S.me.name || "")} · ${esc(fmtLong(today))} · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}</p></div>
   <div class="mods">
-    ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ ca gác`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0, sc)}
+    ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ ca coi thi`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0, sc)}
     ${card("mg:team", "cream", "calendar", "Lịch dạy", `Chuẩn ${chuan} tiết/năm`, `${teachToday.length} buổi dạy hôm nay`, `${thua} GV thừa giờ · ${tkb.length} buổi/tuần`, undefined, sc)}
     ${card("mg:changes", "green", "building", "Đổi giờ giảng", "Ghi nhận của GV trong tổ", `${ch.length} ghi nhận`, `${ch7} trong 7 ngày qua`, undefined, sc)}
-    ${card("mg:slots", "pink", "calendarCheck", "Gác thi", "Ca thi có GV của tổ", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt gác`, undefined, sc)}
+    ${card("mg:slots", "pink", "calendarCheck", "Coi thi", "Ca thi có GV của tổ", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt coi thi`, undefined, sc)}
     ${card("mg:rade", "blue", "pencil", "Ra đề & chấm thi", "Phân công môn của tổ", `${radeOk} / ${radeN.length} môn có người ra đề`, `${radeN.filter((r) => r.raDe && !r.daNop).length} môn chưa nộp đề`, radeN.length ? (radeOk / radeN.length) * 100 : 0, sc)}
   </div>
   <div class="card"><div class="card-h"><h2>Giảng viên trong tổ</h2><button class="link" data-go="mg:stats" data-scope="${sc}">Xem chi tiết</button></div>
-    <div class="tbl-wrap"><table class="list"><thead><tr><th>Giảng viên</th><th>Ca gác thi</th><th>Tình trạng</th><th>Tiết dạy</th><th>Thừa giờ</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div></div>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th>Giảng viên</th><th>Ca coi thi</th><th>Tình trạng</th><th>Tiết dạy</th><th>Thừa giờ</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div></div>
   <div class="card"><div class="card-h"><h2>7 ngày tới</h2><span class="small">ca thi · đổi giờ giảng</span></div>${days || `<p class="muted">Không có gì trong 7 ngày tới.</p>`}</div>`;
 }

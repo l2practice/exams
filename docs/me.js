@@ -1,4 +1,4 @@
-// Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử gác thi.
+// Các trang của giảng viên: Tổng quan · Đăng ký ca thi · Ca của tôi · Lịch sử coi thi.
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
   statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, coSoTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
@@ -51,7 +51,7 @@ export function overviewHtml() {
   const hero = next ? `<div class="ov-hero">
       <div class="ov-date"><b>${Number(next.date.slice(8))}</b><span>Tháng ${Number(next.date.slice(5, 7))}</span></div>
       <div class="ov-hero-main"><div class="ov-k">Lịch gần nhất · ${next.date === today ? "Hôm nay" : dowName(next.date)}</div>
-        <h2>${next.kind === "thi" ? `Coi thi${next.vanDap ? " vấn đáp" : ""}${next.title.startsWith("Gác thi") ? "" : ` môn ${esc(next.title)}`}` : esc(next.title)}</h2>
+        <h2>${next.kind === "thi" ? `Coi thi${next.vanDap ? " vấn đáp" : ""}${next.title.startsWith("Coi thi") ? "" : ` môn ${esc(next.title)}`}` : esc(next.title)}</h2>
         <div class="ov-meta">${next.kind === "thi"
           ? `<span>${icon("clock")} Ca ${next.ca} · ${next.time}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}<span>${icon("calendar")} Có mặt lúc ${next.arrive}</span>`
           : `<span>${icon("clock")} ${esc(next.time)}</span><span>${icon("users")} ${esc(next.sub)}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}`}</div></div>
@@ -64,7 +64,7 @@ export function overviewHtml() {
   const exam = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendarCheck")}</span>Chỉ tiêu coi thi</h2><button class="link" data-go="me:mine">Xem thống kê ›</button></div>
       <div class="ov-big"><b>${done}</b> / ${min} ca theo định mức</div>
       <div class="bar stack"><span class="s1" style="width:${w(done)}%"></span><span class="s2" style="width:${w(up)}%"></span></div>
-      <p class="small ov-legend"><i class="s1"></i>${done} đã gác <i class="s2"></i>${up} sắp tới <i class="s3"></i>${short} còn thiếu</p></div>` : "";
+      <p class="small ov-legend"><i class="s1"></i>${done} đã coi thi <i class="s2"></i>${up} sắp tới <i class="s3"></i>${short} còn thiếu</p></div>` : "";
   const rows = items.map((x) => `<div class="ov-row"><div class="ov-d"><b>${dmOf(x.date)}</b><span>${dowName(x.date)}</span></div>
       <div class="ov-t"><b>${esc(x.title)}</b><span>${esc(x.kind === "thi" ? [x.time, x.where].filter(Boolean).join(" · ") : [x.time, x.where || x.sub].filter(Boolean).join(" · "))}</span></div>
       <span class="pill ${x.kind === "thi" ? (x.vanDap ? "warn" : "ok") : "info"}">${x.kind === "thi" ? (x.vanDap ? "Vấn đáp" : "Coi thi") : "Giảng dạy"}</span></div>`).join("");
@@ -88,25 +88,25 @@ export function mineHtml(tab) {
   const today = todayIso(), prior = Number(S.me.prior || 0), min = S.cfg.minCa || 20;
   const regs = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), w = warnings(regs);
   const past = tab === "past", list = regs.filter((r) => (past ? r.date < today : r.date >= today));
-  if (past) list.reverse();                                                        // đã gác: mới nhất lên đầu
+  if (past) list.reverse();                                                        // đã coi thi: mới nhất lên đầu
   const nUp = regs.filter((r) => r.date >= today).length, nDone = regs.length - nUp + prior;
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  const kpis = `<div class="kpis3">${kpi("green", "checkCircle", nDone, "Ca đã gác")}${kpi("blue", "calendarCheck", nUp, "Ca sắp tới")}${kpi("orange", "hourglass", Math.max(0, min - regs.length - prior), "Ca còn thiếu")}</div>`;
-  const tabSeg = `<div class="seg"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã gác (${nDone})</button></div>`;
+  const kpis = `<div class="kpis3">${kpi("green", "checkCircle", nDone, "Ca đã coi thi")}${kpi("blue", "calendarCheck", nUp, "Ca sắp tới")}${kpi("orange", "hourglass", Math.max(0, min - regs.length - prior), "Ca còn thiếu")}</div>`;
+  const tabSeg = `<div class="seg"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã coi thi (${nDone})</button></div>`;
   const bar = `<div class="card-bar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào lịch</button>` : ""}</div>`;
-  const notes = (past && prior ? `<div class="card-note"><b>${prior} ca</b> đã gác trước khi dùng app.</div>` : "")
+  const notes = (past && prior ? `<div class="card-note"><b>${prior} ca</b> đã coi thi trước khi dùng app.</div>` : "")
     + (!past && list.some((r) => w.clash(r)) ? `<div class="warnbox bad" style="margin:0 16px 12px">⚠ Có ca <b>trùng giờ</b>. Hãy đổi hoặc huỷ một trong hai ca.</div>` : "");
   const rows = list.map((r) => {
     const s = findSlot(r.slotId);
     const warn = past ? "" : w.clash(r) ? ` <span class="pill bad">Trùng giờ</span>` : w.multi(r) ? ` <span class="pill warn">${w.perDay[r.date]} ca/ngày</span>` : "";
-    const act = past ? `<span class="pill ok">Đã gác</span>` : `${s ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
+    const act = past ? `<span class="pill ok">Đã coi thi</span>` : `${s ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người coi thi" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
     return `<tr class="${w.clash(r) && !past ? "is-clash" : ""}"><td class="rl-date"><b>${dmOf(r.date)}</b><div class="small">${esc(dowOf(r.date))}</div></td>
       <td class="rl-ca"><b>Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}${warn}</td>
       <td class="rl-mon"><b>${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")}</b><div class="small">${esc([s?.mon, s ? coSoTxt(s) : ""].filter(Boolean).join(" · "))}</div></td>
       <td class="rl-act">${act}</td></tr>`;
   }).join("");
   const body = rows ? `<div class="tbl-wrap"><table class="list reg-list"><thead><tr><th>Ngày thi</th><th>Ca</th><th>Khoá · Ngành</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
-    : `<div class="center muted">${past ? "Chưa có ca nào đã gác trên app." : "Chưa có ca nào sắp tới."}</div>`;
+    : `<div class="center muted">${past ? "Chưa có ca nào đã coi thi trên app." : "Chưa có ca nào sắp tới."}</div>`;
   return (past ? "" : kpis) + `<div class="card flush">${bar}${notes}${body}</div>`;
 }
 
@@ -115,7 +115,7 @@ const utc = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 function calEvent(r) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca);
   const start = new Date(`${r.date}T${ci.arrive}:00+07:00`), end = new Date(new Date(`${r.date}T${ci.start}:00+07:00`).getTime() + 90 * 60000);   // shortcut: ca coi thi tính 90 phút, sửa nếu ca dài hơn
-  return { id: r.id, start, end, title: `Gác thi${s?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`,
+  return { id: r.id, start, end, title: `Coi thi${s?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`,
     details: `Có mặt tại Hội đồng thi lúc ${ci.arrive}. ${s ? slotWho(s) : ""}${s?.mon ? " · " + s.mon : ""}. ${dotName(r.dotId)}`, where: S.cfg.coSo || "" };
 }
 const icsText = (v) => String(v).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
@@ -199,7 +199,7 @@ function listFor(d, mine, pass) {
     const need = totalNeed(s), taken = totalTaken(regs, s.id), has = mineOf(s), why = reason(s, cnts), pend = S.pending[s.id];
     const st = has ? `<span class="pill ok">Đã đăng ký</span>` : s.vanDap ? `<span class="pill warn">Vấn đáp</span>` : why === "Đã đủ" ? `<span class="pill">Đã đủ</span>`
       : why === "Trùng giờ" ? `<span class="pill bad">Trùng giờ</span>` : why ? `<span class="pill">${esc(why)}</span>` : `<span class="pill ok">Còn ${need - taken} chỗ</span>`;
-    const act = pend ? `<span class="small">Đang xử lý…</span>` : has ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người gác" : "Đổi / Huỷ"}</button>`
+    const act = pend ? `<span class="small">Đang xử lý…</span>` : has ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người coi thi" : "Đổi / Huỷ"}</button>`
       : s.vanDap ? `<span class="small">Tổ trưởng phân công</span>` : why ? "" : `<button class="primary" data-reg="${esc(s.id)}">Đăng ký</button>`;
     return `<tr class="${has ? "is-mine" : ""}"><td class="rl-date"><b>${esc(dowOf(s.date))}, ${dmOf(s.date)}</b></td>
       <td class="rl-ca"><b>Ca ${s.ca}</b><div class="small">${caInfo(s.ca).start}</div></td>
@@ -311,15 +311,15 @@ async function cancel(s, confirmed = false) {
 /** Huỷ được khi: đợt chưa qua hạn chót đăng ký và còn ít nhất 48 giờ trước ca. Trả lý do nếu không huỷ được. */
 function cancelBlock(s) {
   if (s.vanDap) return "Đây là môn vấn đáp, bạn cần tham gia để đủ số lượng, hoặc bạn có thể đổi với giảng viên khác.";
-  if (!isRegOpen(S.dots.find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người gác thay (đổi ca).";
-  if (hoursToStart(s) < 48) return "Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người gác thay (đổi ca).";
+  if (!isRegOpen(S.dots.find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người coi thi thay (đổi ca).";
+  if (hoursToStart(s) < 48) return "Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người coi thi thay (đổi ca).";
   return "";
 }
 function hoursToStart(s) {
   return (new Date(`${s.date}T${caInfo(s.ca).start}:00+07:00`).getTime() - Date.now()) / 3600000;
 }
 function shiftMessage(error) {
-  return ({ vandap: "Ca vấn đáp do tổ trưởng phân công, không tự đăng ký được.", vandap_cancel: "Ca vấn đáp không huỷ được, chỉ đổi người gác.", cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", not_open: "Chưa tới giờ mở đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
+  return ({ vandap: "Ca vấn đáp do tổ trưởng phân công, không tự đăng ký được.", vandap_cancel: "Ca vấn đáp không huỷ được, chỉ đổi người coi thi.", cancel_closed: "Đã qua hạn chót đăng ký nên không thể huỷ, chỉ có thể đổi ca.", auth: "Phiên đăng nhập hết hạn, hãy đăng nhập lại.", closed: "Đợt thi đã đóng đăng ký.", not_open: "Chưa tới giờ mở đăng ký.", overlap: "Bạn đã có ca khác cùng ngày và cùng giờ.", full: "Ca vừa đủ người.", replacement: "Không tìm thấy giảng viên thay thế.", replacement_overlap: "Giảng viên thay thế đã có ca cùng giờ.", registration: "Không tìm thấy đăng ký của bạn." })[error] || error || "Không thực hiện được thao tác.";
 }
 async function shiftRequest(payload) {
   if (!scriptUrl) return { ok: false, error: "Chưa cấu hình Apps Script." };
@@ -329,7 +329,7 @@ async function shiftRequest(payload) {
     return await res.json();
   } catch { return { ok: false, error: "Lỗi mạng, vui lòng thử lại." }; }
 }
-/** Hộp thoại cho ca đã đăng ký: nhờ người khác gác thay (đổi ca) hoặc huỷ ca. Trả {mode, email} hoặc null. */
+/** Hộp thoại cho ca đã đăng ký: nhờ người khác coi thi thay (đổi ca) hoặc huỷ ca. Trả {mode, email} hoặc null. */
 function shiftDialog(s) {
   const current = S.myYear.find((r) => r.slotId === s.id), preferredTo = Number(current?.to || S.me.to);
   const busy = new Set(Object.values(S.regsBy).flat().filter((r) => r.date === s.date && Number(r.ca) === Number(s.ca) && r.email !== S.me.email).map((r) => r.email));
@@ -339,13 +339,13 @@ function shiftDialog(s) {
     const bg = document.createElement("div"); bg.className = "aw-od-bg";
     bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="sdTitle">
       <button type="button" class="aw-od-x" id="sdClose" aria-label="Đóng">✕</button>
-      <h2 id="sdTitle">Ca gác của bạn</h2>
+      <h2 id="sdTitle">Ca coi thi của bạn</h2>
       <p class="aw-od-sub"><b>${esc(fmtLong(s.date))}</b><br>Ca ${s.ca} · bắt đầu ${ci.start} (có mặt ${ci.arrive})</p>
       ${s.vanDap ? `<div class="warnbox">Đây là môn <b>vấn đáp</b>, bạn cần tham gia để đủ số lượng, hoặc bạn có thể đổi với giảng viên khác.</div>` : ""}
-      <div class="sd-block"><b>Nhờ người khác gác thay</b>
+      <div class="sd-block"><b>Nhờ người khác coi thi thay</b>
         ${choices.length ? `<select class="sel field" id="sdWho"><option value="">Chọn giảng viên…</option>${choices.map((t) => `<option value="${esc(t.email)}">${esc(t.name)} (${esc(TO_SHORT[t.to] || "")})</option>`).join("")}</select>
         <button type="button" class="primary wide" id="sdSwap" disabled>Đổi ca cho người này</button>` : `<p class="small">Chưa có giảng viên nào rảnh vào giờ này.</p>`}</div>
-      ${s.vanDap ? "" : `<div class="sd-block"><b>Không gác ca này nữa</b>
+      ${s.vanDap ? "" : `<div class="sd-block"><b>Không coi thi ca này nữa</b>
         <button type="button" class="danger wide" id="sdCancel" ${canCancel ? "" : "disabled"}>Huỷ ca này</button>
         ${canCancel ? "" : `<p class="small">${esc(block)}</p>`}</div>`}
     </div>`;
