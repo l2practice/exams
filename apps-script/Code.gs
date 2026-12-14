@@ -383,9 +383,10 @@ function syncUp(opts) {
   dots.forEach((d) => writes.push({ path: 'dots/' + d.ma,
     data: { name: d.ten, hocKy: d.hocKy, status: d.status, open: d.status === 'MO', deadline: d.hanChot || far, namHoc: d.namHoc, order: d.order } }));
   teachers.forEach((t, i) => {
-    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, phone: t.phone } });   // SĐT chỉ ở teachers (GV tự xem + quản lý), không ở roster
+    writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, phone: t.phone } });
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
-    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1 } });   // người không thuộc tổ (thư ký) không coi thi: không hiện trong bảng
+    // SĐT công khai trong khoa: hiện ở cột Ghi chú của bảng phân công ra đề & chấm thi
+    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1, phone: t.phone || '' } });   // người không thuộc tổ (thư ký) không coi thi: không hiện trong bảng
   });
   const caTimes = {}; [1, 2, 3, 4].forEach((c) => (caTimes[c] = cfg.ca[c]));
   writes.push({ path: 'config/main', data: { namHoc: cfg.namHoc, minCa: cfg.toiThieu, khoaNam1: Number(cfg.khoaNam1 || 0),

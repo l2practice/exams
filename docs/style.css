@@ -1000,3 +1000,4 @@ button.link,button.ghost{background:transparent}
 .aw-x{min-width:44px;min-height:44px;padding:0;border-radius:10px;font-size:1.1rem}
 #pageActs button.mini{min-height:46px;padding:6px 14px;font-size:.92rem}
 .rd-one{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.rd-one label{font-weight:700;display:block;margin-bottom:6px}#rdOneBox{margin:16px 0 0;border:2px solid var(--p)}
+.rd-note div{margin-top:2px;color:var(--ink-2)}.rd-ph{margin-bottom:4px;color:var(--ink-2)}

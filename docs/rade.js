@@ -62,7 +62,9 @@ function tailsOf(rs, kh) {
 // ---------------------------------------------------------------- Dữ liệu
 const nameOf = (email) => S.roster.find((r) => r.email === email)?.name || email || "";
 const emailOf = (name) => { const k = norm(name); return k ? S.roster.find((r) => norm(r.name) === k)?.email || "" : ""; };
-const phoneOf = (email) => (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
+const phoneOf = (email) => S.roster.find((r) => r.email === email)?.phone || (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
+/** Dòng 1 của Ghi chú: SĐT (các) GV ra đề. */
+const phonesOf = (r) => uniq(r.raDes.map(phoneOf)).join(", ");
 export const canEditTo = (to) => !!(S.me?.admin || S.me?.mod || (S.me?.leadTo && Number(S.me.leadTo) === Number(to)));
 const editTos = () => [1, 2, 3].filter(canEditTo);
 const uniq = (a) => [...new Set(a.filter(Boolean))];
@@ -172,14 +174,14 @@ function tableHtml(g, rs) {
         <input class="field" type="text" list="rdNoteList" maxlength="60" data-rade="${esc(r.id)}" data-k="thiNote" value="${esc(r.thiNote || "")}" placeholder="Ca / hình thức" aria-label="Ca thi hoặc hình thức"></td>
       <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}</td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
-      <td><input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="${esc(phoneOf(r.raDes[0])) || "Ghi chú"}" aria-label="Ghi chú"></td></tr>`
+      <td>${phonesOf(r) ? `<div class="small rd-ph">${esc(phonesOf(r))}</div>` : ""}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
     : `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
       <td class="c" data-l="Ngày thi">${day(r)}</td>
       <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : ""}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
-      ${r.ghiChu ? `<td class="small" data-l="Ghi chú">${esc(r.ghiChu)}</td>` : phoneOf(r.raDes[0]) ? `<td class="small muted" data-l="Ghi chú">${esc(phoneOf(r.raDes[0]))}</td>` : "<td></td>"}</tr>`);
+      ${phonesOf(r) || r.ghiChu ? `<td class="small rd-note" data-l="Ghi chú">${phonesOf(r) ? `<span>${esc(phonesOf(r))}</span>` : ""}${r.ghiChu ? `<div>${esc(r.ghiChu)}</div>` : ""}</td>` : "<td></td>"}</tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
@@ -207,7 +209,7 @@ function oneHtml() {
       ${f("rdOneRa", "GV ra đề", txt("rdOneRa", "Gõ tên…", "rdGvList"))}
       ${f("rdOneGk1", "Giám khảo 1", txt("rdOneGk1", "Gõ tên…", "rdGvList"))}
       ${f("rdOneGk2", "Giám khảo 2", txt("rdOneGk2", "Gõ tên…", "rdGvList"))}
-      ${f("rdOneNote", "Ghi chú", txt("rdOneNote", "Trống: tự lấy SĐT GV ra đề"))}
+      ${f("rdOneNote", "Ghi chú", txt("rdOneNote", "SĐT GV ra đề tự hiện; ghi thêm nếu cần"))}
     </div>
     <p class="small muted">Nhiều GV ra đề / giám khảo: ngăn bằng dấu phẩy, hoặc thêm sau trong bảng.</p>
     <div class="err" id="rdOneErr" role="alert"></div>
@@ -487,7 +489,7 @@ async function exportDocx(to, list) {
     body.push(new Table({ width: dxa(9900), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ children: [
       cell(String(i + 1)), cell(kh.startsWith("K") ? r.hocPhan : [r.hocPhan, r.lop].filter(Boolean).join(" – "), { align: AlignmentType.LEFT }),
       cell(r.ngayThi ? [dmy(r.ngayThi), ...(r.thiNote ? [`(${r.thiNote})`] : [])] : r.thiNote ? [`(${r.thiNote})`] : [examDays(r.hocPhan)]),
-      cell(r.raDes.map(nameOf)), cell(r.gk1s.map(nameOf)), cell(r.gk2s.map(nameOf)), cell(r.ghiChu || phoneOf(r.raDes[0])),
+      cell(r.raDes.map(nameOf)), cell(r.gk1s.map(nameOf)), cell(r.gk2s.map(nameOf)), cell([phonesOf(r), r.ghiChu].filter(Boolean)),
     ] }))] }));
   }
   const sign = store.get("gacthi.radeSign");
