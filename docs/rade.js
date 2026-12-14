@@ -60,7 +60,10 @@ function tailsOf(rs, kh) {
 }
 
 // ---------------------------------------------------------------- Dữ liệu
-const nameOf = (email) => S.roster.find((r) => r.email === email)?.name || email || "";
+// GV ngoài khoa (dạy môn chung, không có tài khoản): lưu "ext:Họ tên" thay cho email, không gửi mail
+const isExt = (e) => String(e || "").startsWith("ext:");
+const extOf = (name) => "ext:" + String(name).trim().replace(/\s+/g, " ").replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase());
+const nameOf = (email) => (isExt(email) ? email.slice(4) : S.roster.find((r) => r.email === email)?.name || email || "");
 const emailOf = (name) => { const k = norm(name); return k ? S.roster.find((r) => norm(r.name) === k)?.email || "" : ""; };
 const phoneOf = (email) => S.roster.find((r) => r.email === email)?.phone || (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
 /** Dòng 1 của Ghi chú: SĐT (các) GV ra đề. */
@@ -147,7 +150,7 @@ function allHtml(hkSel) {
   const groups = new Map();
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
-  const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !((r.notified || {}).gks || []).includes(e)))).length : 0;
+  const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
     <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
@@ -159,7 +162,7 @@ function allHtml(hkSel) {
 
 function tableHtml(g, rs) {
   const [to, kh] = g.split("|"), can = canEditTo(to), ed = can && editing.has(g), me = S.me.email, tails = tailsOf(rs, kh);
-  const nm = (e) => `<span class="${e === me ? "rd-me" : ""}">${esc(nameOf(e))}</span>`;
+  const nm = (e) => `<span class="${e === me ? "rd-me" : ""}">${esc(nameOf(e))}</span>${isExt(e) ? `<div class="small muted">ngoài khoa</div>` : ""}`;
   const names = (a) => (a.length ? a.map(nm).join("<br>") : `<span class="muted">—</span>`);
   const pick = (r, k, ph, val = "") => `<input class="field gvpick" type="text" list="rdGvList" data-rade="${esc(r.id)}" data-k="${k}" value="${esc(val)}" placeholder="${ph}" autocomplete="off">`;
   const chips = (r, k, a) => `<div class="gks">${a.map((e) => `<span class="gkchip">${esc(nameOf(e))}<button type="button" data-rdgkdel="${esc(r.id)}" data-k="${k}" data-e="${esc(e)}" aria-label="Bỏ ${esc(nameOf(e))}">×</button></span>`).join("")}
@@ -240,7 +243,7 @@ function findGv(name) {
   const exact = S.roster.find((r) => norm(r.name) === k);
   if (exact) return exact.email;
   const hits = S.roster.filter((r) => norm(r.name).endsWith(" " + k));
-  return hits.length === 1 ? hits[0].email : null;
+  return hits.length === 1 ? hits[0].email : hits.length ? null : undefined;   // null: trùng nhiều người; undefined: không có trong danh sách
 }
 /** "29/12/2026 Ca 1" → {ngayThi, thiNote}; "Tiểu luận" → chỉ ghi chú hình thức. */
 function parseDay(txt) {
@@ -277,7 +280,10 @@ function parseLines(text, to) {
       if (full.length && !full.every((x) => parseLop(x)?.l)) err.push(`không đọc được lớp "${lopIn}"`);
     } else lop = lopIn || "";
     // GV
-    const gv = (n) => { const e = findGv(n); if (e === null) err.push(`không tìm thấy GV "${n}"`); return e || ""; };
+    const gv = (n) => { const e = findGv(n);
+      if (e === null) err.push(`có nhiều GV tên "${n}", gõ đủ họ tên`);
+      if (e === undefined) { if (n.trim().split(/\s+/).length >= 2) return extOf(n); err.push(`không tìm thấy GV "${n}" (GV ngoài khoa thì gõ đủ họ tên)`); }
+      return e || ""; };
     const list = (s) => (s || "").split(/\s*[,;+]\s*/).filter(Boolean).map(gv).filter(Boolean);
     const raDes = list(raIn), gk1s = list(g1In), gk2s = list(g2In);
     return { ...item, kh, hocPhan: hocPhan.replace(/\s+/g, " "), lop, lopGiven: !!(lopIn || pk?.l), ...parseDay(dayIn), raDes, gk1s, gk2s, ghiChu: ghiChu || "", err,
@@ -286,8 +292,9 @@ function parseLines(text, to) {
 }
 function previewHtml() {
   const ok = pending.filter((x) => !x.err.length), list = subjects();
-  const names = (a) => a.map(nameOf).join(", ");
-  return `<div class="tbl-wrap"><table class="list rd-prev"><thead><tr><th>#</th><th>Kết quả đọc</th><th></th></tr></thead><tbody>
+  const names = (a) => a.map((e) => nameOf(e) + (isExt(e) ? " (ngoài khoa)" : "")).join(", ");
+  const exts = uniq(ok.flatMap((x) => [...x.raDes, ...x.gk1s, ...x.gk2s]).filter(isExt)).map(nameOf);
+  return (exts.length ? `<p class="small rd-ext">Không có trong danh sách GV của khoa, sẽ lưu là <b>GV ngoài khoa</b> (không có tài khoản, không nhận mail): ${esc(exts.join(", "))}. Nếu là gõ sai tên GV của khoa, hãy sửa rồi bấm <b>Đọc thử</b> lại.</p>` : "") + `<div class="tbl-wrap"><table class="list rd-prev"><thead><tr><th>#</th><th>Kết quả đọc</th><th></th></tr></thead><tbody>
     ${pending.map((x, i) => `<tr class="${x.err.length ? "bad" : ""}"><td>${i + 1}</td><td>${x.err.length ? `<div class="small muted">${esc(x.line)}</div><div class="small bad-t">${esc(x.err.join("; "))}</div>` : `<b>${esc(TO_CHIP[x.to])} ${esc(khLabel(x.kh))} · ${esc(x.hocPhan)}</b> <span class="small muted">${esc(x.lopGiven ? x.lop : list.find((r) => r.id === x.id)?.lop || x.lop)}</span>
       <div class="small">${[x.ngayThi ? "Thi " + dmy(x.ngayThi) : "", x.thiNote, x.raDes.length ? "Ra đề: " + names(x.raDes) : "", x.gk1s.length ? "GK1: " + names(x.gk1s) : "", x.gk2s.length ? "GK2: " + names(x.gk2s) : "", x.ghiChu ? "Ghi chú: " + x.ghiChu : ""].filter(Boolean).map(esc).join(" · ") || "Chưa có người / ngày thi"}</div>`}</td>
       <td>${x.err.length ? `<span class="pill bad">Lỗi</span>` : `<span class="pill ${list.some((r) => r.id === x.id) ? "info" : "ok"}">${list.some((r) => r.id === x.id) ? "Cập nhật" : "Thêm mới"}</span>`}</td></tr>`).join("")}
@@ -343,8 +350,13 @@ export function radeChange(e) {
   let patch = { [k]: t.value.trim() };
   if (k === "vanDap" || k === "daNop") patch = { [k]: t.checked };
   if (k.endsWith("Add")) {   // raDeAdd / gk1Add / gk2Add → thêm vào danh sách raDes / gk1s / gk2s
-    const em = findGv(t.value), lk = k.slice(0, -3) + "s";
-    if (t.value.trim() && !em) { toast(`Không có giảng viên tên "${t.value.trim()}". Gõ vài chữ rồi chọn tên trong danh sách gợi ý.`); t.value = ""; return true; }
+    let em = findGv(t.value); const lk = k.slice(0, -3) + "s";
+    const v = t.value.trim();
+    if (v && em === null) { toast(`Có nhiều GV tên "${v}". Gõ đủ họ tên hoặc chọn trong danh sách gợi ý.`); t.value = ""; return true; }
+    if (v && em === undefined) {
+      if (v.split(/\s+/).length < 2 || !confirm(`"${v}" không có trong danh sách GV của khoa.\n\nThêm làm GV ngoài khoa (không có tài khoản, không nhận mail)?`)) { t.value = ""; return true; }
+      em = extOf(v);
+    }
     t.value = ""; if (!em || r[lk].includes(em)) return true;
     patch = { [lk]: [...r[lk], em] };
     t.blur();

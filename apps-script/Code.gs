@@ -1131,7 +1131,7 @@ function radeNotifyReq(req) {
 function notifyRade(cfg, teachers, tos, hk) {
   const list = fsList('rade').filter((r) => r.namHoc === cfg.namHoc && tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk));
   const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
-  const low = (a) => a.map((x) => String(x).toLowerCase()).filter((x, i, b) => x && b.indexOf(x) === i);
+  const low = (a) => a.map((x) => (String(x).indexOf('@') > 0 ? String(x).toLowerCase() : String(x))).filter((x, i, b) => x && b.indexOf(x) === i);
   const per = {}, patches = [];
   list.forEach((r) => {
     const nt = r.notified || {}, nn = Object.assign({}, nt);
@@ -1140,7 +1140,8 @@ function notifyRade(cfg, teachers, tos, hk) {
     const gks = low([].concat(r.gks || [], g1, g2));
     const oldRa = [].concat(nt.raDes || [], nt.raDe || []), oldGk = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
     const row = { r, ras, g1, g2 };
-    const add = (e, role) => { const p = (per[e] = per[e] || {}); (p[r._id] = p[r._id] || { row, roles: [] }).roles.push(role); };
+    const add = (e, role) => { if (e.indexOf('@') < 0) return;   // GV ngoài khoa ("ext:Họ tên"): không có email, không gửi
+      const p = (per[e] = per[e] || {}); (p[r._id] = p[r._id] || { row, roles: [] }).roles.push(role); };
     ras.forEach((e) => { if (oldRa.indexOf(e) < 0) add(e, 'Ra đề'); });
     g1.forEach((e) => { if (oldGk.indexOf(e) < 0) add(e, 'Giám khảo 1'); });
     g2.forEach((e) => { if (oldGk.indexOf(e) < 0) add(e, 'Giám khảo 2'); });
@@ -1164,7 +1165,7 @@ function notifyRade(cfg, teachers, tos, hk) {
 /** Mail phân công: cùng khung với mail nhắc lịch coi thi; bảng Học phần | Ra đề | GK 1 | GK 2, tên người nhận tô đậm. */
 function buildRadeMail(cfg, name, me, items, byEmail) {
   const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
-  const nm = (e) => (byEmail[e] ? byEmail[e].name : e);
+  const nm = (e) => (byEmail[e] ? byEmail[e].name : String(e).replace(/^ext:/, ''));
   const who = (arr) => arr.length ? arr.map((e) => e === me ? `<b style="color:#168F89">${esc(nm(e))}</b>` : esc(nm(e))).join('<br>') : '<span style="color:#9aa3b0">—</span>';
   const td = 'padding:10px 8px;border-top:1px solid #e3e7ee;vertical-align:top;font-size:15px;line-height:1.4;color:#18202c';
   const th = 'padding:9px 8px;text-align:left;font-size:13px;font-weight:700;color:#556070;background:#eef2f6';
@@ -1214,7 +1215,7 @@ function radeDeadlines(cfg, log, sent, teachers) {
   const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   fsList('rade').filter((r) => r.namHoc === cfg.namHoc).forEach((r) => {
-    const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && a.indexOf(x) === i);
+    const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && String(x).indexOf('@') > 0 && a.indexOf(x) === i);
     if (!ras.length || r.daNop || !r.hanNop) return;
     const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
     if (days !== 3 && days !== 1) return;

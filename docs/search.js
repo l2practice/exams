@@ -89,7 +89,7 @@ function render() {
   const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy (thời khoá biểu)</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
       <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
       <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
-  const nm = (e) => S.roster.find((x) => x.email === e)?.name || e;
+  const nm = (e) => (String(e).startsWith("ext:") ? e.slice(4) : S.roster.find((x) => x.email === e)?.name || e);
   const rade = searchRade(q, (S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc), nm);
   const ppl = (a, hit) => a.map((e) => (hit.has(nm(e)) ? `<mark>${esc(nm(e))}</mark>` : esc(nm(e)))).join(", ") || "—";
   const phone = (e) => S.roster.find((x) => x.email === e)?.phone || "";
