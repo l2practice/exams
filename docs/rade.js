@@ -66,8 +66,19 @@ const extOf = (name) => "ext:" + String(name).trim().replace(/\s+/g, " ").replac
 const nameOf = (email) => (isExt(email) ? email.slice(4) : S.roster.find((r) => r.email === email)?.name || email || "");
 const emailOf = (name) => { const k = norm(name); return k ? S.roster.find((r) => norm(r.name) === k)?.email || "" : ""; };
 const phoneOf = (email) => S.roster.find((r) => r.email === email)?.phone || (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
-/** Dòng 1 của Ghi chú: SĐT (các) GV ra đề. */
-const phonesOf = (r) => uniq(r.raDes.map(phoneOf)).join(", ");
+/** Tên gọi ngắn: tên (Tú); trùng tên với GV khác thì thêm tên đệm (Lan Anh). */
+const shortName = (e) => {
+  const w = nameOf(e).trim().split(/\s+/), last = norm(w[w.length - 1] || "");
+  const dup = S.roster.some((x) => x.email !== e && norm(String(x.name).trim().split(/\s+/).pop()) === last);
+  return w.slice(dup && w.length > 2 ? -2 : -1).join(" ");
+};
+/** Dòng đầu của Ghi chú: "Tên SĐT" của giám khảo 1 và 2 (chưa có giám khảo thì của GV ra đề). */
+const phoneLines = (r) => { const gk = uniq([...r.gk1s, ...r.gk2s]);
+  return (gk.length ? gk : r.raDes).filter((e) => phoneOf(e)).map((e) => `${shortName(e)} ${phoneOf(e)}`); };
+const phonesOf = (r) => phoneLines(r).join(", ");
+/** Ghi chú tự gõ, bỏ các SĐT đã hiện ở dòng trên (tránh in 2 lần). */
+const noteOf = (r) => { const known = phoneLines(r).map((x) => x.replace(/\D/g, ""));
+  return String(r.ghiChu || "").replace(/(?:\+?84|0)\d{2,3}[ .]?\d{3}[ .]?\d{3,4}/g, (m) => (known.includes(m.replace(/\D/g, "")) ? "" : m)).replace(/^[\s,;·-]+|[\s,;·-]+$/g, "").replace(/\s*([,;])\s*(?=[,;]|$)/g, ""); };
 export const canEditTo = (to) => !!(S.me?.admin || S.me?.mod || (S.me?.leadTo && Number(S.me.leadTo) === Number(to)));
 const editTos = () => [1, 2, 3].filter(canEditTo);
 const uniq = (a) => [...new Set(a.filter(Boolean))];
@@ -178,14 +189,14 @@ function tableHtml(g, rs) {
       <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> Đã nộp đề</label></td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
-      <td>${phonesOf(r) ? `<div class="small rd-ph">${esc(phonesOf(r))}</div>` : ""}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
+      <td>${phoneLines(r).map((x) => `<div class="small rd-ph">${esc(x)}</div>`).join("")}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
     : `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
       <td class="c" data-l="Ngày thi">${day(r)}</td>
       <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : ""}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
-      ${phonesOf(r) || r.ghiChu ? `<td class="small rd-note" data-l="Ghi chú">${phonesOf(r) ? `<span>${esc(phonesOf(r))}</span>` : ""}${r.ghiChu ? `<div>${esc(r.ghiChu)}</div>` : ""}</td>` : "<td></td>"}</tr>`);
+      ${phonesOf(r) || noteOf(r) ? `<td class="small rd-note" data-l="Ghi chú">${phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("")}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td>` : "<td></td>"}</tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
@@ -476,7 +487,7 @@ async function exportAll() {
 }
 async function exportDocx(to, list) {
   const D = await loadDocx();
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, VerticalMergeType, TableLayoutType, VerticalAlign, PageOrientation } = D;
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, VerticalMergeType, TableLayoutType, VerticalAlign, PageOrientation, HeightRule } = D;
   const F = "Times New Roman", SZ = 26;
   const p = (text, o = {}) => new Paragraph({ alignment: o.align ?? AlignmentType.CENTER, spacing: { after: o.after ?? 0, before: o.before ?? 0 }, children: [new TextRun({ text, bold: o.bold, italics: o.italics, font: F, size: o.size || SZ })] });
   const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, noB = { top: none, bottom: none, left: none, right: none };
@@ -486,9 +497,10 @@ async function exportDocx(to, list) {
     new TableCell({ borders: noB, width: dxa(5600), children: [p("TRƯỜNG ĐẠI HỌC ĐỒNG NAI", { size: 24 }), p("KHOA NGOẠI NGỮ", { bold: true, size: 24 })] }),
     new TableCell({ borders: noB, width: dxa(9200), children: [p("CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM", { bold: true, size: 24 }), p("Độc lập - Tự do - Hạnh phúc", { bold: true, size: 24 })] }),
   ] })] });
-  const W = [700, 3600, 2000, 2500, 2300, 2300, 1400];   // TT · học phần · ngày thi · ra đề · GK1 · GK2 · ghi chú
+  const W = [600, 3200, 1600, 2400, 2300, 2300, 2400];   // TT · học phần · ngày thi · ra đề · GK1 · GK2 · ghi chú
   const cell = (lines, o = {}) => new TableCell({ columnSpan: o.span, verticalMerge: o.vm, verticalAlign: VerticalAlign.CENTER,
-    children: (Array.isArray(lines) ? (lines.length ? lines : [""]) : [lines]).map((t) => p(t, { bold: o.bold, align: o.align ?? AlignmentType.CENTER })) });
+    margins: { top: 60, bottom: 60, left: 80, right: 80 },
+    children: (Array.isArray(lines) ? (lines.length ? lines : [""]) : [lines]).map((t) => p(t, { bold: o.bold, size: o.size, align: o.align ?? AlignmentType.CENTER })) });
   const R = VerticalMergeType.RESTART, C = VerticalMergeType.CONTINUE;
   const headRows = () => [
     new TableRow({ tableHeader: true, children: [cell("TT", { bold: true, vm: R }), cell("Tên học phần/lớp", { bold: true, vm: R }), cell("Ngày thi", { bold: true, vm: R }), cell("Họ tên GV ra đề", { bold: true, vm: R }), cell("Họ tên giám khảo", { bold: true, span: 2 }), cell("Ghi chú", { bold: true, vm: R })] }),
@@ -499,10 +511,10 @@ async function exportDocx(to, list) {
   for (const [kh, rs] of groups) {
     const tails = tailsOf(rs, kh);
     body.push(p(`${TO_CHIP[to]} ${khLabel(kh)}${tails ? ` (${tails})` : ""}`, { bold: true, align: AlignmentType.LEFT, before: 200, after: 80 }));
-    body.push(new Table({ width: dxa(14800), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ children: [
+    body.push(new Table({ width: dxa(14800), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ height: { value: 820, rule: HeightRule.ATLEAST }, cantSplit: true, children: [
       cell(String(i + 1)), cell(kh.startsWith("K") ? r.hocPhan : [r.hocPhan, r.lop].filter(Boolean).join(" – "), { align: AlignmentType.LEFT }),
       cell(r.ngayThi ? [dmy(r.ngayThi), ...(r.thiNote ? [`(${r.thiNote})`] : [])] : r.thiNote ? [`(${r.thiNote})`] : [examDays(r.hocPhan)]),
-      cell(r.raDes.map(nameOf)), cell(r.gk1s.map(nameOf)), cell(r.gk2s.map(nameOf)), cell([phonesOf(r), r.ghiChu].filter(Boolean)),
+      cell(r.raDes.map(nameOf)), cell(r.gk1s.map(nameOf)), cell(r.gk2s.map(nameOf)), cell([...phoneLines(r), noteOf(r)].filter(Boolean), { size: 24 }),
     ] }))] }));
   }
   const sign = store.get("gacthi.radeSign");
