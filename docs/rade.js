@@ -147,7 +147,7 @@ function allHtml(hkSel) {
   const groups = new Map();
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
-  const waiting = mgr ? shown.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !((r.notified || {}).gks || []).includes(e)))).length : 0;
+  const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !((r.notified || {}).gks || []).includes(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
     <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
@@ -417,9 +417,11 @@ export function radeClick(e) {
     return true;
   }
   if (t.id === "rdMail") {
+    const scope = S.me?.admin || S.me?.mod ? "cả 3 tổ" : `tổ ${TO_CHIP[S.me?.leadTo] || ""}`;
+    if (!confirm(`Gửi mail báo phân công ${HK[hk]} của ${scope} cho những thầy/cô MỚI được phân công?\n\nNgười đã nhận mail trước đó sẽ không nhận lại.`)) return true;
     t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
-    post("radeNotify", {}).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
-      .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Mail vẫn tự gửi trong vòng 1 giờ."; })
+    post("radeNotify", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
+      .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
   }

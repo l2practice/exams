@@ -1107,13 +1107,13 @@ function sendReminders() {
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
   remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
-  try { notifyRade(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }
+  try { radeDeadlines(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
 }
 
 // ---------------------------------------------------------------- Ra đề & chấm thi
 const RADE_HK = { 1: 'Học kì I', 2: 'Học kì II', 3: 'Học kì hè' };
 
-/** Nút "Gửi mail báo phân công ngay" trên web (quản lý). */
+/** Nút "Gửi mail báo phân công" trên web (admin / tổ trưởng). Không có lịch tự gửi. */
 function radeNotifyReq(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
@@ -1122,45 +1122,98 @@ function radeNotifyReq(req) {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
-    return { ok: true, sent: notifyRade(cfg, log, new Set(), teachers, true) };
+    const tos = me.admin || me.mod ? [1, 2, 3] : [me.leadTo];   // tổ trưởng chỉ gửi cho tổ mình
+    return { ok: true, sent: notifyRade(cfg, teachers, tos, Number(req.hk) || 0) };
   } finally { lock.releaseLock(); }
 }
 
-/** (1) Ai mới được phân công (chưa có trong "notified") → một thư gộp mọi môn của người đó.
- *  (2) GV ra đề chưa nộp: nhắc 3 ngày và 1 ngày trước hạn nộp (mỗi mốc một lần). Trả số thư đã gửi. */
-function notifyRade(cfg, log, sent, teachers, onlyNew) {
-  const list = fsList('rade').filter((r) => r.namHoc === cfg.namHoc);
-  if (!list.length) return 0;
+/** Gửi cho người MỚI được phân công (chưa có trong "notified") một thư gộp mọi môn của người đó, dạng bảng. Trả số thư đã gửi. */
+function notifyRade(cfg, teachers, tos, hk) {
+  const list = fsList('rade').filter((r) => r.namHoc === cfg.namHoc && tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk));
   const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
-  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
-  const line = (r, lbl) => `- ${r.hocPhan} – lớp ${r.lop} (${RADE_HK[r.hk] || ''}): ${lbl}${lbl === 'Ra đề' && r.hanNop ? `, hạn nộp đề ${dmy(r.hanNop)}` : ''}`;
+  const low = (a) => a.map((x) => String(x).toLowerCase()).filter((x, i, b) => x && b.indexOf(x) === i);
   const per = {}, patches = [];
   list.forEach((r) => {
     const nt = r.notified || {}, nn = Object.assign({}, nt);
-    // GV ra đề: danh sách raDes (mặc định các GV dạy); raDe của dữ liệu cũ vẫn tính
-    const ras = [].concat(r.raDes || [], r.raDe || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i);
-    const oldRa = [].concat(nt.raDes || [], nt.raDe || []);
-    ras.forEach((e) => { if (oldRa.indexOf(e) < 0) (per[e] = per[e] || []).push(line(r, 'Ra đề')); });
+    const ras = low([].concat(r.raDes || [], r.raDe || []));
+    const g1 = low([].concat(r.gk1s || [], r.gk1 || [])), g2 = low([].concat(r.gk2s || [], r.gk2 || []));
+    const gks = low([].concat(r.gks || [], g1, g2));
+    const oldRa = [].concat(nt.raDes || [], nt.raDe || []), oldGk = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
+    const row = { r, ras, g1, g2 };
+    const add = (e, role) => { const p = (per[e] = per[e] || {}); (p[r._id] = p[r._id] || { row, roles: [] }).roles.push(role); };
+    ras.forEach((e) => { if (oldRa.indexOf(e) < 0) add(e, 'Ra đề'); });
+    g1.forEach((e) => { if (oldGk.indexOf(e) < 0) add(e, 'Giám khảo 1'); });
+    g2.forEach((e) => { if (oldGk.indexOf(e) < 0) add(e, 'Giám khảo 2'); });
+    gks.filter((e) => g1.indexOf(e) < 0 && g2.indexOf(e) < 0 && oldGk.indexOf(e) < 0).forEach((e) => add(e, 'Giám khảo'));
     if (ras.length) { nn.raDes = ras; nn.raDe = ras[0]; }
-    // Giám khảo: danh sách gks (môn vấn đáp có nhiều GK); gk1, gk2 của dữ liệu cũ vẫn tính
-    const gks = [].concat(r.gks || [], r.gk1 || [], r.gk2 || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i);
-    const old = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
-    gks.forEach((e) => { if (old.indexOf(e) < 0) (per[e] = per[e] || []).push(line(r, r.vanDap ? 'Giám khảo vấn đáp' : 'Giám khảo')); });
     if (gks.length) nn.gks = gks;
     if (JSON.stringify(nn) !== JSON.stringify(nt)) patches.push({ path: 'rade/' + r._id, data: { notified: nn } });
   });
   let n = 0;
-  const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
   Object.keys(per).forEach((e) => {
-    const t = byEmail[e];
-    sendMail({ to: e, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Phân công ra đề / chấm thi (${per[e].length} môn)`,
-      body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nKhoa phân công thầy/cô:\n${per[e].join('\n')}${link}\n\nTrân trọng.` });
+    const t = byEmail[e], items = Object.keys(per[e]).map((k) => per[e][k]);
+    items.sort((a, b) => (a.row.r.ngayThi || '9').localeCompare(b.row.r.ngayThi || '9') || String(a.row.r.hocPhan).localeCompare(String(b.row.r.hocPhan), 'vi'));
+    const mail = buildRadeMail(cfg, t ? t.name : '', e, items, byEmail);
+    sendMail({ to: e, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: mail.subject, body: mail.text, htmlBody: mail.html });
     n++;
   });
   if (patches.length) fsCommit(patches);
-  if (onlyNew) return n;
+  return n;
+}
+
+/** Mail phân công: cùng khung với mail nhắc lịch coi thi; bảng Học phần | Ra đề | GK 1 | GK 2, tên người nhận tô đậm. */
+function buildRadeMail(cfg, name, me, items, byEmail) {
+  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+  const nm = (e) => (byEmail[e] ? byEmail[e].name : e);
+  const who = (arr) => arr.length ? arr.map((e) => e === me ? `<b style="color:#168F89">${esc(nm(e))}</b>` : esc(nm(e))).join('<br>') : '<span style="color:#9aa3b0">—</span>';
+  const td = 'padding:10px 8px;border-top:1px solid #e3e7ee;vertical-align:top;font-size:15px;line-height:1.4;color:#18202c';
+  const th = 'padding:9px 8px;text-align:left;font-size:13px;font-weight:700;color:#556070;background:#eef2f6';
+  const rows = items.map(({ row, roles }) => {
+    const r = row.r, ngay = r.ngayThi ? `Thi ${dmy(r.ngayThi)}${r.thiNote ? ' · ' + esc(r.thiNote) : ''}` : (r.thiNote ? esc(r.thiNote) : 'Chưa có ngày thi');
+    return `<tr><td style="${td}"><b>${esc(r.hocPhan)}</b><div style="font-size:13px;color:#556070">${esc(r.lop || '')} · ${esc(RADE_HK[r.hk] || '')}</div>
+      <div style="font-size:13px;color:#556070">${ngay}</div>
+      <div style="margin-top:4px"><span style="display:inline-block;background:#e3f4f2;color:#0f6f6a;font-size:13px;font-weight:700;padding:3px 8px;border-radius:8px">Thầy/cô: ${esc(roles.join(', '))}</span></div></td>
+      <td style="${td}">${who(row.ras)}</td><td style="${td}">${who(row.g1)}</td><td style="${td}">${who(row.g2)}</td></tr>`;
+  }).join('');
+  const nRa = items.filter((i) => i.roles.indexOf('Ra đề') >= 0).length, nGk = items.filter((i) => i.roles.some((x) => x !== 'Ra đề')).length;
+  const sum = [nRa ? `ra đề <b>${nRa} môn</b>` : '', nGk ? `chấm thi <b>${nGk} môn</b>` : ''].filter(String).join(' và ');
+  const subject = `[Phân công] Ra đề / chấm thi: ${items.length} môn`;
+  const button = cfg.webUrl
+    ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem bảng phân công</a></td></tr>` : '';
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9"><tr><td align="center" style="padding:16px 10px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;background:#ffffff;border-radius:14px;overflow:hidden">
+    <tr><td style="background:#168F89;padding:18px 20px">
+      <div style="font-size:14px;color:#d7f0ed">Khoa Ngoại ngữ · Trường ĐH Đồng Nai</div>
+      <div style="font-size:24px;font-weight:700;color:#ffffff;margin-top:2px">Phân công ra đề &amp; chấm thi</div>
+    </td></tr>
+    <tr><td style="padding:20px">
+      <p style="font-size:18px;line-height:1.5;margin:0 0 12px;color:#18202c">Kính gửi thầy/cô <b>${esc(name)}</b>,</p>
+      <p style="font-size:18px;line-height:1.5;margin:0 0 16px;color:#18202c">Khoa phân công thầy/cô ${sum} (năm học ${esc(cfg.namHoc)}):</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9dfe8;border-left:6px solid #168F89;border-radius:10px;border-collapse:separate;overflow:hidden;margin-bottom:16px">
+        <tr><th style="${th};width:38%">Học phần</th><th style="${th}">Ra đề</th><th style="${th}">Giám khảo 1</th><th style="${th}">Giám khảo 2</th></tr>${rows}
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">Số điện thoại và ghi chú của từng môn có trong bảng phân công trên web. Ra đề xong, thầy/cô vào <b>Ra đề &amp; chấm thi → Của tôi</b> đánh dấu <b>Đã nộp</b>. Thư này gửi tự động, vui lòng không trả lời.</p>
+    </td></tr>
+  </table>
+  <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai')}</div>
+</td></tr></table></body></html>`;
+  const plain = (a) => a.map(nm).join(', ') || '—';
+  const text = `Kính gửi thầy/cô ${name},\n\nKhoa phân công thầy/cô (năm học ${cfg.namHoc}):\n\n` +
+    items.map(({ row, roles }) => `- ${row.r.hocPhan} – ${row.r.lop || ''} (${RADE_HK[row.r.hk] || ''})${row.r.ngayThi ? ', thi ' + dmy(row.r.ngayThi) : ''}\n  Thầy/cô: ${roles.join(', ')}\n  Ra đề: ${plain(row.ras)} | GK1: ${plain(row.g1)} | GK2: ${plain(row.g2)}`).join('\n') +
+    (cfg.webUrl ? `\n\nXem bảng phân công: ${cfg.webUrl}` : '') + '\n\nTrân trọng.';
+  return { subject, html, text };
+}
+
+/** Nhắc GV ra đề chưa nộp: 3 ngày và 1 ngày trước hạn nộp (mỗi mốc một lần). Chạy theo lịch mỗi giờ. */
+function radeDeadlines(cfg, log, sent, teachers) {
+  const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
+  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
+  const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  list.forEach((r) => {
+  fsList('rade').filter((r) => r.namHoc === cfg.namHoc).forEach((r) => {
     const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && a.indexOf(x) === i);
     if (!ras.length || r.daNop || !r.hanNop) return;
     const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
@@ -1170,9 +1223,8 @@ function notifyRade(cfg, log, sent, teachers, onlyNew) {
     const t = ras.length === 1 ? byEmail[ras[0]] : null;
     sendMail({ to: ras.join(','), name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi ${r.hocPhan} – hạn ${dmy(r.hanNop)}`,
       body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nCòn ${days} ngày nữa là hạn nộp đề thi học phần ${r.hocPhan} – lớp ${r.lop} (hạn ${dmy(r.hanNop)}).\nNộp xong, thầy/cô vào app đánh dấu "Đã nộp" để không nhận thư nhắc nữa.${link}\n\nTrân trọng.` });
-    log.appendRow([key, new Date(), ras.join(',')]); n++;
+    log.appendRow([key, new Date(), ras.join(',')]);
   });
-  return n;
 }
 
 /** 48 giờ trước hạn chót của đợt đang mở: tổ nào còn ca thiếu người thì gửi một thư cho tổ trưởng tổ đó (mỗi đợt mỗi tổ một lần). */
