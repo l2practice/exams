@@ -216,7 +216,7 @@ function render() {
     .map((k) => { const on = S.route === k || (k === "me:mine" && S.route === "me:history"); return `<button class="${on ? "on" : ""}" data-nav="${k}" ${on ? 'aria-current="page"' : ""}>${icon(ROUTES[k].icon)}<span>${esc(ROUTES[k].short)}</span></button>`; }).join("");
   const area = curArea();
   $("awCrumb").textContent = S.route === "settings" ? "Cài đặt" : area === "khoa" ? "Quản trị khoa" : area === "to" ? "Quản trị tổ" : "Không gian giảng viên";
-  $("qBox").hidden = !mgr; if (mgr) initSearch();
+  initSearch();   // mọi GV đều tra cứu được
   $("awPageTitle").textContent = S.route === "mg:team" && allScope() ? "Lịch dạy cả khoa" : r.title;
   const chip = area === "khoa" ? "Cả 3 tổ" : area === "to" ? `Tổ ${TO_LABEL[manageTos()[0]] || ""}` : "";
   $("awSub").textContent = chip; $("awSubWrap").hidden = !chip;

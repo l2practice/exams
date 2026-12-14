@@ -463,17 +463,17 @@ async function exportAll() {
 }
 async function exportDocx(to, list) {
   const D = await loadDocx();
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, VerticalMergeType, TableLayoutType, VerticalAlign } = D;
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, AlignmentType, WidthType, BorderStyle, VerticalMergeType, TableLayoutType, VerticalAlign, PageOrientation } = D;
   const F = "Times New Roman", SZ = 26;
   const p = (text, o = {}) => new Paragraph({ alignment: o.align ?? AlignmentType.CENTER, spacing: { after: o.after ?? 0, before: o.before ?? 0 }, children: [new TextRun({ text, bold: o.bold, italics: o.italics, font: F, size: o.size || SZ })] });
   const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" }, noB = { top: none, bottom: none, left: none, right: none };
-  const dxa = (n) => ({ size: n, type: WidthType.DXA });   // khổ A4 trừ lề ≈ 9900 twip
+  const dxa = (n) => ({ size: n, type: WidthType.DXA });   // A4 nằm ngang trừ lề ≈ 14800 twip (bảng nhiều cột)
   const noLine = { ...noB, insideHorizontal: none, insideVertical: none };
-  const head = new Table({ width: dxa(9900), columnWidths: [3700, 6200], layout: TableLayoutType.FIXED, borders: noLine, rows: [new TableRow({ children: [
-    new TableCell({ borders: noB, width: dxa(3700), children: [p("TRƯỜNG ĐẠI HỌC ĐỒNG NAI", { size: 24 }), p("KHOA NGOẠI NGỮ", { bold: true, size: 24 })] }),
-    new TableCell({ borders: noB, width: dxa(6200), children: [p("CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM", { bold: true, size: 24 }), p("Độc lập - Tự do - Hạnh phúc", { bold: true, size: 24 })] }),
+  const head = new Table({ width: dxa(14800), columnWidths: [5600, 9200], layout: TableLayoutType.FIXED, borders: noLine, rows: [new TableRow({ children: [
+    new TableCell({ borders: noB, width: dxa(5600), children: [p("TRƯỜNG ĐẠI HỌC ĐỒNG NAI", { size: 24 }), p("KHOA NGOẠI NGỮ", { bold: true, size: 24 })] }),
+    new TableCell({ borders: noB, width: dxa(9200), children: [p("CỘNG HOÀ XÃ HỘI CHỦ NGHĨA VIỆT NAM", { bold: true, size: 24 }), p("Độc lập - Tự do - Hạnh phúc", { bold: true, size: 24 })] }),
   ] })] });
-  const W = [650, 2300, 1400, 1650, 1450, 1450, 1000];   // TT · học phần · ngày thi · ra đề · GK1 · GK2 · ghi chú
+  const W = [700, 3600, 2000, 2500, 2300, 2300, 1400];   // TT · học phần · ngày thi · ra đề · GK1 · GK2 · ghi chú
   const cell = (lines, o = {}) => new TableCell({ columnSpan: o.span, verticalMerge: o.vm, verticalAlign: VerticalAlign.CENTER,
     children: (Array.isArray(lines) ? (lines.length ? lines : [""]) : [lines]).map((t) => p(t, { bold: o.bold, align: o.align ?? AlignmentType.CENTER })) });
   const R = VerticalMergeType.RESTART, C = VerticalMergeType.CONTINUE;
@@ -486,23 +486,23 @@ async function exportDocx(to, list) {
   for (const [kh, rs] of groups) {
     const tails = tailsOf(rs, kh);
     body.push(p(`${TO_CHIP[to]} ${khLabel(kh)}${tails ? ` (${tails})` : ""}`, { bold: true, align: AlignmentType.LEFT, before: 200, after: 80 }));
-    body.push(new Table({ width: dxa(9900), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ children: [
+    body.push(new Table({ width: dxa(14800), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ children: [
       cell(String(i + 1)), cell(kh.startsWith("K") ? r.hocPhan : [r.hocPhan, r.lop].filter(Boolean).join(" – "), { align: AlignmentType.LEFT }),
       cell(r.ngayThi ? [dmy(r.ngayThi), ...(r.thiNote ? [`(${r.thiNote})`] : [])] : r.thiNote ? [`(${r.thiNote})`] : [examDays(r.hocPhan)]),
       cell(r.raDes.map(nameOf)), cell(r.gk1s.map(nameOf)), cell(r.gk2s.map(nameOf)), cell([phonesOf(r), r.ghiChu].filter(Boolean)),
     ] }))] }));
   }
   const sign = store.get("gacthi.radeSign");
-  const docx = new Document({ sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1100, right: 900 } } }, children: [
+  const docx = new Document({ sections: [{ properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.LANDSCAPE }, margin: { top: 900, bottom: 900, left: 1000, right: 1000 } } }, children: [
     head, p("", { after: 200 }),
     p(`BẢNG PHÂN CÔNG – ${TITLE[to]}`, { bold: true, size: 28 }),
     p("Giảng viên ra đề, chấm thi", { bold: true }),
     p(`${HK[hk]} – ${String(S.cfg.namHoc || "").replace("-", " - ")}`, { bold: true, after: 120 }),
     ...body,
     p("", { after: 200 }),
-    new Table({ width: dxa(9900), columnWidths: [4950, 4950], layout: TableLayoutType.FIXED, borders: noLine, rows: [new TableRow({ children: [
-      new TableCell({ borders: noB, width: dxa(4950), children: [p("")] }),
-      new TableCell({ borders: noB, width: dxa(4950), children: [p("Điều phối Khoa", { bold: true }), p("(Kí, ghi rõ họ tên)", { italics: true, after: 1200 }), p(sign, { bold: true })] }),
+    new Table({ width: dxa(14800), columnWidths: [7400, 7400], layout: TableLayoutType.FIXED, borders: noLine, rows: [new TableRow({ children: [
+      new TableCell({ borders: noB, width: dxa(7400), children: [p("")] }),
+      new TableCell({ borders: noB, width: dxa(7400), children: [p("Điều phối Khoa", { bold: true }), p("(Kí, ghi rõ họ tên)", { italics: true, after: 1200 }), p(sign, { bold: true })] }),
     ] })] }),
   ] }] });
   const blob = await Packer.toBlob(docx), a = document.createElement("a");

@@ -85,7 +85,7 @@ function render() {
   const q = $("qSearch").value.trim(), box = $("qResults");
   if (!q) { box.hidden = true; return; }
   const list = results(q);
-  const tkb = searchTkb(q, (S.tkbAll || []).filter((t) => allScope() || manageTos().includes(Number(t.to))), S.cfg.namHoc);
+  const tkb = searchTkb(q, isManager() ? (S.tkbAll || []).filter((t) => allScope() || manageTos().includes(Number(t.to))) : S.tkbMine || [], S.cfg.namHoc);   // GV thường: lịch dạy của mình
   const tkbHtml = tkb.length ? `<div class="small qr-h"><b>Lịch dạy (thời khoá biểu)</b> · ${tkb.length} buổi${tkb.length > 30 ? " (hiện 30 buổi đầu)" : ""}</div>` + tkb.slice(0, 30).map((t) => `<div class="qr">
       <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
       <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
