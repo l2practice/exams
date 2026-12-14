@@ -125,7 +125,7 @@ export const radeSubtitle = () => (S.me?.admin || S.me?.mod ? "Xem và chỉnh s
   : "Giảng viên trong Khoa có thể xem phân công của tất cả các tổ.");
 
 /** Nút trên đầu trang (cạnh tiêu đề): chỉ người được sửa. */
-export const radeActs = () => (editTos().length ? `<button class="mini" id="rdAddOpen">${icon("listCheck")} Phân công nhanh</button><button id="rdDocx">${icon("download")} Xuất Word</button>` : "");
+export const radeActs = () => (editTos().length ? `<button class="mini" id="rdAddOpen">${icon("listCheck")} Phân công nhanh</button><button id="rdDocx">${icon("download")} Xuất Word</button><button class="primary" id="rdOneOpen">+ Thêm môn</button>` : "");
 
 export function radeHtml() {
   const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" class="${tab === "all" ? "on" : ""}" data-rdtab="all">Toàn khoa</button><button role="tab" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
@@ -151,7 +151,7 @@ function allHtml(hkSel) {
     <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
   const body = groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("")
     : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`;
-  return filters + (mgr && addOpen ? addHtml() : "") + head + body + `<datalist id="rdGvList">${[...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), "vi")).map((g) => `<option value="${esc(g.name)}">${esc(TO_CHIP[g.to] || "")}</option>`).join("")}</datalist>
+  return filters + (mgr && oneOpen ? oneHtml() : "") + (mgr && addOpen ? addHtml() : "") + head + body + `<datalist id="rdGvList">${[...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), "vi")).map((g) => `<option value="${esc(g.name)}">${esc(TO_CHIP[g.to] || "")}</option>`).join("")}</datalist>
     <datalist id="rdNoteList">${notes().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 
@@ -179,7 +179,7 @@ function tableHtml(g, rs) {
       <td class="c" data-l="Ngày thi">${day(r)}</td>
       <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : ""}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
-      ${r.ghiChu ? `<td class="small" data-l="Ghi chú">${esc(r.ghiChu)}</td>` : "<td></td>"}</tr>`);
+      ${r.ghiChu ? `<td class="small" data-l="Ghi chú">${esc(r.ghiChu)}</td>` : phoneOf(r.raDes[0]) ? `<td class="small muted" data-l="Ghi chú">${esc(phoneOf(r.raDes[0]))}</td>` : "<td></td>"}</tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
@@ -190,6 +190,30 @@ function tableHtml(g, rs) {
 }
 
 const FMT = "Khoá | Học phần | Lớp | Ngày thi | GV ra đề | GK1 | GK2 | Ghi chú";
+// Thêm từng môn (chưa có TKB): một form nhỏ; nháp giữ trong "one" để không mất khi trang vẽ lại
+let oneOpen = false, one = {};
+function oneHtml() {
+  const tos = editTos(), v = (k) => esc(one[k] || "");
+  const f = (id, label, html) => `<div><label for="${id}">${label}</label>${html}</div>`;
+  const txt = (id, ph, list = "") => `<input class="field" type="text" id="${id}" value="${v(id)}" placeholder="${ph}" ${list ? `list="${list}" autocomplete="off"` : ""} maxlength="200">`;
+  return `<section class="card rade-add" id="rdOneBox"><div class="rd-q-h"><h3>Thêm môn</h3><span class="small muted">Nhập từng môn; chưa biết thì để trống, bổ sung sau</span><span class="grow"></span><button type="button" class="aw-x" id="rdOneClose" aria-label="Đóng thêm môn">✕</button></div>
+    <div class="rade-bar rd-one">
+      ${tos.length > 1 ? f("rdOneTo", "Tổ", `<select class="sel field" id="rdOneTo">${tos.map((t) => `<option value="${t}" ${String(t) === String(one.rdOneTo || S.me.to || tos[0]) ? "selected" : ""}>${TO_CHIP[t]}</option>`).join("")}</select>`) : ""}
+      ${f("rdOneKh", "Khoá", `<select class="sel field" id="rdOneKh">${khOpts().map((k) => `<option value="${k}" ${k === one.rdOneKh ? "selected" : ""}>${esc(khLabel(k))}</option>`).join("")}</select>`)}
+      ${f("rdOneMon", "Học phần *", txt("rdOneMon", "VD: Nói 5"))}
+      ${f("rdOneLop", "Lớp", txt("rdOneLop", "VD: A, B hoặc DH15STA-A"))}
+      ${f("rdOneDay", "Ngày thi", `<input class="field" type="date" id="rdOneDay" value="${v("rdOneDay")}">`)}
+      ${f("rdOneCa", "Ca / hình thức", txt("rdOneCa", "VD: Ca 1 – 7h30, Tiểu luận", "rdNoteList"))}
+      ${f("rdOneRa", "GV ra đề", txt("rdOneRa", "Gõ tên…", "rdGvList"))}
+      ${f("rdOneGk1", "Giám khảo 1", txt("rdOneGk1", "Gõ tên…", "rdGvList"))}
+      ${f("rdOneGk2", "Giám khảo 2", txt("rdOneGk2", "Gõ tên…", "rdGvList"))}
+      ${f("rdOneNote", "Ghi chú", txt("rdOneNote", "Trống: tự lấy SĐT GV ra đề"))}
+    </div>
+    <p class="small muted">Nhiều GV ra đề / giám khảo: ngăn bằng dấu phẩy, hoặc thêm sau trong bảng.</p>
+    <div class="err" id="rdOneErr" role="alert"></div>
+    <div class="row"><button class="primary" id="rdOneSave">Thêm môn này</button></div></section>`;
+}
+
 let pending = [], pasteText = "", addOpen = false;   // các dòng đã đọc, chờ bấm Lưu (giữ qua lần vẽ lại)
 function addHtml() {
   const tos = editTos();
@@ -267,8 +291,8 @@ function previewHtml() {
   </tbody></table></div>
   <div class="row">${ok.length ? `<button class="primary" id="rdSaveAll">Lưu ${ok.length} học phần</button>` : ""}${pending.length > ok.length ? `<span class="small">${pending.length - ok.length} dòng lỗi sẽ không lưu: sửa trong ô trên rồi bấm <b>Đọc thử</b> lại.</span>` : ""}</div>`;
 }
-async function saveAll() {
-  const ok = pending.filter((x) => !x.err.length), list = subjects();
+async function saveAll(items = pending) {
+  const ok = items.filter((x) => !x.err.length), list = subjects();
   await Promise.all(ok.map((x) => {
     const r = list.find((y) => y.id === x.id) || { id: x.id, to: x.to, khoa: x.kh, hocPhan: x.hocPhan, lop: x.lop, raDes: [], gk1s: [], gk2s: [], vanDap: isVanDap(x.hocPhan) };
     const patch = {};
@@ -302,6 +326,7 @@ const fail = (er) => { const e = $("rdErr"); if (e) e.textContent = "Chưa lưu 
 export function radeChange(e) {
   const t = e.target;
   if (t.id === "rdHk") { hk = Number(t.value); S.render(); return true; }
+  if (t.id?.startsWith("rdOne")) { one[t.id] = t.value; return true; }
   if (t.id === "rdSign") { store.set("gacthi.radeSign", t.value.trim()); return true; }
   if (t.dataset.rdf) { const f = filt(), k = t.dataset.rdf; f[k] = t.checked ? f[k].filter((x) => x !== t.value) : uniq([...f[k], t.value]); setFilt(f); S.render(); return true; }
   if (t.dataset.radeMine) { updateDoc(doc(db, "rade", t.dataset.radeMine), { daNop: t.checked }).then(() => toast(t.checked ? "Đã báo nộp đề." : "Đã bỏ đánh dấu.")).catch(fail); return true; }
@@ -355,6 +380,27 @@ export function radeClick(e) {
     return true;
   }
   if (t.id === "rdAddClose") { addOpen = false; S.render(); return true; }
+  if (t.id === "rdOneOpen") {
+    tab = "all"; oneOpen = !oneOpen; S.render();
+    if (oneOpen) { $("rdOneBox").scrollIntoView({ behavior: "smooth", block: "start" }); $("rdOneMon").focus({ preventScroll: true }); }
+    return true;
+  }
+  if (t.id === "rdOneClose") { oneOpen = false; S.render(); return true; }
+  if (t.id === "rdOneSave") {
+    document.querySelectorAll("#rdOneBox input, #rdOneBox select").forEach((x) => (one[x.id] = x.value));
+    const to = Number(one.rdOneTo || editTos()[0]), g = (k) => (one[k] || "").replace(/\|/g, " ").trim();
+    if (!g("rdOneMon")) { $("rdOneErr").textContent = "Nhập tên học phần."; return true; }
+    const day = [one.rdOneDay ? dmy(one.rdOneDay) : "", g("rdOneCa")].filter(Boolean).join(" ");
+    const [x] = parseLines([g("rdOneKh"), g("rdOneMon"), g("rdOneLop"), day, g("rdOneRa"), g("rdOneGk1"), g("rdOneGk2"), g("rdOneNote")].join(" | "), to);
+    if (x.err.length) { $("rdOneErr").textContent = "Chưa thêm được: " + x.err.join("; ") + "."; return true; }
+    t.disabled = true;
+    saveAll([x]).then(() => {
+      toast(`Đã thêm ${x.hocPhan} (${TO_CHIP[to]} ${khLabel(x.kh)}).`); editing.add(`${to}|${x.kh}`);
+      one = { rdOneTo: one.rdOneTo, rdOneKh: one.rdOneKh, rdOneLop: one.rdOneLop };   // giữ tổ, khoá, lớp để thêm môn tiếp theo nhanh
+      S.render(); $("rdOneMon")?.focus();
+    }).catch((er) => { t.disabled = false; $("rdOneErr").textContent = "Chưa lưu được: " + er.message; });
+    return true;
+  }
   if (t.id === "rdParse") {
     const to = Number($("rdAddTo")?.value || editTos()[0]);
     pasteText = $("rdPaste").value; addOpen = true;

@@ -999,3 +999,4 @@ button.link,button.ghost{background:transparent}
 .rd-q-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rd-q-h h3{margin:0;font-size:1.15rem}.rd-q-h .grow{flex:1}
 .aw-x{min-width:44px;min-height:44px;padding:0;border-radius:10px;font-size:1.1rem}
 #pageActs button.mini{min-height:46px;padding:6px 14px;font-size:.92rem}
+.rd-one{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.rd-one label{font-weight:700;display:block;margin-bottom:6px}#rdOneBox{margin:16px 0 0;border:2px solid var(--p)}
