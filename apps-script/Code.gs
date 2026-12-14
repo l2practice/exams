@@ -411,10 +411,25 @@ function syncUp(opts) {
     removed = before.map((d) => d._id).filter((id) => !keep.has(id));
     // Đổi email: email cũ biến mất, email mới cùng họ tên vừa xuất hiện → chuyển dữ liệu (ca coi thi, TKB, ra đề…) sang email mới
     const had = new Set(before.map((d) => d._id)), key = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    before.filter((d) => removed.indexOf(d._id) >= 0 && d.name).forEach((d) => {
-      const c = teachers.filter((t) => !had.has(t.email) && key(t.name) === key(d.name));
-      if (c.length === 1) { const n = migrateEmail(d._id, c[0].email); migrated.push(`${d.name}: ${d._id} → ${c[0].email} (${n} mục)`); }
+    // Email bị xoá trắng (chưa biết email mới): nhớ email cũ theo họ tên, khi điền email mới sẽ tự chuyển
+    const props = PropertiesService.getScriptProperties(), gone = JSON.parse(props.getProperty('GONE_EMAILS') || '{}');
+    before.filter((d) => removed.indexOf(d._id) >= 0 && d.name).forEach((d) => { gone[key(d.name)] = d._id; });
+    // GV mới mà chưa có trong "gone" (email bị xoá trước khi có tính năng này): tìm email cũ theo họ tên trong ca đã đăng ký / TKB
+    const fresh = teachers.filter((t) => !had.has(t.email) && !gone[key(t.name)]);
+    if (fresh.length) {
+      const inSheet = new Set(all.map((t) => t.email));
+      fsList('regs').concat(fsList('tkb')).forEach((r) => {
+        const e = String(r.email || '').toLowerCase();
+        if (e && !inSheet.has(e) && fresh.some((t) => key(t.name) === key(r.name))) gone[key(r.name)] = e;
+      });
+    }
+    teachers.filter((t) => !had.has(t.email) && gone[key(t.name)] && gone[key(t.name)] !== t.email).forEach((t) => {
+      if (teachers.filter((x) => key(x.name) === key(t.name)).length !== 1) return;   // trùng họ tên: không đoán, dùng menu Đổi email
+      const oldE = gone[key(t.name)], n = migrateEmail(oldE, t.email);
+      migrated.push(`${t.name}: ${oldE} → ${t.email} (${n} mục)`); delete gone[key(t.name)];
     });
+    teachers.forEach((t) => { if (gone[key(t.name)] === t.email) delete gone[key(t.name)]; });
+    props.setProperty('GONE_EMAILS', JSON.stringify(gone));
     if (removed.length) fsDelete(removed.flatMap((e) => ['teachers/' + e, 'roster/' + e]));
   }
   return { dots: dots.length, teachers: teachers.length, acct, removed, migrated, skipped: badT.map((t) => t.email || t.name || '(dòng trống tên)') };
@@ -1159,6 +1174,7 @@ function sendReminders() {
 
   Object.keys(perUser).forEach((email) => {
     const u = perUser[email], t = byEmail[email];
+    if (!t) return;   // email không còn trong tab GiaoVien (bị sai / đã xoá): không gửi
     u.items.sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
     const lead = t && leadBy[t.to];
     const sender = { name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai' };   // tên người gửi luôn là khoa
@@ -1203,7 +1219,7 @@ function notifyRade(cfg, teachers, tos, hk) {
     const gks = low([].concat(r.gks || [], g1, g2));
     const oldRa = [].concat(nt.raDes || [], nt.raDe || []), oldGk = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
     const row = { r, ras, g1, g2 };
-    const add = (e, role) => { if (e.indexOf('@') < 0) return;   // GV ngoài khoa ("ext:Họ tên"): không có email, không gửi
+    const add = (e, role) => { if (e.indexOf('@') < 0 || !byEmail[e]) return;   // không gửi tới email không còn trong tab GiaoVien   // GV ngoài khoa ("ext:Họ tên"): không có email, không gửi
       const p = (per[e] = per[e] || {}); (p[r._id] = p[r._id] || { row, roles: [] }).roles.push(role); };
     ras.forEach((e) => { if (oldRa.indexOf(e) < 0) add(e, 'Ra đề'); });
     g1.forEach((e) => { if (oldGk.indexOf(e) < 0) add(e, 'Giám khảo 1'); });
@@ -1278,7 +1294,7 @@ function radeDeadlines(cfg, log, sent, teachers) {
   const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   fsList('rade').filter((r) => r.namHoc === cfg.namHoc).forEach((r) => {
-    const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && String(x).indexOf('@') > 0 && a.indexOf(x) === i);
+    const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && byEmail[x] && a.indexOf(x) === i);
     if (!ras.length || r.daNop || !r.hanNop) return;
     const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
     if (days !== 3 && days !== 1) return;
