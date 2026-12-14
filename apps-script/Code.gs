@@ -46,8 +46,12 @@ function onOpen() {
     .addToUi();
 }
 
+/** Màn cấp quyền của Google cho bỏ tick từng quyền; thiếu quyền Firestore thì ghi Firebase lỗi 403
+ *  "insufficient authentication scopes". Gọi đầu mỗi lệnh menu: thiếu quyền nào Google hỏi lại đủ. */
+function fullAuth() { ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL); }
+
 // ---------------------------------------------------------------- Cấu hình
-function setupSheets() {
+function setupSheets() { fullAuth();
   const ss = SpreadsheetApp.getActive();
   const get = (n) => ss.getSheetByName(n) || ss.insertSheet(n);
 
@@ -154,7 +158,7 @@ function pickDot() {
   return ma;
 }
 
-function menuNewDot() {
+function menuNewDot() { fullAuth();
   const ui = SpreadsheetApp.getUi();
   const a = ui.prompt('Tạo đợt thi mới', 'Mã đợt (chữ không dấu, số, dấu gạch; ví dụ HK1-2627-GK):', ui.ButtonSet.OK_CANCEL);
   if (a.getSelectedButton() !== ui.Button.OK) return;
@@ -268,7 +272,7 @@ function ensureAccounts(teachers) {
   props.setProperty(key, JSON.stringify(Array.from(done)));
   return out;
 }
-function menuAccounts() {
+function menuAccounts() { fullAuth();
   const r = ensureAccounts(readTeachers());
   if (r.createdEmails.length) fsCommit(r.createdEmails.map((e) => ({ path: 'teachers/' + e, data: { pwTemp: true } })));
   SpreadsheetApp.getUi().alert(`Tài khoản: tạo mới ${r.created}, đã có ${r.existing}` + (r.failed.length ? `\n\nLỗi:\n${r.failed.slice(0, 10).join('\n')}` : ''));
@@ -280,7 +284,7 @@ function menuAccounts() {
  * script tự chạy đồng bộ (thêm GV mới là tự tạo tài khoản, đổi vai trò, đổi hạn chót đợt, xoá GV là gỡ quyền).
  * Dùng trigger "cài đặt" (không phải onEdit đơn giản) vì chỉ loại này mới được gọi Firebase.
  */
-function installAutoSync() {
+function installAutoSync() { fullAuth();
   const ss = SpreadsheetApp.getActive();
   removeAutoSync(true);
   ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(ss).onEdit().create();
@@ -289,7 +293,7 @@ function installAutoSync() {
   scheduleAutoSync();                                       // đồng bộ luôn dữ liệu hiện có
   ss.toast('Đã bật. Sửa GiaoVien / Dot / CauHinh thì khoảng 1 phút sau Firebase tự cập nhật. Xem tab NhatKyDongBo.', 'Coi thi', 10);
 }
-function removeAutoSync(quiet) {
+function removeAutoSync(quiet) { fullAuth();
   ScriptApp.getProjectTriggers().filter((t) => ['onSheetEdit', 'onSheetChange', 'autoSyncRun'].indexOf(t.getHandlerFunction()) >= 0).forEach((t) => ScriptApp.deleteTrigger(t));
   if (quiet !== true) { logSync('TẮT', 'Đã tắt tự động đồng bộ.'); SpreadsheetApp.getActive().toast('Đã tắt tự động đồng bộ.', 'Coi thi', 5); }
 }
@@ -335,7 +339,7 @@ function logSync(status, detail) {
 }
 
 /** Hỏi một email rồi báo: có trong GiaoVien chưa, đã có tài khoản Firebase chưa, đã có hồ sơ trên Firestore chưa, vai trò gì. */
-function menuCheckLogin() {
+function menuCheckLogin() { fullAuth();
   const ui = SpreadsheetApp.getUi();
   const a = ui.prompt('Kiểm tra đăng nhập', 'Nhập email cần kiểm tra:', ui.ButtonSet.OK_CANCEL);
   if (a.getSelectedButton() !== ui.Button.OK) return;
@@ -407,7 +411,7 @@ function syncUp(opts) {
   }
   return { dots: dots.length, teachers: teachers.length, acct, removed, skipped: badT.map((t) => t.email || t.name || '(dòng trống tên)') };
 }
-function menuSyncUp() {
+function menuSyncUp() { fullAuth();
   CacheService.getScriptCache().remove('cfg');                                 // vừa sửa CauHinh thì áp dụng ngay
   const r = syncUp(), a = r.acct;
   SpreadsheetApp.getUi().alert(`Đã đồng bộ ${r.dots} đợt thi và ${r.teachers} giảng viên lên Firebase.\nTài khoản đăng nhập: tạo mới ${a.created}, đã có ${a.existing}.` +
@@ -629,6 +633,8 @@ function fsFetch(url, method, body) {
     headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
     payload: body ? JSON.stringify(body) : undefined,
   });
+  if (res.getResponseCode() === 403 && /insufficient authentication scopes/i.test(res.getContentText()))
+    throw new Error('Script chưa được cấp đủ quyền. Chạy menu Coi thi → 1. Đồng bộ lên Firebase, khi Google hỏi quyền hãy tick "Chọn tất cả / Select all" rồi Tiếp tục. Sau đó Tắt rồi Bật lại tự động đồng bộ.');
   if (res.getResponseCode() >= 300) throw new Error('Firestore ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 400));
   return JSON.parse(res.getContentText() || '{}');
 }
@@ -879,8 +885,8 @@ function backupAll() {
   if (ch.length) sh.getRange(3, 1, ch.length, 12).setValues(ch.map((c) => [c.createdAt || '', c.name, c.type, c.chiTiet || '', c.hocPhan, c.lop, c.tiet, c.phong || '', c.ngay, c.denNgay || '', c.lyDo || '', c.buBaoSau ? 'Báo sau' : (c.buNgay || '')]));
   return { dots: dots.length, regs: regs.length, changes: ch.length };
 }
-function menuBackupNow() { const r = backupAll(); SpreadsheetApp.getUi().alert(`Đã sao lưu ${r.regs} lượt đăng ký của ${r.dots} đợt và ${r.changes} ghi nhận đổi giờ giảng.`); }
-function installBackup() {
+function menuBackupNow() { fullAuth(); const r = backupAll(); SpreadsheetApp.getUi().alert(`Đã sao lưu ${r.regs} lượt đăng ký của ${r.dots} đợt và ${r.changes} ghi nhận đổi giờ giảng.`); }
+function installBackup() { fullAuth();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'backupAll').forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('backupAll').timeBased().everyHours(3).create();
   const r = backupAll();
@@ -978,7 +984,7 @@ function exportMau(ma) {
   ss.setActiveSheet(sh);
   return { slots: n, teachers: m, regs: regs.length };
 }
-function menuExport() {
+function menuExport() { fullAuth();
   const r = exportMau(pickDot());
   SpreadsheetApp.getUi().alert(`Đã xuất mẫu: ${r.slots} ca, ${r.teachers} GV, ${r.regs} lượt đăng ký.`);
 }
@@ -991,7 +997,7 @@ function exportXlsx(ma) {
     .setName(`PHAN CONG COI THI ${getDot(ma).hocKy} ${getCfg().namHoc}.xlsx`);
   return DriveApp.createFile(blob).getUrl();
 }
-function menuXlsx() { SpreadsheetApp.getUi().alert('Đã lưu vào Drive:\n' + exportXlsx(pickDot())); }
+function menuXlsx() { fullAuth(); SpreadsheetApp.getUi().alert('Đã lưu vào Drive:\n' + exportXlsx(pickDot())); }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1053,7 +1059,7 @@ function buildReminder(cfg, name, items, stat, sender) {
   return { subject, html, text };
 }
 
-function installTriggers() {
+function installTriggers() { fullAuth();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'sendReminders').forEach((t) => ScriptApp.deleteTrigger(t));
   const [h, m] = getCfg().nhacLuc.split(':').map(Number);
   ScriptApp.newTrigger('sendReminders').timeBased().everyDays(1).atHour(h).nearMinute(m).create();   // gửi đúng giờ nhacLuc (Google lệch tối đa ±15 phút)
@@ -1194,7 +1200,7 @@ function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
 }
 
 /** Gửi mail mẫu (dữ liệu giả từ 2 ca đầu của đợt) về chính email của admin để xem thử. */
-function menuTestMail() {
+function menuTestMail() { fullAuth();
   const ma = pickDot(), cfg = getCfg();
   const slots = readSlots(ma).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca).slice(0, 2);
   if (!slots.length) throw new Error('Đợt này chưa có ca nào (tổ trưởng thêm ca trên web).');
