@@ -153,7 +153,7 @@ service cloud.firestore {
       allow update: if isFacultyAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
     }
 
-    // Ra đề & chấm thi: tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa; mọi GV xem toàn khoa và tự đánh dấu "đã nộp đề" môn mình ra đề.
+    // Ra đề & chấm thi: tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa; mọi GV chỉ xem toàn khoa; "đã nộp đề" do tổ trưởng / quản trị đánh dấu.
     // Trường "notified" (đã gửi mail cho ai) chỉ Apps Script ghi.
     function radeOk(d) {
       return d.keys().hasOnly(['namHoc', 'hk', 'to', 'khoa', 'hocPhan', 'lop', 'raDe', 'raDes', 'gk1', 'gk2', 'gks', 'gk1s', 'gk2s', 'vanDap', 'gvDay', 'ngayThi', 'thiNote', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
@@ -166,9 +166,8 @@ service cloud.firestore {
     match /rade/{x} {
       allow read: if isTeacher();   // mọi GV xem phân công toàn khoa
       allow create: if isManager() && radeOk(request.resource.data) && !('notified' in request.resource.data);
-      allow update: if (isManager() && canEditTo(resource.data.to) && radeOk(request.resource.data)
-                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['notified']))
-                    || (isTeacher() && (resource.data.raDe == me() || me() in resource.data.get('raDes', [])) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daNop']) && request.resource.data.daNop is bool);
+      allow update: if isManager() && canEditTo(resource.data.to) && radeOk(request.resource.data)
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['notified']);
       allow delete: if false;
     }
 

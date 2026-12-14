@@ -911,7 +911,6 @@ button.link,button.ghost{background:transparent}
 .rade-mine td{vertical-align:middle}
 .rade-mine .rm-lbl{display:none}
 .rade-mine .rm-role .pill{margin:2px 0}
-.rade-mine .rm-st .rm-done{display:flex;margin-top:6px;font-size:.9rem}
 .rade-mine .rm-dl,.rade-mine .rm-day{white-space:nowrap}
 @media (max-width:720px){
   .rade-mine thead{display:none}
@@ -923,7 +922,6 @@ button.link,button.ghost{background:transparent}
   .rade-mine .rm-dl,.rade-mine .rm-day{grid-column:1/-1;font-size:.9rem;color:var(--ink-2)}
   .rade-mine .rm-lbl{display:inline;color:var(--ink-3)}
   .rade-mine .rm-st{grid-column:1/-1}
-  .rade-mine .rm-st .rm-done{min-height:44px;align-items:center}
   .tbl-wrap:has(.rade-mine){max-height:none}
 }
 .rade-tbl th:first-child,.rade-tbl td:first-child{padding-left:16px}.rade-tbl th:last-child,.rade-tbl td:last-child{padding-right:16px}

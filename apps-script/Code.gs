@@ -1195,7 +1195,7 @@ function buildRadeMail(cfg, name, me, items, byEmail) {
         <tr><th style="${th};width:38%">Học phần</th><th style="${th}">Ra đề</th><th style="${th}">Giám khảo 1</th><th style="${th}">Giám khảo 2</th></tr>${rows}
       </table>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
-      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">Số điện thoại và ghi chú của từng môn có trong bảng phân công trên web. Ra đề xong, thầy/cô vào <b>Ra đề &amp; chấm thi → Của tôi</b> đánh dấu <b>Đã nộp</b>. Thư này gửi tự động, vui lòng không trả lời.</p>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">Số điện thoại và ghi chú của từng môn có trong bảng phân công trên web. Ra đề xong, thầy/cô nộp đề cho tổ trưởng. Thư này gửi tự động, vui lòng không trả lời.</p>
     </td></tr>
   </table>
   <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai')}</div>
@@ -1222,7 +1222,7 @@ function radeDeadlines(cfg, log, sent, teachers) {
     if (sent.has(key)) return;
     const t = ras.length === 1 ? byEmail[ras[0]] : null;
     sendMail({ to: ras.join(','), name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi ${r.hocPhan} – hạn ${dmy(r.hanNop)}`,
-      body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nCòn ${days} ngày nữa là hạn nộp đề thi học phần ${r.hocPhan} – lớp ${r.lop} (hạn ${dmy(r.hanNop)}).\nNộp xong, thầy/cô vào app đánh dấu "Đã nộp" để không nhận thư nhắc nữa.${link}\n\nTrân trọng.` });
+      body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nCòn ${days} ngày nữa là hạn nộp đề thi học phần ${r.hocPhan} – lớp ${r.lop} (hạn ${dmy(r.hanNop)}).\nNếu thầy/cô đã nộp đề cho tổ trưởng thì xin bỏ qua thư này.${link}\n\nTrân trọng.` });
     log.appendRow([key, new Date(), ras.join(',')]);
   });
 }

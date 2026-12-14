@@ -1,7 +1,7 @@
 // Phân công ra đề & chấm thi. Mỗi dòng = một học phần của một khoá trong một tổ (gộp các lớp A, B, C…), lấy từ thời khoá biểu.
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
-import { doc, setDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
@@ -172,7 +172,8 @@ function tableHtml(g, rs) {
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="vanDap" ${r.vanDap ? "checked" : ""}> Vấn đáp</label></td>
       <td class="rd-day"><input class="field" type="date" data-rade="${esc(r.id)}" data-k="ngayThi" value="${esc(r.ngayThi || "")}" aria-label="Ngày thi">
         <input class="field" type="text" list="rdNoteList" maxlength="60" data-rade="${esc(r.id)}" data-k="thiNote" value="${esc(r.thiNote || "")}" placeholder="Ca / hình thức" aria-label="Ca thi hoặc hình thức"></td>
-      <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}</td>
+      <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}
+        <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> Đã nộp đề</label></td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
       <td>${phonesOf(r) ? `<div class="small rd-ph">${esc(phonesOf(r))}</div>` : ""}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
     : `<tr>
@@ -331,7 +332,6 @@ export function radeChange(e) {
   if (t.id?.startsWith("rdOne")) { one[t.id] = t.value; return true; }
   if (t.id === "rdSign") { store.set("gacthi.radeSign", t.value.trim()); return true; }
   if (t.dataset.rdf) { const f = filt(), k = t.dataset.rdf; f[k] = t.checked ? f[k].filter((x) => x !== t.value) : uniq([...f[k], t.value]); setFilt(f); S.render(); return true; }
-  if (t.dataset.radeMine) { updateDoc(doc(db, "rade", t.dataset.radeMine), { daNop: t.checked }).then(() => toast(t.checked ? "Đã báo nộp đề." : "Đã bỏ đánh dấu.")).catch(fail); return true; }
   if (t.dataset.rdgdl) {
     const v = t.value, rs = subjects().filter((r) => `${r.to}|${r.khoa}` === t.dataset.rdgdl);
     Promise.all(rs.map((r) => save(r.id, { hanNop: v }, r))).then(() => toast(v ? `Đã đặt hạn nộp ${dmy(v)} cho ${rs.length} học phần.` : "Đã bỏ hạn nộp.")).catch(fail);
@@ -341,7 +341,7 @@ export function radeChange(e) {
   const id = t.dataset.rade, k = t.dataset.k, r = subjects().find((x) => x.id === id);
   if (!r) return true;
   let patch = { [k]: t.value.trim() };
-  if (k === "vanDap") patch = { vanDap: t.checked };
+  if (k === "vanDap" || k === "daNop") patch = { [k]: t.checked };
   if (k.endsWith("Add")) {   // raDeAdd / gk1Add / gk2Add → thêm vào danh sách raDes / gk1s / gk2s
     const em = findGv(t.value), lk = k.slice(0, -3) + "s";
     if (t.value.trim() && !em) { toast(`Không có giảng viên tên "${t.value.trim()}". Gõ vài chữ rồi chọn tên trong danh sách gợi ý.`); t.value = ""; return true; }
@@ -439,8 +439,7 @@ function mineHtml(hkSel) {
     ${mine.map((r) => { const [g1, g2] = gkLists(r), gks = uniq([...g1, ...g2]), isGk = gks.includes(me), ras = r.raDes || [r.raDe].filter(Boolean), isRa = ras.includes(me);
       const late = isRa && !r.daNop && r.hanNop && r.hanNop < today;
       const others = [ras.filter((e) => e !== me).length ? (isRa ? "Ra đề cùng: " : "Ra đề: ") + ras.filter((e) => e !== me).map(nameOf).join(", ") : "", gks.filter((e) => e !== me).length ? (isGk ? "Chấm cùng: " : "Giám khảo: ") + gks.filter((e) => e !== me).map(nameOf).join(", ") : ""].filter(Boolean).join(" · ");
-      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : late ? "bad" : "warn"}">${r.daNop ? "Đã nộp" : late ? "Trễ hạn" : "Chưa nộp"}</span>
-          <label class="check rm-done"><input type="checkbox" data-rade-mine="${esc(r.id)}" ${r.daNop ? "checked" : ""}> Đã nộp đề</label>`
+      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : late ? "bad" : "warn"}">${r.daNop ? "Đã nộp" : late ? "Trễ hạn" : "Chưa nộp"}</span>`
         : r.vanDap ? `<span class="pill warn">Vấn đáp</span>` : `<span class="pill ${r.daNop ? "ok" : ""}">${r.daNop ? "Đã có đề" : "Chờ đề"}</span>`;
       const day = r.ngayThi ? dmy(r.ngayThi) + (r.thiNote ? ` (${r.thiNote})` : "") : r.thiNote || examDays(r.hocPhan) || "—";
       return `<tr><td class="rm-mon"><b>${esc(r.hocPhan)}</b><div class="small">${esc(TO_CHIP[r.to] || "")} · ${esc(r.lop || "")}</div>${others ? `<div class="small muted">${esc(others)}</div>` : ""}</td>
