@@ -1168,11 +1168,11 @@ function buildRadeMail(cfg, name, me, items, byEmail) {
   const who = (arr) => arr.length ? arr.map((e) => e === me ? `<b style="color:#168F89">${esc(nm(e))}</b>` : esc(nm(e))).join('<br>') : '<span style="color:#9aa3b0">—</span>';
   const td = 'padding:10px 8px;border-top:1px solid #e3e7ee;vertical-align:top;font-size:15px;line-height:1.4;color:#18202c';
   const th = 'padding:9px 8px;text-align:left;font-size:13px;font-weight:700;color:#556070;background:#eef2f6';
-  const rows = items.map(({ row, roles }) => {
+  const rows = items.map(({ row }) => {
     const r = row.r, ngay = r.ngayThi ? `Thi ${dmy(r.ngayThi)}${r.thiNote ? ' · ' + esc(r.thiNote) : ''}` : (r.thiNote ? esc(r.thiNote) : 'Chưa có ngày thi');
     return `<tr><td style="${td}"><b>${esc(r.hocPhan)}</b><div style="font-size:13px;color:#556070">${esc(r.lop || '')} · ${esc(RADE_HK[r.hk] || '')}</div>
       <div style="font-size:13px;color:#556070">${ngay}</div>
-      <div style="margin-top:4px"><span style="display:inline-block;background:#e3f4f2;color:#0f6f6a;font-size:13px;font-weight:700;padding:3px 8px;border-radius:8px">Thầy/cô: ${esc(roles.join(', '))}</span></div></td>
+</td>
       <td style="${td}">${who(row.ras)}</td><td style="${td}">${who(row.g1)}</td><td style="${td}">${who(row.g2)}</td></tr>`;
   }).join('');
   const nRa = items.filter((i) => i.roles.indexOf('Ra đề') >= 0).length, nGk = items.filter((i) => i.roles.some((x) => x !== 'Ra đề')).length;
