@@ -11,7 +11,7 @@ import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, track
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
-import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml, radeActs } from "./rade.js";
+import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml, radeActs, radeSubtitle } from "./rade.js";
 import { adminHtml, adminClick, adminChange, adminBusy, teamHomeHtml } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
 import { statsHtml, newsHtml, addHtml, slotsHtml, refreshAddList, refreshAddPeriods, endYearFromSettings, manageClick, manageChange } from "./manage.js";
@@ -125,7 +125,7 @@ const ROUTES = {
   "me:tkb": { label: "Lịch dạy + coi thi", short: "Lịch", title: "Lịch dạy + coi thi", icon: "calendar" },
   "mg:changes": { label: "Theo dõi đổi lịch dạy", short: "Đổi lịch", title: "Theo dõi đổi lịch dạy", icon: "repeat" },
   "mg:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
-  "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Ra đề & chấm thi của tôi", icon: "pencil" },
+  "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
   "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
@@ -223,8 +223,9 @@ function render() {
   const ov = S.route === "me:overview";
   $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>`
-    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" ? radeActs() : "";
-  $("awDate").hidden = !(ov || S.route === "me:tkb"); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân";
+    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" || S.route === "me:rade" ? radeActs() : "";
+  const rd = S.route === "mg:rade" || S.route === "me:rade";
+  $("awDate").hidden = !(ov || rd || S.route === "me:tkb"); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân"; if (rd) $("awDate").textContent = radeSubtitle();
   $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
@@ -239,7 +240,7 @@ function render() {
   }
 
   const page = $("page");
-  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy()) || (S.route === "mg:rade" && radeBusy()) || (S.route === "mg:changes" && trackBusy())) return;   // đang gõ form: không vẽ lại
+  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy()) || ((S.route === "mg:rade" || S.route === "me:rade") && radeBusy()) || (S.route === "mg:changes" && trackBusy())) return;   // đang gõ form: không vẽ lại
   if (S.route === "mg:add") {                       // trang có ô nhập: không vẽ lại cả trang khi dữ liệu realtime đổi
     if (!$("addForm") || (!$("addDot") && S.dots.some((d) => ["SOAN", "MO"].includes(statusOf(d))))) page.innerHTML = addHtml();
     refreshAddPeriods();
@@ -343,13 +344,12 @@ onAuthStateChanged(auth, async (u) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.render();
   }));
-  // Ra đề & chấm thi: quản lý thấy cả năm học; mỗi GV thấy môn mình được phân công (ra đề / GK1 / GK2)
-  if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
-  const radeBy = {};
-  [["raDe", "=="], ["gk1", "=="], ["gk2", "=="], ["gks", "array-contains"]].forEach(([k, op]) => S.unsub.push(onSnapshot(query(collection(db, "rade"), where(k, op, email)), (qs) => {
-    radeBy[k] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    S.radeMine = [...new Map(Object.values(radeBy).flat().map((r) => [r.id, r])).values()]; S.render();
-  })));
+  // Ra đề & chấm thi: mọi GV xem phân công toàn khoa trong năm học; "của tôi" = môn mình ra đề / chấm
+  S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
+    S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    S.radeMine = S.rade.filter((r) => r.raDe === email || r.gk1 === email || r.gk2 === email || (r.gks || []).includes(email));
+    S.render();
+  }));
   if (isFaculty()) S.unsub.push(onSnapshot(collection(db, "tasks"), (qs) => { S.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.route = defaultRoute();
   show("app");
