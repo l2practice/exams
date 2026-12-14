@@ -38,6 +38,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Tạo tài khoản đăng nhập cho GV (mật khẩu mặc định)', 'menuAccounts')
     .addItem('Kiểm tra đăng nhập của một email…', 'menuCheckLogin')
+    .addItem('Đổi email của một GV…', 'menuChangeEmail')
     .addItem('Gửi thử mail nhắc cho tôi', 'menuTestMail')
     .addItem('Cài lịch gửi mail nhắc (mỗi giờ)', 'installTriggers')
     .addItem('Cài sao lưu dữ liệu về Sheet (3 giờ/lần)', 'installBackup')
@@ -382,6 +383,7 @@ function syncUp(opts) {
   if (badT.length && !opts.skipInvalid) throw new Error('GV thiếu tên / sai email / sai tổ: ' + badT.map((t) => t.email || t.name).join(', '));
   const teachers = all.filter(okRow);
 
+  const before = teachers.length ? fsList('teachers') : [];              // để nhận ra GV vừa đổi email (cùng họ tên)
   const writes = [];
   const far = new Date(Date.now() + 365 * 86400000);
   dots.forEach((d) => writes.push({ path: 'dots/' + d.ma,
@@ -403,18 +405,25 @@ function syncUp(opts) {
   if (acct.createdEmails.length) fsCommit(acct.createdEmails.map((e) => ({ path: 'teachers/' + e, data: { pwTemp: true } })));
 
   // Gỡ GV đã bị xoá khỏi sheet (chỉ khi sheet còn GV hợp lệ, để lỡ xoá nhầm cả bảng không làm mất quyền của mọi người)
-  let removed = [];
+  let removed = []; const migrated = [];
   if (teachers.length) {
     const keep = new Set(all.map((t) => t.email));                       // dòng đang gõ dở vẫn được giữ
-    removed = fsList('teachers').map((d) => d._id).filter((id) => !keep.has(id));
+    removed = before.map((d) => d._id).filter((id) => !keep.has(id));
+    // Đổi email: email cũ biến mất, email mới cùng họ tên vừa xuất hiện → chuyển dữ liệu (ca coi thi, TKB, ra đề…) sang email mới
+    const had = new Set(before.map((d) => d._id)), key = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    before.filter((d) => removed.indexOf(d._id) >= 0 && d.name).forEach((d) => {
+      const c = teachers.filter((t) => !had.has(t.email) && key(t.name) === key(d.name));
+      if (c.length === 1) { const n = migrateEmail(d._id, c[0].email); migrated.push(`${d.name}: ${d._id} → ${c[0].email} (${n} mục)`); }
+    });
     if (removed.length) fsDelete(removed.flatMap((e) => ['teachers/' + e, 'roster/' + e]));
   }
-  return { dots: dots.length, teachers: teachers.length, acct, removed, skipped: badT.map((t) => t.email || t.name || '(dòng trống tên)') };
+  return { dots: dots.length, teachers: teachers.length, acct, removed, migrated, skipped: badT.map((t) => t.email || t.name || '(dòng trống tên)') };
 }
 function menuSyncUp() { fullAuth();
   CacheService.getScriptCache().remove('cfg');                                 // vừa sửa CauHinh thì áp dụng ngay
   const r = syncUp(), a = r.acct;
   SpreadsheetApp.getUi().alert(`Đã đồng bộ ${r.dots} đợt thi và ${r.teachers} giảng viên lên Firebase.\nTài khoản đăng nhập: tạo mới ${a.created}, đã có ${a.existing}.` +
+    (r.migrated.length ? `\nĐã chuyển dữ liệu sang email mới:\n${r.migrated.join('\n')}` : '') +
     (r.removed.length ? `\nĐã gỡ ${r.removed.length} giảng viên không còn trong sheet: ${r.removed.join(', ')}.` : '') +
     (a.failed.length ? `\n\nLỖI tạo tài khoản (dữ liệu khác vẫn đã đồng bộ):\n${a.failed.slice(0, 8).join('\n')}` : ''));
 }
@@ -685,6 +694,60 @@ function fsDelete(paths) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
   for (let i = 0; i < paths.length; i += 400) fsFetch(fsBase() + ':commit', 'post', { writes: paths.slice(i, i + 400).map((p) => ({ delete: root + p })) });
 }
+/** Đổi email của một GV trong mọi dữ liệu đã có: đăng ký ca (regs, claims), TKB, đổi giờ giảng, phân công ra đề.
+ *  Ghi nguyên văn các trường (giữ đúng kiểu ngày giờ); doc nào có email trong mã thì tạo doc mới theo email mới và xoá doc cũ.
+ *  Không đổi "notified" của ra đề: email mới chưa nhận thư nên nút "Gửi mail báo phân công" sẽ gửi tới email mới. Trả số mục đã đổi. */
+function migrateEmail(oldE, newE) {
+  oldE = String(oldE).trim().toLowerCase(); newE = String(newE).trim().toLowerCase();
+  if (!oldE || !newE || oldE === newE) return 0;
+  const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
+  // Đúng bằng email, hoặc mã đăng ký dạng "<ngày>_<ca>__<email>" (không thay chuỗi con, kẻo "a@x" ăn vào "ba@x")
+  const fix = (x) => { const l = String(x).toLowerCase(); return l === oldE ? newE : l.endsWith('__' + oldE) ? String(x).slice(0, -oldE.length) + newE : x; };
+  const swap = (v, k) => {
+    if (k === 'notified') return v;
+    if ('stringValue' in v) { const x = fix(v.stringValue); return x === v.stringValue ? v : { stringValue: x }; }
+    if ('arrayValue' in v) return { arrayValue: { values: (v.arrayValue.values || []).map((x) => swap(x)) } };
+    if ('mapValue' in v) { const f = {}; Object.keys(v.mapValue.fields || {}).forEach((kk) => (f[kk] = swap(v.mapValue.fields[kk], kk))); return { mapValue: { fields: f } }; }
+    return v;
+  };
+  const writes = [];
+  ['regs', 'claims', 'tkb', 'changes', 'rade'].forEach((col) => {
+    let token = '';
+    do {
+      const r = fsFetch(`${fsBase()}/${col}?pageSize=300${token ? '&pageToken=' + token : ''}`);
+      (r.documents || []).forEach((d) => {
+        const before = JSON.stringify(d.fields || {}), f = {};
+        Object.keys(d.fields || {}).forEach((k) => (f[k] = swap(d.fields[k], k)));
+        const id = d.name.split('/').pop(), nid = fix(id);
+        if (JSON.stringify(f) === before && nid === id) return;
+        writes.push({ update: { name: root + col + '/' + nid, fields: f } });
+        if (nid !== id) writes.push({ delete: d.name });
+      });
+      token = r.nextPageToken || '';
+    } while (token);
+  });
+  for (let i = 0; i < writes.length; i += 400) fsFetch(fsBase() + ':commit', 'post', { writes: writes.slice(i, i + 400) });
+  return writes.filter((w) => w.update).length;
+}
+
+/** Menu: GV đổi email (email cũ sai / không dùng nữa). Sửa email trong tab GiaoVien trước, rồi chạy lệnh này. */
+function menuChangeEmail() { fullAuth();
+  const ui = SpreadsheetApp.getUi();
+  const a = ui.prompt('Đổi email của GV (bước 1/2)', 'Email CŨ (email bị sai / không dùng nữa):', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const b = ui.prompt('Đổi email của GV (bước 2/2)', 'Email MỚI (đã sửa trong tab GiaoVien):', ui.ButtonSet.OK_CANCEL);
+  if (b.getSelectedButton() !== ui.Button.OK) return;
+  const oldE = a.getResponseText().trim().toLowerCase(), newE = b.getResponseText().trim().toLowerCase();
+  if (!validTeacherEmail(oldE) || !validTeacherEmail(newE) || oldE === newE) return ui.alert('Email không hợp lệ.');
+  const t = readTeachers().find((x) => x.email === newE);
+  if (!t) return ui.alert(`Chưa có ${newE} trong tab GiaoVien. Sửa email trong tab GiaoVien trước rồi chạy lại.`);
+  if (ui.alert('Xác nhận', `Chuyển toàn bộ dữ liệu của ${t.name}\ntừ ${oldE}\nsang ${newE}?\n\n(ca coi thi đã đăng ký, thời khoá biểu, đổi giờ giảng, phân công ra đề & chấm thi)`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const n = migrateEmail(oldE, newE);
+  const r = syncUp();   // tạo tài khoản đăng nhập cho email mới, gỡ email cũ
+  ui.alert(`Đã chuyển ${n} mục sang ${newE}.` + (r.acct.created ? `\nĐã tạo tài khoản đăng nhập mới (mật khẩu mặc định).` : '') +
+    `\n\nPhân công ra đề / chấm thi: bấm "Gửi mail báo phân công" trên web để gửi lại tới email mới.`);
+}
+
 function fsList(col) {
   const out = []; let token = '';
   do {
