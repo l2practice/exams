@@ -156,8 +156,8 @@ service cloud.firestore {
     // Ra đề & chấm thi: tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa; mọi GV xem toàn khoa và tự đánh dấu "đã nộp đề" môn mình ra đề.
     // Trường "notified" (đã gửi mail cho ai) chỉ Apps Script ghi.
     function radeOk(d) {
-      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'khoa', 'hocPhan', 'lop', 'raDe', 'gk1', 'gk2', 'gks', 'gk1s', 'gk2s', 'vanDap', 'gvDay', 'ngayThi', 'thiNote', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
-        && (!('gks' in d) || (d.gks is list && d.gks.size() <= 20)) && (!('gk1s' in d) || (d.gk1s is list && d.gk1s.size() <= 10)) && (!('gk2s' in d) || (d.gk2s is list && d.gk2s.size() <= 10))
+      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'khoa', 'hocPhan', 'lop', 'raDe', 'raDes', 'gk1', 'gk2', 'gks', 'gk1s', 'gk2s', 'vanDap', 'gvDay', 'ngayThi', 'thiNote', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
+        && (!('gks' in d) || (d.gks is list && d.gks.size() <= 20)) && (!('raDes' in d) || (d.raDes is list && d.raDes.size() <= 10)) && (!('gk1s' in d) || (d.gk1s is list && d.gk1s.size() <= 10)) && (!('gk2s' in d) || (d.gk2s is list && d.gk2s.size() <= 10))
         && shortStr(d, 'khoa') && shortStr(d, 'ngayThi') && shortStr(d, 'thiNote') && (!('vanDap' in d) || d.vanDap is bool) && shortStr(d, 'gvDay')
         && d.to is int && canEditTo(d.to) && d.hk in [1, 2, 3] && d.daNop is bool
         && d.by == me() && d.at == request.time
@@ -168,7 +168,7 @@ service cloud.firestore {
       allow create: if isManager() && radeOk(request.resource.data) && !('notified' in request.resource.data);
       allow update: if (isManager() && canEditTo(resource.data.to) && radeOk(request.resource.data)
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['notified']))
-                    || (isTeacher() && resource.data.raDe == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daNop']) && request.resource.data.daNop is bool);
+                    || (isTeacher() && (resource.data.raDe == me() || me() in resource.data.get('raDes', [])) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daNop']) && request.resource.data.daNop is bool);
       allow delete: if false;
     }
 

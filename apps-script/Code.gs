@@ -1126,12 +1126,15 @@ function notifyRade(cfg, log, sent, teachers, onlyNew) {
   if (!list.length) return 0;
   const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
   const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
-  const line = (r, lbl) => `- ${r.hocPhan} – lớp ${r.lop} (${RADE_HK[r.hk] || ''}): ${lbl}${r.raDe && lbl === 'Ra đề' ? `, hạn nộp đề ${dmy(r.hanNop)}` : ''}`;
+  const line = (r, lbl) => `- ${r.hocPhan} – lớp ${r.lop} (${RADE_HK[r.hk] || ''}): ${lbl}${lbl === 'Ra đề' && r.hanNop ? `, hạn nộp đề ${dmy(r.hanNop)}` : ''}`;
   const per = {}, patches = [];
   list.forEach((r) => {
     const nt = r.notified || {}, nn = Object.assign({}, nt);
-    const e0 = String(r.raDe || '').toLowerCase();
-    if (e0 && nt.raDe !== e0) { (per[e0] = per[e0] || []).push(line(r, 'Ra đề')); nn.raDe = e0; }
+    // GV ra đề: danh sách raDes (mặc định các GV dạy); raDe của dữ liệu cũ vẫn tính
+    const ras = [].concat(r.raDes || [], r.raDe || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i);
+    const oldRa = [].concat(nt.raDes || [], nt.raDe || []);
+    ras.forEach((e) => { if (oldRa.indexOf(e) < 0) (per[e] = per[e] || []).push(line(r, 'Ra đề')); });
+    if (ras.length) { nn.raDes = ras; nn.raDe = ras[0]; }
     // Giám khảo: danh sách gks (môn vấn đáp có nhiều GK); gk1, gk2 của dữ liệu cũ vẫn tính
     const gks = [].concat(r.gks || [], r.gk1 || [], r.gk2 || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => x && a.indexOf(x) === i);
     const old = [].concat(nt.gks || [], nt.gk1 || [], nt.gk2 || []);
@@ -1151,15 +1154,16 @@ function notifyRade(cfg, log, sent, teachers, onlyNew) {
   if (onlyNew) return n;
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   list.forEach((r) => {
-    if (!r.raDe || r.daNop || !r.hanNop) return;
+    const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && a.indexOf(x) === i);
+    if (!ras.length || r.daNop || !r.hanNop) return;
     const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
     if (days !== 3 && days !== 1) return;
     const key = `rade|${r._id}|${r.hanNop}|${days}`;
     if (sent.has(key)) return;
-    const t = byEmail[r.raDe];
-    sendMail({ to: r.raDe, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi ${r.hocPhan} – hạn ${dmy(r.hanNop)}`,
+    const t = ras.length === 1 ? byEmail[ras[0]] : null;
+    sendMail({ to: ras.join(','), name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi ${r.hocPhan} – hạn ${dmy(r.hanNop)}`,
       body: `Kính gửi thầy/cô ${t ? t.name : ''},\n\nCòn ${days} ngày nữa là hạn nộp đề thi học phần ${r.hocPhan} – lớp ${r.lop} (hạn ${dmy(r.hanNop)}).\nNộp xong, thầy/cô vào app đánh dấu "Đã nộp" để không nhận thư nhắc nữa.${link}\n\nTrân trọng.` });
-    log.appendRow([key, new Date(), r.raDe]); n++;
+    log.appendRow([key, new Date(), ras.join(',')]); n++;
   });
   return n;
 }
