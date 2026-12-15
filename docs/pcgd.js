@@ -39,7 +39,7 @@ export function sumOf(d, e) {
 }
 
 // ---------------------------------------------------------------- Trạng thái trang
-let pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", impText = "", imp = null, ctKey = "", ctText = "", ctPrev = null, fbOpen = false;
+let pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, fbOpen = false;
 const mgView = () => S.route === "mg:pcgd";
 const tosVisible = () => (mgView() ? manageTos() : S.me?.to ? [Number(S.me.to)] : []);
 const curTo = () => { const ts = tosVisible(); if (!ts.includes(pickTo)) pickTo = ts[0] || 0; return pickTo; };
@@ -82,7 +82,7 @@ export const pcgdSubtitle = () => (mgView() ? "Lập phân công cả năm, gử
   : "Phân công giảng dạy năm học của tổ. Xem phần của mình rồi bấm Đồng ý hoặc ghi ý kiến.");
 export const pcgdActs = () => {
   const to = curTo(); if (!to || !canEdit(to)) return "";
-  return `<button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button><button class="mini" data-pcpanel="imp">${icon("download")} Nhập từ Excel</button><button id="pcXlsx">${icon("download")} Xuất Excel</button>`;
+  return `<button class="primary" data-pcpanel="paste">${icon("listCheck")} Dán nhanh</button><button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button><button class="mini" data-pcpanel="imp">${icon("download")} Nhập từ Excel</button><button id="pcXlsx">${icon("download")} Xuất Excel</button>`;
 };
 
 export function pcgdHtml() {
@@ -99,7 +99,7 @@ export function pcgdHtml() {
   if (ed && !["sum", "detail"].includes(view)) view = "sum";
   const tabs = `<div class="rd-tabs" role="tablist">${(ed ? [["sum", "Bảng tổng kết"], ["detail", "Chi tiết từng GV"]] : [["mine", "Của tôi"], ["sum", "Cả tổ"], ["detail", "Chi tiết cả tổ"]]).map(([k, l]) => `<button role="tab" class="${view === k ? "on" : ""}" data-pcview="${k}">${l}</button>`).join("")}</div>`;
   const body = view === "mine" ? mineHtml(d) : view === "detail" ? peopleOf(d).map((e) => gvCard(d, e, ed && !lock)).join("") : sumHtml(d, ed);
-  return `<div id="pcPage">${top}${ed && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
+  return `<div id="pcPage">${top}${ed && panel === "paste" ? pasteHtml(to) : ""}${ed && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
     <datalist id="pcLopList">${[...new Set((d.rows || []).map((r) => r.lop).filter(Boolean))].sort().map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
     <datalist id="pcGvList">${S.roster.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></div>`;
 }
@@ -177,6 +177,86 @@ function mineHtml(d) {
 }
 
 // ---------------------------------------------------------------- Nhập file Excel kê khai (mỗi GV một sheet)
+// ---------------------------------------------------------------- Dán nhanh từ Excel / Word: mỗi dòng một môn, một dòng được nhiều lớp
+const PASTE_FMT = "Giảng viên | Học phần | Lớp | Sĩ số | LT | TH | BT | Học kỳ";
+function pasteHtml(to) {
+  const P = pastePrev;
+  const prev = !P ? "" : `<div class="tbl-wrap"><table class="list rd-prev"><thead><tr><th>Dòng</th><th class="l">Giảng viên</th><th class="l">Học phần</th><th>Lớp</th><th>Sĩ số</th><th>LT</th><th>TH</th><th>BT</th><th>HK</th><th>Tiết QĐ</th><th class="l">Ghi chú</th></tr></thead><tbody>
+    ${P.map((x) => `<tr class="${x.err ? "bad" : ""}"><td class="c">${x.line}</td><td>${x.gv ? esc(nameOf(x.gv)) : esc(x.gvName || "")}</td><td>${esc(x.hp || "")}</td><td class="c">${esc(x.lop || "")}</td><td class="c">${x.siSo || ""}</td><td class="c">${x.lt || ""}</td><td class="c">${x.th || ""}</td><td class="c">${x.bt || ""}</td><td class="c">${Number(x.hk) ? HKL[x.hk] : `<span class="warn-t">?</span>`}</td><td class="c"><b>${x.err ? "" : fmt(tietOf(x))}</b></td>
+      <td class="small" style="white-space:normal">${x.err ? `<b class="bad-t">${esc(x.err)}</b>` : x.note.map(esc).join("; ")}</td></tr>`).join("")}</tbody></table></div>`;
+  const ok = (P || []).filter((x) => !x.err && !x.dup).length, bad = (P || []).filter((x) => x.err).length;
+  return `<section class="card rd-add"><div class="rd-add-h"><h3>Dán nhanh phân công</h3><button class="mini" data-pcpanel="">Đóng</button></div>
+    <p class="rd-fmt">Chép các cột từ Excel rồi dán vào ô dưới, mỗi dòng một môn: <b>${PASTE_FMT}</b>.</p>
+    <ul class="small muted" style="margin:0 0 10px;padding-left:20px;line-height:1.7">
+      <li>Một dòng nhiều lớp: <b>DH15STA-A, B, C</b> → 3 lớp (cùng sĩ số; sĩ số khác nhau thì ghi <b>45, 41, 40</b>).</li>
+      <li>Bỏ trống tên GV = cùng GV dòng trên. Tên ngắn được: <b>Tú</b>, <b>T.Tú</b>, <b>Lan Anh</b>.</li>
+      <li>Bỏ trống LT/TH/BT: lấy theo chương trình đào tạo của khoá. Học kỳ ghi <b>1</b>, <b>2</b>, <b>HK1</b>, <b>HKII</b>${hkF ? `; bỏ trống = ${HKL[hkF]} (đang lọc)` : ""}.</li>
+      <li>Môn đã có (cùng GV, môn, lớp) thì bỏ qua, không thêm trùng.</li></ul>
+    <textarea class="field" id="pcPaste" rows="8" placeholder="Dương Thanh Tú | Nói 5 | DH14NNA-A, B | 51, 50 | 30 | | | 1&#10; | Viết 3 | DH15NNA-A, B, C | 45 | 30 | | | HK1&#10;Lê Ngọc Diệp | Nghe 3 | DH15STA-A | 36 | | | | 1">${esc(pasteText)}</textarea>
+    <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="primary" id="pcPasteParse">Đọc thử</button>${P ? `${ok ? `<button class="primary" id="pcPasteSave">Thêm ${ok} lớp học phần vào ${esc(TO_CHIP[to])}</button>` : ""}<span class="small">${ok} dòng hợp lệ${bad ? `, <b class="bad-t">${bad} dòng lỗi</b> (sửa rồi bấm Đọc thử lại; dòng lỗi không được thêm)` : ""}</span>` : ""}</div>
+    ${prev}</section>`;
+}
+/** Tên GV gõ tắt → email: ưu tiên GV trong tổ; "T.Tú", "Cô Hà" bỏ danh xưng; khớp đúng họ tên hoặc phần cuối của tên. */
+function gvByName(raw, to) {
+  const k = norm(String(raw).replace(/^\s*(thầy|thay|cô|co|t\.|c\.|ts\.?|ths\.?)\s*/i, ""));
+  if (!k) return { err: "Thiếu tên giảng viên" };
+  const pools = [S.roster.filter((r) => Number(r.to) === Number(to)), S.roster];
+  for (const pool of pools) {
+    const ex = pool.filter((r) => norm(r.name) === k);
+    if (ex.length === 1) return { gv: ex[0].email };
+    const end = pool.filter((r) => norm(r.name).endsWith(" " + k));
+    if (end.length === 1) return { gv: end[0].email };
+    if (end.length > 1) return { err: `"${raw}" trùng ${end.map((r) => r.name).join(", ")}: ghi đủ họ tên` };
+  }
+  if (k.split(" ").length >= 2) return { gv: "ext:" + String(raw).trim().replace(/\s+/g, " "), note: "GV ngoài khoa (không có trong danh sách)" };
+  return { err: `Không thấy GV "${raw}": ghi đủ họ tên` };
+}
+/** "DH15STA-A, B, C" → 3 lớp; "DH13STA-AB" giữ nguyên (lớp ghép). */
+function expandLop(s) {
+  const out = [];
+  String(s || "").split(/\s*[,;+]\s*|\s+và\s+/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+    const prev = out[out.length - 1], m = prev && prev.match(/^(DH\d{2}[A-Z]{3}-)/);
+    out.push(m && /^([A-H]{1,2}|N\d)$/i.test(x) ? m[1] + x.toUpperCase() : normLop(x));
+  });
+  return out;
+}
+export function parsePaste(text, to, existing = [], hkDefault = 0) {
+  const out = []; let lastGv = "";
+  String(text || "").split(/\r?\n/).forEach((l, i) => {
+    if (!l.trim()) return;
+    const c = (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim());
+    if (/^(giang vien|ten gv|ho (va )?ten|gv)$/.test(norm(c[0])) && /hoc phan|mon/.test(norm(c[1]))) return;   // dòng tiêu đề
+    const [gvN, hpRaw, lopRaw, ssRaw, ltR, thR, btR, hkR] = c;
+    const gvName = gvN || lastGv; if (gvN) lastGv = gvN;
+    const hp = String(hpRaw || "").replace(/[·]/g, "").replace(/\s+/g, " ").trim();
+    const base = { line: i + 1, gvName, hp, note: [] };
+    const g = gvByName(gvName, to);
+    if (g.err) { out.push({ ...base, err: g.err }); return; }
+    if (g.note) base.note.push(g.note);
+    if (!hp) { out.push({ ...base, gv: g.gv, err: "Thiếu tên học phần" }); return; }
+    const lops = expandLop(lopRaw);
+    if (!lops.length) { out.push({ ...base, gv: g.gv, err: "Thiếu lớp" }); return; }
+    const ss = String(ssRaw || "").split(/\s*[,;+]\s*/).map(num);
+    const hk = hkOf(hkR) || (/^[12]$/.test(String(hkR || "").trim()) ? Number(hkR) : 0) || hkDefault;
+    lops.forEach((lop, j) => {
+      const r = { ...base, note: [...base.note], id: newId(), gv: g.gv, lop, siSo: ss.length > 1 ? ss[j] || 0 : ss[0] || 0, lt: num(ltR), th: num(thR), bt: num(btR), hk };
+      if (ss.length > 1 && ss.length !== lops.length) r.note.push(`có ${lops.length} lớp nhưng ${ss.length} sĩ số`);
+      if (!(r.lt || r.th || r.bt)) {
+        const ct = ctOf(lopKey(lop)).find((x) => norm(x.ten) === norm(hp));
+        if (ct) { r.lt = ct.lt || 0; r.th = ct.th || 0; r.bt = ct.bt || 0; r.note.push("số tiết lấy theo CTĐT"); }
+        else { out.push({ ...r, err: "Thiếu số tiết LT/TH/BT (CTĐT chưa có môn này)" }); return; }
+      }
+      if (!r.siSo) r.note.push("chưa có sĩ số");
+      if (!r.hk) r.note.push("chưa có học kỳ");
+      if (!/^DH\d{2}[A-Z]{3}-/.test(lop)) r.note.push("lớp không theo dạng DH15STA-A");
+      const same = (x) => x.gv === r.gv && norm(x.hp) === norm(hp) && normLop(x.lop) === lop;
+      if (existing.some(same) || out.some((x) => !x.err && same(x))) { r.dup = true; r.note.unshift("đã có, bỏ qua"); }
+      out.push(r);
+    });
+  });
+  return out;
+}
+
 function impHtml(to) {
   return `<section class="card rd-add"><div class="rd-add-h"><h3>Nhập từ file Excel kê khai giờ</h3><button class="mini" data-pcpanel="">Đóng</button></div>
     <p class="small muted">Chọn file Excel theo mẫu "Kê khai giờ GV" (mỗi GV một sheet). App đọc môn, lớp, sĩ số, số tiết, học kỳ, định mức, CVHT, NCKH, công tác khác, rồi cho xem trước. Bấm <b>Lưu</b> thì thay phần phân công của những GV có trong file (GV khác giữ nguyên).</p>
@@ -281,6 +361,7 @@ export function pcgdChange(e) {
   }
   if (t.id === "pcCtKey") { ctKey = t.value; ctPrev = null; S.render(); return true; }
   if (t.id === "pcCtText") { ctText = t.value; return true; }
+  if (t.id === "pcPaste") { pasteText = t.value; return true; }
   if (t.id?.startsWith("pcA_")) {
     const k = t.id.slice(4); draft[k] = t.value;
     if (k === "lop") { draft.lop = normLop(t.value); t.value = draft.lop; const dl = $("pcHpList"); if (dl) dl.innerHTML = ctOf(lopKey(draft.lop)).map((x) => `<option value="${esc(x.ten)}">`).join(""); }
@@ -354,6 +435,13 @@ export function pcgdClick(e) {
     const rows = [...(d.rows || []).filter((r) => !emails.includes(r.gv)), ...list.flatMap((g, i) => g.rows.map((r) => ({ ...r, gv: emails[i] })))];
     const gvs = {}; list.forEach((g, i) => { gvs[keyOf(emails[i])] = { ...DM0, ...g.dm }; });
     saveDoc(to, { rows, gvs }).then(() => { toast(`Đã nhập ${list.length} GV, ${list.reduce((a, g) => a + g.rows.length, 0)} lớp học phần.`); imp = null; panel = ""; view = "sum"; S.render(); }).catch(fail);
+    return true;
+  }
+  if (t.id === "pcPasteParse") { pasteText = $("pcPaste").value; pastePrev = parsePaste(pasteText, to, d.rows || [], hkF); S.render(); return true; }
+  if (t.id === "pcPasteSave") {
+    const add = (pastePrev || []).filter((x) => !x.err && !x.dup).map(({ id, gv, hp, lop, siSo, lt, th, bt, hk }) => ({ id, gv, hp, lop, siSo, lt, th, bt, hk }));
+    if (!add.length) return true;
+    patchRows(to, (rows) => [...rows, ...add]).then(() => { toast(`Đã thêm ${add.length} lớp học phần.`); pastePrev = null; pasteText = ""; panel = ""; view = "sum"; S.render(); }).catch(fail);
     return true;
   }
   if (t.id === "pcCtParse") { ctText = $("pcCtText").value; ctPrev = parseCt(ctText); S.render(); return true; }
