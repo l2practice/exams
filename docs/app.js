@@ -370,6 +370,8 @@ onAuthStateChanged(auth, async (u) => {
     const byTo = (c) => (isFaculty() ? query(collection(db, c), where("namHoc", "==", S.cfg.namHoc || "")) : query(collection(db, c), where("namHoc", "==", S.cfg.namHoc || ""), where("to", "==", myTo)));
     S.unsub.push(onSnapshot(byTo("pcgd"), (qs) => { S.pcgd = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
     S.unsub.push(onSnapshot(byTo("pcgdFb"), (qs) => { S.pcgdFb = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
+    // Môn tổ khác giao cho GV tổ mình (quản trị khoa đã thấy mọi bảng nên không cần)
+    if (!isFaculty()) S.unsub.push(onSnapshot(query(collection(db, "pcgdShare"), where("namHoc", "==", S.cfg.namHoc || ""), where("dest", "==", myTo)), (qs) => { S.pcgdShare = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
     S.unsub.push(onSnapshot(byTo("pcgdNote"), (qs) => { S.pcgdNote = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
     S.unsub.push(onSnapshot(collection(db, "ctdt"), (qs) => { S.ctdt = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
   }

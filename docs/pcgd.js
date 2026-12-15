@@ -32,10 +32,21 @@ export const dmOf = (d, e) => ({ ...DM0, ...((d.gvs || {})[keyOf(e)] || {}) });
 const keyOf = (e) => String(e).replace(/\./g, "|");
 /** Tổng kết một GV: giảng dạy theo HK, miễn giảm, tổng, so định mức năm → còn thiếu / phụ trội (≤ 200) / hợp đồng. */
 /** Sĩ số GV tự sửa (lưu ở pcgdNote của GV) được dùng thay sĩ số tổ nhập → hệ số lớp đông tự tính lại. */
-const effRow = (d, r) => { const x = (((S.pcgdNote || []).find((n) => Number(n.to) === Number(d.to) && n.email === r.gv) || {}).rows || {})[r.id];
+const effRow = (d, r) => { const x = (((S.pcgdNote || []).find((n) => n.email === r.gv) || {}).rows || {})[r.id];
   return x && num(x.siSo) && num(x.siSo) !== num(r.siSo) ? { ...r, siSo: num(x.siSo), siSo0: r.siSo } : r; };
+/** Tổ gốc của GV (theo danh sách GV); 0 = GV ngoài khoa. */
+const homeTo = (e) => Number(S.roster.find((r) => r.email === e)?.to) || 0;
+const canMg = (to) => !!(S.me?.admin || S.me?.mod || Number(S.me?.leadTo) === Number(to));
+/** Môn tổ KHÁC giao cho GV e (tổ gốc = home): lấy từ bảng tổ đó nếu xem được, không thì từ bản chia sẻ pcgdShare. */
+function crossRows(e, home) {
+  const seen = new Set((S.pcgd || []).map((x) => Number(x.to)));
+  const src = [...(S.pcgd || []).filter((x) => Number(x.to) !== Number(home)), ...(S.pcgdShare || []).filter((x) => Number(x.dest) === Number(home) && !seen.has(Number(x.to)))];
+  return src.filter((x) => x.state !== "soan" || canMg(x.to) || canMg(home)).flatMap((x) => (x.rows || []).filter((r) => r.gv === e).map((r) => ({ ...r, xTo: Number(x.to), xSoan: x.state === "soan" })));
+}
 export function sumOf(d, e) {
-  const rs = (d.rows || []).filter((r) => r.gv === e).map((r) => effRow(d, r)), m0 = dmOf(d, e);
+  const other = homeTo(e) && homeTo(e) !== Number(d.to) ? homeTo(e) : 0;   // GV tổ khác được tổ này giao môn
+  const own = (d.rows || []).filter((r) => r.gv === e), xs = other || String(e).startsWith("ext:") ? [] : crossRows(e, d.to);
+  const rs = [...own, ...xs].map((r) => effRow(d, r)), m0 = dmOf(d, e);
   // Định mức năm = tiết GD định mức + NCKH + công tác khác (200+300+87, 270+200+117 … đều = 587): tính ra, không nhập riêng
   const m = { ...m0, dmNam: r2(num(m0.dmGd) + num(m0.nckh) + num(m0.ctk)) };
   const gd1 = r2(rs.filter((r) => Number(r.hk) === 1).reduce((a, r) => a + tietOf(r), 0));
@@ -44,11 +55,11 @@ export function sumOf(d, e) {
   const mien = r2(num(m.cvhtTiet) + knSum(m) + num(m.thaiSan) + num(m.conNho) + num(m.khac));
   const U = r2(gd + mien + num(m.nckh) + num(m.ctk)), diff = r2(U - num(m.dmNam));
   const kiem = r2(num(m.cvhtTiet) + knSum(m) + num(m.khac));   // kiêm nhiệm: CVHT + chức vụ + khác
-  return { ext: String(e).startsWith("ext:"), kiem, rows: rs, m, gd1, gd2, gd0: r2(gd - gd1 - gd2), gd, mien, U, diff, phuTroi: diff > 0 ? Math.min(diff, 200) : 0, hopDong: diff > 200 ? r2(diff - 200) : 0, thieu: diff < 0 ? -diff : 0, gdThieu: gd < num(m.dmGd) };
+  return { ext: String(e).startsWith("ext:") || !!other, other, kiem, rows: rs, m, gd1, gd2, gd0: r2(gd - gd1 - gd2), gd, mien, U, diff, phuTroi: diff > 0 ? Math.min(diff, 200) : 0, hopDong: diff > 200 ? r2(diff - 200) : 0, thieu: diff < 0 ? -diff : 0, gdThieu: gd < num(m.dmGd) };
 }
 
 // ---------------------------------------------------------------- Trạng thái trang
-let dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
+let pickOther = null, dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
 const mgView = () => S.route === "mg:pcgd";
 const tosVisible = () => (mgView() ? manageTos() : S.me?.to ? [Number(S.me.to)] : []);
 const curTo = () => { const ts = tosVisible(); if (!ts.includes(pickTo)) pickTo = ts[0] || 0; return pickTo; };
@@ -59,7 +70,7 @@ const nameOf = (e) => (String(e).startsWith("ext:") ? String(e).slice(4) : S.ros
 /** Người của tổ: GV trong danh sách (roster) thuộc tổ + ai đang có dòng phân công (GV khoa khác / ngoài khoa). */
 function peopleOf(d) {
   const inTo = S.roster.filter((r) => Number(r.to) === Number(d.to)).map((r) => r.email);
-  const extra = [...new Set((d.rows || []).map((r) => r.gv))].filter((e) => e && !inTo.includes(e));
+  const extra = [...new Set([...(d.rows || []).map((r) => r.gv), ...(pickOther && Number(pickOther[0]) === Number(d.to) ? [pickOther[1]] : [])])].filter((e) => e && !inTo.includes(e));
   return [...inTo, ...extra];
 }
 const fbOf = (to, e) => (S.pcgdFb || []).find((f) => Number(f.to) === Number(to) && f.email === e);
@@ -71,6 +82,15 @@ async function saveDoc(to, patch) {
   const d = docOf(to);
   const base = d._new ? { rows: [], gvs: {}, state: "soan", vong: 0 } : {};
   await setDoc(doc(db, "pcgd", docId(to)), { ...base, ...patch, namHoc: S.cfg.namHoc, to: Number(to), by: S.me.email, at: serverTimestamp() }, { merge: true });
+  if (patch.rows || patch.state) shareCross(to, patch.rows || d.rows || [], patch.state || d.state || "soan");
+}
+/** Môn giao cho GV tổ khác: chép sang pcgdShare để GV / tổ trưởng tổ đó thấy (không lộ cả bảng của tổ này). */
+function shareCross(to, rows, state) {
+  for (const dest of [1, 2, 3].filter((t) => t !== Number(to))) {
+    const xs = rows.filter((r) => homeTo(r.gv) === dest).map(({ id, gv, hp, lop, siSo, lt, th, bt, hk }) => ({ id, gv, hp, lop, siSo: siSo || 0, lt: lt || 0, th: th || 0, bt: bt || 0, hk: hk || 0 }));
+    setDoc(doc(db, "pcgdShare", `${S.cfg.namHoc}_t${to}_d${dest}`), { namHoc: S.cfg.namHoc, to: Number(to), dest, rows: xs, state, at: serverTimestamp() })
+      .catch((er) => console.warn("pcgdShare", er.message));
+  }
 }
 // Lỗi lưu: báo bằng hộp thoại (không bị vẽ lại trang xoá mất như dòng chữ đỏ)
 const fail = (er) => { const m = "Chưa lưu được: " + (er.message || er); const e = $("pcErr"); if (e) e.textContent = m; alert(m + (/permission/i.test(m) ? "\n\n(Không có quyền ghi: kiểm tra đã publish firestore.rules mới chưa.)" : "")); };
@@ -107,15 +127,33 @@ export function pcgdHtml() {
   const [stl, stc] = STATE[d.state] || STATE.soan;
   const top = `<div class="card pc-top"><div class="pc-row">${toSel}${hkSel}<span class="grow"></span><span class="pill ${stc}">${stl}${d.state === "dukien" && d.han ? ` · hạn góp ý ${dmy(d.han)}` : ""}</span></div>${ed ? stateBar(d) : ""}<div class="err" id="pcErr" role="alert"></div></div>`;
   if (!ed && d.state === "soan") return `<div id="pcPage">${top}<div class="card"><p class="muted">Tổ trưởng đang soạn phân công giảng dạy năm học ${esc(S.cfg.namHoc || "")}. Khi gửi dự kiến, bảng sẽ hiện ở đây.</p></div></div>`;
-  if (!ed && !["mine", "sum", "detail"].includes(view)) view = "mine";
-  if (ed && !["sum", "detail"].includes(view)) view = "sum";
-  const tabs = `<div class="rd-tabs" role="tablist">${(ed ? [["sum", "Bảng tổng kết"], ["detail", "Chi tiết từng GV"]] : [["mine", "Của tôi"], ["sum", "Cả tổ"], ["detail", "Chi tiết cả tổ"]]).map(([k, l]) => `<button role="tab" class="${view === k ? "on" : ""}" data-pcview="${k}">${l}</button>`).join("")}</div>`;
-  const body = view === "mine" ? mineHtml(d) : view === "detail" ? peopleOf(d).map((e) => gvCard(d, e, ed && !lock)).join("") : sumHtml(d, ed);
+  if (!ed && !["mine", "sum", "detail", "lop"].includes(view)) view = "mine";
+  if (ed && !["sum", "detail", "lop"].includes(view)) view = "sum";
+  const tabs = `<div class="rd-tabs" role="tablist">${(ed ? [["sum", "Bảng tổng kết"], ["detail", "Chi tiết từng GV"], ["lop", "Theo lớp"]] : [["mine", "Của tôi"], ["sum", "Cả tổ"], ["detail", "Chi tiết cả tổ"], ["lop", "Theo lớp"]]).map(([k, l]) => `<button role="tab" class="${view === k ? "on" : ""}" data-pcview="${k}">${l}</button>`).join("")}</div>`;
+  const body = view === "mine" ? mineHtml(d) : view === "detail" ? peopleOf(d).map((e) => gvCard(d, e, ed && !lock)).join("") + (ed && !lock ? otherPick(d) : "") : view === "lop" ? lopHtml(d) : sumHtml(d, ed);
   return `<div id="pcPage">${top}${ed && (panel === "paste" || panel === "imp") && lock ? `<section class="card rd-add"><div class="rd-add-h"><h3>Bảng đang khoá</h3><button class="mini" data-pcpanel="">Đóng</button></div><p>Phân công đã <b>lưu chính thức</b> nên không thêm được. Bấm <b>Mở lại để sửa</b> ở trên, nhập xong thì bấm Lưu chính thức lại.</p></section>` : ""}${ed && !lock && panel === "paste" ? pasteHtml(to) : ""}${ed && !lock && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
     <datalist id="pcLopList">${[...new Set((d.rows || []).map((r) => r.lop).filter(Boolean))].sort().map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
     <datalist id="pcGvList">${S.roster.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></div>`;
 }
 
+/** Giao môn cho GV tổ khác: chọn người → hiện thẻ của họ để thêm môn (chỉ tính giờ ở tổ gốc của họ). */
+function otherPick(d) {
+  const opts = S.roster.filter((r) => Number(r.to) && Number(r.to) !== Number(d.to)).sort((a, b) => Number(a.to) - Number(b.to) || String(a.name).localeCompare(String(b.name), "vi"));
+  return `<section class="card pc-pad"><b>Giao môn cho GV tổ khác</b> <span class="small muted">(giờ dạy được cộng vào bảng của tổ gốc GV đó)</span>
+    <div class="row" style="margin-top:8px"><select class="field" id="pcOther"><option value="">— Chọn giảng viên —</option>${opts.map((r) => `<option value="${esc(r.email)}">${esc(r.name)} (tổ ${esc(TO_CHIP[r.to] || r.to)})</option>`).join("")}</select></div></section>`;
+}
+/** Thống kê theo lớp: lớp nào học môn nào, bao nhiêu tiết, GV nào dạy. */
+function lopHtml(d) {
+  const rs = (d.rows || []).map((r) => effRow(d, r)).filter((r) => !hkF || Number(r.hk) === hkF);
+  if (!rs.length) return `<div class="card"><p class="muted">Chưa có môn nào${hkF ? ` trong ${HKL[hkF]}` : ""}.</p></div>`;
+  const by = {}; rs.forEach((r) => (by[normLop(r.lop) || "(chưa ghi lớp)"] ||= []).push(r));
+  const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+  const body = keys.map((k) => { const list = by[k].sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9) || String(a.hp).localeCompare(String(b.hp), "vi"));
+    const tot = r2(list.reduce((a, r) => a + tietOf(r), 0)), ss = Math.max(...list.map((r) => num(r.siSo)));
+    return `<tr class="xl-grp"><td colspan="8" class="l"><b>${esc(k)}</b> <span class="small muted">· ${list.length} môn${ss ? ` · ${ss} SV` : ""} · ${fmt(tot)} tiết quy đổi</span></td></tr>`
+      + list.map((r) => `<tr><td class="l">${esc(r.hp)}</td><td>${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td><td>${esc(r.siSo || "")}</td><td>${num(r.lt) || ""}</td><td>${num(r.th) || ""}</td><td>${num(r.bt) || ""}</td><td><b>${fmt(tietOf(r))}</b></td><td class="l">${esc(nameOf(r.gv))}${homeTo(r.gv) && homeTo(r.gv) !== Number(d.to) ? ` <span class="small muted">(tổ ${esc(TO_CHIP[homeTo(r.gv)])})</span>` : ""}</td></tr>`).join(""); }).join("");
+  return `<div class="card flush"><div class="pc-pad"><b>Theo lớp</b> <span class="small muted">· ${keys.length} lớp · ${rs.length} lớp học phần${hkF ? ` · ${HKL[hkF]}` : ""}</span></div><div class="tbl-wrap"><table class="xl pc-lop"><thead><tr><th class="l">Học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>LT</th><th>TH</th><th>BT</th><th>Tiết QĐ</th><th class="l">Giảng viên</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
 function stateBar(d) {
   const ppl = peopleOf(d).filter((e) => (d.rows || []).some((r) => r.gv === e) && !String(e).startsWith("ext:"));
   const ok = ppl.filter((e) => fbCur(d, e)?.ok).length, yk = ppl.filter((e) => fbCur(d, e) && !fbCur(d, e).ok).length;
@@ -126,7 +164,7 @@ function stateBar(d) {
   return `<div class="pc-bar"><span>GV chưa thấy bảng này. Soạn xong thì đặt hạn góp ý rồi gửi dự kiến.</span><span class="grow"></span>${han}<button class="primary" id="pcSend">Gửi dự kiến cho GV</button><button id="pcFinal" title="Bỏ qua bước góp ý: lưu và khoá luôn, không gửi mail">${icon("checkCircle")} Lưu chính thức luôn</button></div>`;
 }
 
-const statusTxt = (s) => (s.ext ? `<span class="pill">GV ngoài khoa</span>` : s.thieu ? `<span class="pill bad">Thiếu ${fmt(s.thieu)}</span>` : s.hopDong ? `<span class="pill info">Phụ trội 200 · HĐ ${fmt(s.hopDong)}</span>` : s.phuTroi ? `<span class="pill ok">Đủ · phụ trội ${fmt(s.phuTroi)}</span>` : `<span class="pill ok">Đủ</span>`);
+const statusTxt = (s) => (s.other ? `<span class="pill">GV tổ ${esc(TO_CHIP[s.other] || s.other)}</span>` : s.ext ? `<span class="pill">GV ngoài khoa</span>` : s.thieu ? `<span class="pill bad">Thiếu ${fmt(s.thieu)}</span>` : s.hopDong ? `<span class="pill info">Phụ trội 200 · HĐ ${fmt(s.hopDong)}</span>` : s.phuTroi ? `<span class="pill ok">Đủ · phụ trội ${fmt(s.phuTroi)}</span>` : `<span class="pill ok">Đủ</span>`);
 const fbTxt = (d, e) => { if (d.state === "soan" || String(e).startsWith("ext:")) return ""; const f = fbCur(d, e);
   return !f ? `<span class="pill">Chưa phản hồi</span>` : f.ok ? `<span class="pill ok">Đồng ý</span>` : `<span class="pill bad">Có ý kiến</span>${f.note ? `<div class="small pc-note">${esc(f.note)}</div>` : ""}`; };
 
@@ -161,7 +199,7 @@ function sumHtml(d, ed) {
   const rows = all.map(([e, s], i) => {
     const m = s.m, nm = `<td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>`;
     const gdCell = `<td class="c pc-tip" data-l="Tổng GD" data-tip="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(hkF ? s["gd" + hkF] : s.gd)}</b></td>`;
-    if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td><span class="pill">GV ngoài khoa</span></td>${fbCol ? "<td></td>" : ""}</tr>`;
+    if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td>${statusTxt(s)}</td>${fbCol ? "<td></td>" : ""}</tr>`;
     const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", ...knOf(m).map((x) => `${x.ten || "Kiêm nhiệm"}: ${fmt(x.tiet)}`), num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
     const pt = s.thieu ? `<span class="pill bad" title="Còn thiếu ${fmt(s.thieu)} tiết so với định mức năm ${fmt(m.dmNam)}">−${fmt(s.thieu)}</span>` : s.phuTroi ? `<b>${fmt(s.phuTroi)}</b>` : "0";
     return `<tr class="${e === S.me.email ? "pc-me" : ""}">${nm}${gdCell}
@@ -209,14 +247,14 @@ function gvCard(d, e, ed, own = false) {
   // Bảng (máy tính): 2 cột con Từ ngày / Đến ngày; GV chủ thẻ gõ trực tiếp, người khác chỉ xem
   const dCell = (r, k) => { const v = dateOf(d.to, e, r.id)[k] || "";
     return canDate ? `<input class="xl-dt" type="date" data-pcdate="${esc(r.id)}" data-k="${k}" value="${esc(v)}" aria-label="${k === "tu" ? "Từ ngày" : "Đến ngày"} ${esc(r.hp)} ${esc(r.lop)}">` : v ? dmy(v) : ""; };
-  const row = (r, i) => {
+  const row = (r, i) => { const edR = ed && !r.xTo;
     const c = coefOf(r), dk = dups[dupKey(r)], others = dk ? dk.filter((x) => x.id !== r.id) : [];
     const dupNote = others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => x.gv === r.gv ? "chính dòng khác của GV này" : esc(nameOf(x.gv))).join(", ")}</div>` : "";
     return `<tr class="${others.length ? "dup" : ""}"><td class="xl-n">${i + 1}</td>
-      <td class="l">${ed ? cell(r, "hp") : `<b>${esc(r.hp)}</b>`}${dupNote}</td><td>${ed ? cell(r, "lop") : esc(r.lop)}</td><td>${ed ? cell(r, "siSo", "number") + (r.siSo0 != null ? `<div class="pc-hk" title="Tổ nhập ${esc(r.siSo0)}, GV sửa thành ${esc(r.siSo)}">GV sửa</div>` : "") : canDate ? `<input class="xl-in xl-num" type="number" min="0" step="1" inputmode="numeric" data-pcsiso="${esc(r.id)}" value="${esc(r.siSo || "")}" title="Sửa sĩ số thực tế, hệ số lớp đông tự tính lại" aria-label="Sĩ số ${esc(r.hp)} ${esc(r.lop)}">` : esc(r.siSo || "")}</td>
-      <td>${ed ? cell(r, "lt", "number") : v(r.lt)}</td><td>${ed ? cell(r, "th", "number") : v(r.th)}</td><td>${ed ? cell(r, "bt", "number") : v(r.bt)}</td>
+      <td class="l">${edR ? cell(r, "hp") : `<b>${esc(r.hp)}</b>`}${r.xTo ? `<div class="pc-hk">Tổ ${esc(TO_CHIP[r.xTo] || r.xTo)} giao${r.xSoan ? " (đang soạn)" : ""}</div>` : ""}${dupNote}</td><td>${edR ? cell(r, "lop") : esc(r.lop)}</td><td>${edR ? cell(r, "siSo", "number") + (r.siSo0 != null ? `<div class="pc-hk" title="Tổ nhập ${esc(r.siSo0)}, GV sửa thành ${esc(r.siSo)}">GV sửa</div>` : "") : canDate ? `<input class="xl-in xl-num" type="number" min="0" step="1" inputmode="numeric" data-pcsiso="${esc(r.id)}" value="${esc(r.siSo || "")}" title="Sửa sĩ số thực tế, hệ số lớp đông tự tính lại" aria-label="Sĩ số ${esc(r.hp)} ${esc(r.lop)}">` : esc(r.siSo || "")}</td>
+      <td>${edR ? cell(r, "lt", "number") : v(r.lt)}</td><td>${edR ? cell(r, "th", "number") : v(r.th)}</td><td>${edR ? cell(r, "bt", "number") : v(r.bt)}</td>
       <td class="xl-f">${hs(c.lt)}</td><td class="xl-f">${hs(c.th)}</td><td class="xl-f">${hs(c.bt)}</td><td class="xl-f"><b>${fmt(tietOf(r))}</b></td><td></td><td></td><td></td>
-      <td class="xl-hk">${ed ? hkS(r) : Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td><td class="xl-d">${dCell(r, "tu")}</td><td class="xl-d">${dCell(r, "den")}</td>${ed ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : ""}</tr>`;
+      <td class="xl-hk">${edR ? hkS(r) : Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td><td class="xl-d">${dCell(r, "tu")}</td><td class="xl-d">${dCell(r, "den")}</td>${ed ? (edR ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : "<td></td>") : ""}</tr>`;
   };
   const gi = (k, t = "number") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcgv="${esc(e)}" data-k="${k}" value="${esc(m[k] || "")}" aria-label="${k}">`;
   // Dòng nhiệm vụ khác: [nhãn, ô lớp/ghi chú, cột (mg|nckh|ctk), khoá số tiết]
@@ -532,6 +570,7 @@ export function pcgdChange(e) {
       .then(() => { toast(t.dataset.pcsiso ? "Đã lưu sĩ số, hệ số lớp đông đã tính lại." : "Đã lưu."); if (t.dataset.pcsiso) setTimeout(S.render, 0); }).catch(fail);
     return true;
   }
+  if (t.id === "pcOther") { if (t.value) { pickOther = [to, t.value]; adding = t.value; draft = { hk: hkF || 1 }; S.render(); setTimeout(() => document.getElementById(`pc-${keyOf(t.value)}`)?.scrollIntoView({ block: "start" }), 50); } return true; }
   if (t.id === "pcHan") { saveDoc(to, { han: t.value }).then(() => toast("Đã lưu hạn góp ý.")).catch(fail); return true; }
   if (t.id === "pcNote") return true;
   if (t.dataset.pcrow) {
@@ -662,5 +701,6 @@ function sendFb(d, ok, note) {
 }
 
 /** Cho tra cứu: mọi dòng phân công giảng dạy mình được xem (tổ mình / cả khoa). */
-export const pcgdRows = () => (S.pcgd || []).filter((d) => d.state !== "soan" || S.me?.admin || S.me?.mod || Number(S.me?.leadTo) === Number(d.to)).flatMap((d) => (d.rows || []).map((r) => ({ ...effRow(d, r), to: d.to, state: d.state })));
+export const pcgdRows = () => (S.pcgd || []).filter((d) => d.state !== "soan" || S.me?.admin || S.me?.mod || Number(S.me?.leadTo) === Number(d.to)).flatMap((d) => (d.rows || []).map((r) => ({ ...effRow(d, r), to: d.to, state: d.state })))
+  .concat((S.pcgdShare || []).filter((x) => x.state !== "soan" && !(S.pcgd || []).some((d) => Number(d.to) === Number(x.to))).flatMap((x) => (x.rows || []).map((r) => ({ ...r, to: x.to, state: x.state }))));
 export { nameOf as pcNameOf, HKL as PC_HKL };

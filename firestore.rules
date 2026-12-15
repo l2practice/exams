@@ -200,6 +200,15 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
+    // Môn tổ này giao cho GV tổ khác (chỉ các dòng của GV tổ đích), để tổ đích thấy mà không lộ cả bảng
+    match /pcgdShare/{x} {
+      allow read: if isTeacher() && (seeTo(resource.data.dest) || seeTo(resource.data.to));
+      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'dest', 'rows', 'state', 'at'])
+        && request.resource.data.to is int && canEditTo(request.resource.data.to) && request.resource.data.dest is int
+        && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_d' + string(request.resource.data.dest)
+        && request.resource.data.rows is list && request.resource.data.rows.size() <= 400 && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
     // Ghi chú của GV trong phân công giảng dạy: ngày bắt đầu – kết thúc từng môn (rows) do GV tự điền phần của mình
     match /pcgdNote/{x} {
       allow read: if isTeacher() && seeTo(resource.data.to);
