@@ -141,6 +141,8 @@ export function dupsOf(rows) {
   return Object.fromEntries(Object.entries(by).filter(([, a]) => a.length > 1));
 }
 const dupKey = (r) => norm(r.hp) + "|" + normLop(r.lop);
+/** Dòng của cùng một GV bị nhập lặp (cùng môn + lớp với một dòng phía trên): trả về id các dòng thừa. */
+const selfDups = (rows, e) => { const seen = new Set(); return rows.filter((r) => r.gv === e).filter((r) => { const k = dupKey(r); if (seen.has(k)) return true; seen.add(k); return false; }).map((r) => r.id); };
 
 function sumHtml(d, ed) {
   const ppl = peopleOf(d);
@@ -252,7 +254,7 @@ function gvCard(d, e, ed, own = false) {
   return `<section class="card flush pc-gv ${e === S.me.email ? "pc-me" : ""}" id="pc-${esc(keyOf(e))}">
     <div class="xl-head"><div><div class="xl-t">Họ và tên GV: <b>${esc(nameOf(e).toUpperCase())}</b></div>
       <div class="small muted">${m.hocVi ? `Học vị: ${esc(m.hocVi)} · ` : ""}${m.chucDanh ? `Chức danh: ${esc(m.chucDanh)} · ` : ""}${s.rows.length} lớp học phần${hkF ? ` · đang lọc ${HKL[hkF]}` : ""}</div></div>
-      <span class="grow"></span>${s.rows.length || s.U ? statusTxt(s) : ""}${fbTxt(d, e)}</div>
+      <span class="grow"></span>${ed && selfDups(d.rows || [], e).length ? `<button class="mini bad-t" data-pcdedup="${esc(e)}">Xoá ${selfDups(d.rows || [], e).length} dòng nhập lặp</button>` : ""}${s.rows.length || s.U ? statusTxt(s) : ""}${fbTxt(d, e)}</div>
     ${mob}<div class="tbl-wrap ${ed ? "" : "xl-desk"}"><table class="xl"><thead>
       <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th colspan="3">Thời gian thực hiện</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
       <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th><th>Học kỳ</th><th class="w-d">Từ ngày</th><th class="w-d">Đến ngày</th></tr></thead>
@@ -566,6 +568,12 @@ export function pcgdClick(e) {
   if (t.dataset.pcview) { view = t.dataset.pcview; S.render(); return true; }
   if (t.dataset.pcpanel !== undefined) { panel = panel === t.dataset.pcpanel ? "" : t.dataset.pcpanel; S.render(); window.scrollTo({ top: 0 }); return true; }
   if (t.dataset.pcgo) { view = "detail"; S.render(); setTimeout(() => $("pc-" + keyOf(t.dataset.pcgo))?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return true; }
+  if (t.dataset.pcdedup) {
+    const ids = new Set(selfDups(d.rows || [], t.dataset.pcdedup)); if (!ids.size) return true;
+    if (!confirm(`${nameOf(t.dataset.pcdedup)} có ${ids.size} dòng trùng hệt môn + lớp với dòng phía trên (thường do dán 2 lần). Xoá các dòng lặp, giữ dòng đầu?`)) return true;
+    patchRows(to, (rows) => rows.filter((r) => !ids.has(r.id))).then(() => toast(`Đã xoá ${ids.size} dòng nhập lặp.`)).catch(fail);
+    return true;
+  }
   if (t.dataset.pccal) { dateOpen = dateOpen === t.dataset.pccal ? "" : t.dataset.pccal; S.render(); if (dateOpen) setTimeout(() => document.querySelector(`.xl-desk [data-pcdate="${CSS.escape(dateOpen)}"][data-k="tu"], .xl-mob [data-pcdate="${CSS.escape(dateOpen)}"][data-k="tu"]`)?.focus(), 30); return true; }
   if (t.dataset.pcknadd || t.dataset.pckndel != null) {
     const e2 = t.dataset.pcknadd || t.dataset.pcgv, list = knOf(dmOf(d, e2)).map((x) => ({ ...x }));
