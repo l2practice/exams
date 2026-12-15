@@ -39,7 +39,7 @@ export function sumOf(d, e) {
 }
 
 // ---------------------------------------------------------------- Trạng thái trang
-let pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, fbOpen = false;
+let pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
 const mgView = () => S.route === "mg:pcgd";
 const tosVisible = () => (mgView() ? manageTos() : S.me?.to ? [Number(S.me.to)] : []);
 const curTo = () => { const ts = tosVisible(); if (!ts.includes(pickTo)) pickTo = ts[0] || 0; return pickTo; };
@@ -324,14 +324,54 @@ function ctHtml() {
   const kh = khoaList().map((n) => "K" + Number(n)), ngs = ["STA", "NNA"];
   if (!ctKey) ctKey = `${kh[kh.length - 1]}_STA`;
   const cur = ctOf(ctKey);
+  const keys = [...new Set([...kh.flatMap((k) => ngs.map((n) => `${k}_${n}`)), ...(S.ctdt || []).map((c) => c.id)])].sort();
   return `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>
     <p class="small muted">Mỗi khoá – ngành một danh sách học phần. Khi thêm môn cho lớp DH15STA-A, app gợi ý các học phần của K15 STA và tự điền số tiết.</p>
-    <div class="pc-row"><label>Khoá – ngành <select class="field" id="pcCtKey">${kh.flatMap((k) => ngs.map((n) => `${k}_${n}`)).map((k) => `<option value="${k}" ${k === ctKey ? "selected" : ""}>${k.replace("_", " ")} (${ctOf(k).length} HP)</option>`).join("")}</select></label></div>
+    <div class="pc-add"><b>Nhập cả file Excel CTĐT</b> <span class="small muted">(nhiều khoá, nhiều phiên bản trong một sheet)</span>
+      <p class="small" style="margin:6px 0">Cần các cột: <b>Áp dụng cho khoá</b> (K14, K15) · <b>Ngành</b> (STA / NNA) · <b>Tên học phần</b> · Số tín chỉ · Tiết LT · Tiết TH/TN · Tiết BT/TL · Học kỳ. Có thêm Mã học phần, Loại, Nhóm tự chọn, Đơn vị giảng dạy thì app giữ lại. Lưu là thay danh sách của các khoá – ngành có trong file.</p>
+      <input type="file" id="pcCtFile" accept=".xlsx">${ctX ? ctXHtml() : ""}</div>
+    <p class="small" style="margin-top:14px"><b>Hoặc dán tay cho một khoá – ngành:</b></p>
+    <div class="pc-row"><label>Khoá – ngành <select class="field" id="pcCtKey">${keys.map((k) => `<option value="${k}" ${k === ctKey ? "selected" : ""}>${k.replace("_", " ")} (${ctOf(k).length} HP)</option>`).join("")}</select></label></div>
     ${cur.length ? `<details><summary class="small">Đang có ${cur.length} học phần</summary><div class="small">${cur.map((x) => `${esc(x.ten)} (${x.lt || 0}/${x.th || 0}/${x.bt || 0}${x.hk ? `, HK${x.hk}` : ""})`).join(" · ")}</div></details>` : ""}
     <p class="small">Mỗi dòng: <b>Tên học phần | Số TC | Tiết LT | Tiết TH | Tiết BT | Học kỳ trong CTĐT</b> (dán từ Excel thì để nguyên cột). Lưu là <b>thay cả danh sách</b> của ${esc(ctKey.replace("_", " "))}.</p>
     <textarea class="field" id="pcCtText" rows="6" placeholder="Nghe 3 | 2 | 30 | 0 | 0 | 3&#10;Nói 4 | 2 | 15 | 30 | 0 | 4">${esc(ctText)}</textarea>
     <div class="row"><button class="primary" id="pcCtParse">Đọc thử</button></div>
     ${ctPrev ? `<p class="small">${ctPrev.ok.length} học phần đọc được${ctPrev.bad.length ? `, <b class="bad-t">${ctPrev.bad.length} dòng lỗi</b>: ${ctPrev.bad.map(esc).join("; ")}` : ""}.</p>${ctPrev.ok.length ? `<button class="primary" id="pcCtSave">Lưu ${ctPrev.ok.length} học phần cho ${esc(ctKey.replace("_", " "))}</button>` : ""}` : ""}</section>`;
+}
+function ctXHtml() {
+  if (ctX.err) return `<p class="bad-t">${esc(ctX.err)}</p>`;
+  return `<div class="tbl-wrap" style="margin-top:10px"><table class="list"><thead><tr><th>Khoá – ngành</th><th>Phiên bản</th><th>Số học phần</th><th>Môn của Khoa NN</th><th class="l">Cần xem lại</th></tr></thead><tbody>
+    ${ctX.groups.map((g) => `<tr><td class="c"><b>${esc(g.key.replace("_", " "))}</b>${ctOf(g.key).length ? `<div class="small warn-t">thay ${ctOf(g.key).length} HP đang có</div>` : ""}</td><td class="c">${esc(g.pb || "")}</td><td class="c">${g.mon.length}</td><td class="c">${g.mon.filter((m) => /knn|ngoai ngu/.test(norm(m.dv))).length || "—"}</td>
+      <td class="small" style="white-space:normal">${g.noTiet.length ? `Chưa có số tiết: ${g.noTiet.map(esc).join(", ")}` : `<span class="ok-t">✓</span>`}</td></tr>`).join("")}</tbody></table></div>
+    ${ctX.bad.length ? `<p class="small bad-t">${ctX.bad.length} dòng bỏ qua (thiếu khoá, ngành hoặc tên): dòng ${ctX.bad.slice(0, 15).join(", ")}${ctX.bad.length > 15 ? "…" : ""}</p>` : ""}
+    <button class="primary" id="pcCtXSave">Lưu CTĐT cho ${ctX.groups.length} khoá – ngành</button>`;
+}
+/** Đọc file Excel CTĐT: tìm dòng tiêu đề theo tên cột, mỗi dòng một học phần; cột "Áp dụng cho khoá" có thể ghi nhiều khoá ("K14, K15"). */
+async function readCtXlsx(file) {
+  const ExcelJS = await loadExcelJS(), wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await file.arrayBuffer());
+  const val = (c) => { const v = c.value; return v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v; };
+  const COL = { khoa: /ap dung|^khoa$|khoa hoc/, nganh: /^nganh/, ma: /^ma (hoc phan|hp)/, ten: /^ten (hoc phan|hp)|^hoc phan$/, tc: /tin chi|^tc$/, lt: /^(tiet )?lt\b|ly thuyet/, th: /^(tiet )?th\b|thuc hanh|th\/tn/, bt: /^(tiet )?bt\b|bai tap|bt\/tl|thao luan/, hk: /^hoc ky|^hk$/, loai: /^loai/, nhom: /nhom tu chon/, dv: /don vi/, pb: /phien ban/ };
+  const map = {}; const by = {}; const bad = [];
+  let ws = null, head = 0;
+  wb.eachSheet((w) => { if (ws) return; for (let r = 1; r <= Math.min(w.rowCount, 10); r++) { const t = []; for (let c = 1; c <= w.columnCount; c++) t.push(norm(val(w.getCell(r, c)))); if (t.some((x) => COL.ten.test(x)) && t.some((x) => COL.khoa.test(x))) { ws = w; head = r; t.forEach((x, i) => { for (const k in COL) if (!map[k] && x && COL[k].test(x)) { map[k] = i + 1; break; } }); return; } } });
+  if (!ws) return { err: "Không thấy dòng tiêu đề có cột \"Áp dụng cho khoá\" và \"Tên học phần\"." };
+  for (let r = head + 1; r <= ws.rowCount; r++) {
+    const g = (k) => (map[k] ? val(ws.getCell(r, map[k])) : "");
+    const ten = String(g("ten") || "").replace(/[·]/g, "").replace(/\s+/g, " ").trim();
+    const khoas = String(g("khoa") || "").match(/\d{2}/g) || [], nganh = String(g("nganh") || "").trim().toUpperCase();
+    if (!ten && !khoas.length) continue;
+    if (!ten || !khoas.length || !/^[A-Z]{3}$/.test(nganh)) { bad.push(r); continue; }
+    const m = { ma: String(g("ma") || "").trim(), ten, tc: num(g("tc")), lt: num(g("lt")), th: num(g("th")), bt: num(g("bt")), hk: num(String(g("hk") || "").replace(/\D/g, "")), loai: String(g("loai") || "").trim(), nhom: String(g("nhom") || "").trim(), dv: String(g("dv") || "").trim() };
+    khoas.forEach((k) => {
+      const key = `K${Number(k)}_${nganh}`, grp = (by[key] ||= { key, pb: String(g("pb") || ""), mon: [], noTiet: [] });
+      if (grp.mon.some((x) => norm(x.ten) === norm(ten))) return;   // cùng môn xếp nhiều học kỳ (GDTC, tự chọn): giữ lần đầu
+      grp.mon.push(m);
+      if (!(m.lt || m.th || m.bt) && /knn|ngoai ngu/.test(norm(m.dv) || "knn")) grp.noTiet.push(ten);
+    });
+  }
+  const groups = Object.values(by).sort((a, b) => a.key.localeCompare(b.key));
+  return groups.length ? { groups, bad } : { err: "Không đọc được học phần nào (cần cột khoá, ngành, tên học phần)." };
 }
 function parseCt(text) {
   const ok = [], bad = [];
@@ -357,6 +397,11 @@ export function pcgdChange(e) {
     $("pcImpPrev").innerHTML = `<p class="small muted">Đang đọc…</p>`;
     readXlsx(f).then((list) => { imp = list.length ? { list } : { err: "Không thấy sheet kê khai nào (cần dòng \"Họ và tên GV: …\" và hàng số thứ tự cột 1, 2, 3…)." }; S.render(); })
       .catch((er) => { imp = { err: "Không đọc được file: " + er.message }; S.render(); });
+    return true;
+  }
+  if (t.id === "pcCtFile") {
+    const f = t.files?.[0]; if (!f) return true;
+    readCtXlsx(f).then((x) => { ctX = x; S.render(); }).catch((er) => { ctX = { err: "Không đọc được file: " + er.message }; S.render(); });
     return true;
   }
   if (t.id === "pcCtKey") { ctKey = t.value; ctPrev = null; S.render(); return true; }
@@ -445,6 +490,13 @@ export function pcgdClick(e) {
     return true;
   }
   if (t.id === "pcCtParse") { ctText = $("pcCtText").value; ctPrev = parseCt(ctText); S.render(); return true; }
+  if (t.id === "pcCtXSave") {
+    const gs = ctX?.groups || [];
+    if (!confirm(`Lưu CTĐT cho ${gs.map((g) => g.key.replace("_", " ")).join(", ")}?\nDanh sách cũ của các khoá – ngành này sẽ được thay.`)) return true;
+    Promise.all(gs.map((g) => { const [khoa, nganh] = g.key.split("_"); return setDoc(doc(db, "ctdt", g.key), { khoa, nganh, phienBan: g.pb, mon: g.mon, by: S.me.email, at: serverTimestamp() }); }))
+      .then(() => { toast(`Đã lưu CTĐT ${gs.length} khoá – ngành.`); ctX = null; S.render(); }).catch(fail);
+    return true;
+  }
   if (t.id === "pcCtSave") {
     const [khoa, nganh] = ctKey.split("_");
     setDoc(doc(db, "ctdt", ctKey), { khoa, nganh, mon: ctPrev.ok, by: S.me.email, at: serverTimestamp() }).then(() => { toast(`Đã lưu ${ctPrev.ok.length} học phần cho ${khoa} ${nganh}.`); ctPrev = null; ctText = ""; S.render(); }).catch(fail);

@@ -203,7 +203,7 @@ service cloud.firestore {
     // Chương trình đào tạo theo khoá – ngành (gợi ý học phần, số tiết khi phân công)
     match /ctdt/{k} {
       allow read: if isTeacher();
-      allow write: if isManager() && request.resource.data.keys().hasOnly(['khoa', 'nganh', 'mon', 'by', 'at'])
+      allow write: if isManager() && request.resource.data.keys().hasOnly(['khoa', 'nganh', 'phienBan', 'mon', 'by', 'at'])
         && request.resource.data.mon is list && request.resource.data.mon.size() <= 200
         && request.resource.data.by == me() && request.resource.data.at == request.time;
     }
