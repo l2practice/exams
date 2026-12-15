@@ -48,7 +48,7 @@ export function sumOf(d, e) {
 }
 
 // ---------------------------------------------------------------- Trạng thái trang
-let dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
+let dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
 const mgView = () => S.route === "mg:pcgd";
 const tosVisible = () => (mgView() ? manageTos() : S.me?.to ? [Number(S.me.to)] : []);
 const curTo = () => { const ts = tosVisible(); if (!ts.includes(pickTo)) pickTo = ts[0] || 0; return pickTo; };
@@ -619,8 +619,11 @@ export function pcgdClick(e) {
     saveDoc(to, { rows, gvs }).then(() => { toast(`Đã nhập ${list.length} GV, ${list.reduce((a, g) => a + g.rows.length, 0)} lớp học phần.`); imp = null; panel = ""; view = "sum"; S.render(); }).catch(fail);
     return true;
   }
-  if (t.id === "pcPasteParse") { pasteText = $("pcPaste").value; pastePrev = parsePaste(pasteText, to, d.rows || [], hkF); S.render(); return true; }
+  if (t.id === "pcPasteParse") { pasteText = pasteParsed = $("pcPaste").value; pastePrev = parsePaste(pasteText, to, d.rows || [], hkF); S.render(); return true; }
   if (t.id === "pcPasteSave") {
+    // Ô dán đã sửa sau lần "Đọc thử" → đọc lại theo nội dung hiện tại, cho xem trước rồi mới thêm (tránh thêm theo bản xem trước cũ)
+    const cur = $("pcPaste")?.value ?? pasteText;
+    if (cur !== pasteParsed) { pasteText = pasteParsed = cur; pastePrev = parsePaste(pasteText, to, d.rows || [], hkF); S.render(); alert("Nội dung ô dán đã thay đổi sau lần Đọc thử, app vừa đọc lại. Thầy/cô xem lại bảng xem trước rồi bấm Thêm lần nữa."); return true; }
     const add = (pastePrev || []).filter((x) => !x.err && !x.dup).map(({ id, gv, hp, lop, siSo, lt, th, bt, hk }) => ({ id, gv, hp, lop, siSo, lt, th, bt, hk }));
     if (!add.length) return true;
     patchRows(to, (rows) => [...rows, ...add]).then(() => { toast(`Đã thêm ${add.length} lớp học phần.`); pastePrev = null; pasteText = ""; panel = ""; view = "sum"; S.render(); }).catch(fail);
