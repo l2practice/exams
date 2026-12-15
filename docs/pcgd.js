@@ -150,7 +150,7 @@ function sumHtml(d, ed) {
   const fbCol = d.state !== "soan";
   const rows = all.map(([e, s], i) => {
     const m = s.m, nm = `<td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>`;
-    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" title="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b></td>`;
+    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" data-tip="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b></td>`;
     if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td><span class="pill">GV ngoài khoa</span></td>${fbCol ? "<td></td>" : ""}</tr>`;
     const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", num(m.chucVu) ? `Chức vụ: ${fmt(m.chucVu)}` : "", num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
     const pt = s.thieu ? `<span class="pill bad" title="Còn thiếu ${fmt(s.thieu)} tiết so với định mức năm ${fmt(m.dmNam)}">−${fmt(s.thieu)}</span>` : s.phuTroi ? `<b>${fmt(s.phuTroi)}</b>` : "0";

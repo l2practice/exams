@@ -1086,5 +1086,6 @@ table.xl td.l .xl-in{min-width:190px}
 .pc-sum .pc-hk{font-size:.75rem;color:var(--ink-3);font-weight:500;white-space:nowrap}
 .pc-sum th .pc-sort{line-height:1.25;text-align:center}
 .pc-sum td.pc-note-c{white-space:nowrap;line-height:1.5}
-.pc-tip{cursor:help}
+.pc-tip{position:relative;cursor:default}
+.pc-tip:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:5;background:var(--ink,#1f2a2a);color:#fff;font-size:.9rem;font-weight:500;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .pc-time .pc-dm{margin-top:10px}

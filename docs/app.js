@@ -263,6 +263,16 @@ S.render = render;
 
 $("pageActs").onclick = (e) => radeClick(e) || pcgdClick(e) || myTkbClick(e);
 $("page").onclick = (e) => { if (pcgdClick(e) || changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e) || myTkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
+// Ô số: lăn chuột khi đang gõ không làm số chạy (bỏ focus để trang cuộn bình thường)
+document.addEventListener("wheel", (e) => { if (e.target === document.activeElement && e.target.matches?.("input[type=number]")) e.target.blur(); }, { passive: true });
+// Bảng tổng kết phân công: Tab đi dọc theo cột (GV kế tiếp), hết cột thì sang đầu cột sau; Shift+Tab đi ngược
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab" || !e.target.matches?.(".pc-sum .pc-cell")) return;
+  const all = [...document.querySelectorAll(".pc-sum .pc-cell")], ks = [...new Set(all.map((x) => x.dataset.k))];
+  const order = ks.flatMap((k) => all.filter((x) => x.dataset.k === k));
+  const nx = order[order.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
+  if (nx) { e.preventDefault(); nx.focus(); nx.select(); }
+});
 $("page").onchange = (e) => { if (pcgdChange(e) || teamTkbChange(e) || changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("page").oninput = (e) => { trackInput(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
