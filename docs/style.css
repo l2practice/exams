@@ -1101,3 +1101,7 @@ table.xl td.xl-hk{white-space:nowrap}
 @media (max-width:720px){.xm .xl-hkr,.xm .xl-date{justify-content:flex-start}.xm .xl-date input{width:140px}}
 .pc-sum td.pc-note-c .small div{white-space:nowrap;font-size:.78rem;letter-spacing:-.01em}
 table.xl input[data-pcsiso]{border:1.5px dashed #b8c4c1;border-radius:6px;background:#fff}
+table.xl th.w-d{min-width:118px}
+table.xl td.xl-d{font-size:.88rem;padding:4px}
+table.xl .xl-dt{font:inherit;font-size:.85rem;width:122px;padding:3px 2px;border:1.5px dashed #b8c4c1;border-radius:6px;background:#fff;color:var(--ink)}
+table.xl .xl-dt:focus{outline:none;border:1.5px solid var(--p);box-shadow:0 0 0 3px var(--p-ring)}

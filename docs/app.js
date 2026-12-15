@@ -267,9 +267,9 @@ $("page").onclick = (e) => { if (pcgdClick(e) || changesClick(e) || tkbClick(e) 
 document.addEventListener("wheel", (e) => { if (e.target === document.activeElement && e.target.matches?.("input[type=number]")) e.target.blur(); }, { passive: true });
 // Bảng phân công (tổng kết + chi tiết từng GV): Tab đi dọc theo cột, hết cột thì sang đầu cột kế bên; Shift+Tab đi ngược
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Tab" || !e.target.matches?.(".pc-sum .pc-cell, table.xl .xl-in")) return;
+  if (e.key !== "Tab" || !e.target.matches?.(".pc-sum .pc-cell, table.xl .xl-in, table.xl .xl-dt")) return;
   const tb = e.target.closest("table"), pos = (x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left / 8), r.top]; };
-  const order = [...tb.querySelectorAll(".pc-cell, .xl-in")].filter((x) => x.offsetParent).map((x) => [x, ...pos(x)]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((a) => a[0]);
+  const order = [...tb.querySelectorAll(".pc-cell, .xl-in, .xl-dt")].filter((x) => x.offsetParent).map((x) => [x, ...pos(x)]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((a) => a[0]);
   const nx = order[order.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
   if (nx) { e.preventDefault(); nx.focus(); nx.select?.(); }
 });

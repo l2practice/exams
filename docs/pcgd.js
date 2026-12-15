@@ -204,6 +204,9 @@ function gvCard(d, e, ed, own = false) {
     if (!canDate) return txt ? `<div class="pc-hk" title="${dm2(x.tu)} – ${dm2(x.den)}">${txt}</div>` : "";
     const btn = `<button class="xl-cal ${txt ? "has" : ""}" data-pccal="${esc(r.id)}" title="${txt ? `Dạy ${dm2(x.tu)} – ${dm2(x.den)} (bấm để sửa)` : "Ghi ngày bắt đầu – kết thúc"}" aria-label="Ngày dạy ${esc(r.hp)} ${esc(r.lop)}">${icon("calendar")}${txt ? `<span>${txt}</span>` : ""}</button>`;
     return btn + (dateOpen === r.id ? `<div class="xl-date"><label>Từ<input type="date" data-pcdate="${esc(r.id)}" data-k="tu" value="${esc(x.tu || "")}"></label><label>Đến<input type="date" data-pcdate="${esc(r.id)}" data-k="den" value="${esc(x.den || "")}"></label></div>` : ""); };
+  // Bảng (máy tính): 2 cột con Từ ngày / Đến ngày; GV chủ thẻ gõ trực tiếp, người khác chỉ xem
+  const dCell = (r, k) => { const v = dateOf(d.to, e, r.id)[k] || "";
+    return canDate ? `<input class="xl-dt" type="date" data-pcdate="${esc(r.id)}" data-k="${k}" value="${esc(v)}" aria-label="${k === "tu" ? "Từ ngày" : "Đến ngày"} ${esc(r.hp)} ${esc(r.lop)}">` : v ? dmy(v) : ""; };
   const row = (r, i) => {
     const c = coefOf(r), dk = dups[dupKey(r)], others = dk ? dk.filter((x) => x.id !== r.id) : [];
     const dupNote = others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => x.gv === r.gv ? "chính dòng khác của GV này" : esc(nameOf(x.gv))).join(", ")}</div>` : "";
@@ -211,7 +214,7 @@ function gvCard(d, e, ed, own = false) {
       <td class="l">${ed ? cell(r, "hp") : `<b>${esc(r.hp)}</b>`}${dupNote}</td><td>${ed ? cell(r, "lop") : esc(r.lop)}</td><td>${ed ? cell(r, "siSo", "number") + (r.siSo0 != null ? `<div class="pc-hk" title="Tổ nhập ${esc(r.siSo0)}, GV sửa thành ${esc(r.siSo)}">GV sửa</div>` : "") : canDate ? `<input class="xl-in xl-num" type="number" min="0" step="1" inputmode="numeric" data-pcsiso="${esc(r.id)}" value="${esc(r.siSo || "")}" title="Sửa sĩ số thực tế, hệ số lớp đông tự tính lại" aria-label="Sĩ số ${esc(r.hp)} ${esc(r.lop)}">` : esc(r.siSo || "")}</td>
       <td>${ed ? cell(r, "lt", "number") : v(r.lt)}</td><td>${ed ? cell(r, "th", "number") : v(r.th)}</td><td>${ed ? cell(r, "bt", "number") : v(r.bt)}</td>
       <td class="xl-f">${hs(c.lt)}</td><td class="xl-f">${hs(c.th)}</td><td class="xl-f">${hs(c.bt)}</td><td class="xl-f"><b>${fmt(tietOf(r))}</b></td><td></td><td></td><td></td>
-      <td class="xl-hk">${ed ? hkS(r) : `<div class="xl-hkr">${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}${dateCell(r)}</div>`}</td>${ed ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : ""}</tr>`;
+      <td class="xl-hk">${ed ? hkS(r) : Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td><td class="xl-d">${dCell(r, "tu")}</td><td class="xl-d">${dCell(r, "den")}</td>${ed ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : ""}</tr>`;
   };
   const gi = (k, t = "number") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcgv="${esc(e)}" data-k="${k}" value="${esc(m[k] || "")}" aria-label="${k}">`;
   // Dòng nhiệm vụ khác: [nhãn, ô lớp/ghi chú, cột (mg|nckh|ctk), khoá số tiết]
@@ -223,16 +226,16 @@ function gvCard(d, e, ed, own = false) {
     const val = ed ? gi(k) : v(m[k]);
     const lop = lk ? (ed ? gi(lk, "text") : esc(m[lk] || "")) : "";
     return `<tr class="xl-x"><td class="xl-n">${++no}</td><td class="l"><b>${l}</b></td><td ${lk === "khacNote" ? 'colspan="9" class="l"' : ""}>${lop}</td>${lk === "khacNote" ? "" : "<td></td>".repeat(8)}
-      <td>${col === "mg" ? val : ""}</td><td>${col === "nckh" ? val : ""}</td><td>${col === "ctk" ? val : ""}</td><td></td>${ed ? "<td></td>" : ""}</tr>`;
+      <td>${col === "mg" ? val : ""}</td><td>${col === "nckh" ? val : ""}</td><td>${col === "ctk" ? val : ""}</td><td></td><td></td><td></td><td></td><td></td>${ed ? "<td></td>" : ""}</tr>`;
   };
   // Mỗi việc kiêm nhiệm / chức vụ một dòng (tên việc + số tiết miễn giảm), đặt ngay sau CVHT
   const knRow = (x, j) => `<tr class="xl-x"><td class="xl-n">${++no}</td><td class="l" colspan="10">${ed ? `<input class="xl-in" type="text" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="ten" value="${esc(x.ten || "")}" placeholder="Tên việc, vd: Trưởng ban Nhân dân" aria-label="Tên việc kiêm nhiệm">` : `<b>${esc(x.ten || "Kiêm nhiệm")}</b>`}</td>
       <td>${ed ? `<input class="xl-in xl-num" type="number" step="any" min="0" inputmode="decimal" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="tiet" value="${esc(x.tiet || "")}" aria-label="Số tiết kiêm nhiệm">` : v(x.tiet)}</td><td></td><td></td><td></td>${ed ? `<td><button class="linkbtn bad-t" data-pckndel="${j}" data-pcgv="${esc(e)}" aria-label="Xoá việc kiêm nhiệm">Xoá</button></td>` : ""}</tr>`;
-  const knAdd = ed ? `<tr class="xl-x"><td></td><td class="l" colspan="15"><button class="mini" data-pcknadd="${esc(e)}">+ Thêm kiêm nhiệm / chức vụ</button></td></tr>` : "";
+  const knAdd = ed ? `<tr class="xl-x"><td></td><td class="l" colspan="17"><button class="mini" data-pcknadd="${esc(e)}">+ Thêm kiêm nhiệm / chức vụ</button></td></tr>` : "";
   const cv = extra.filter((x) => x[3] === "cvhtTiet"), rest = extra.filter((x) => x[3] !== "cvhtTiet");
   const exRows = s.ext ? "" : cv.map(exRow).join("") + kns.map(knRow).join("") + knAdd + rest.map(exRow).join("");
   const kq = s.ext ? "GV khoa khác: chỉ ghi môn dạy, không tính định mức ở đây." : s.thieu ? `<b class="bad-t">Còn thiếu ${fmt(s.thieu)} tiết</b>` : s.hopDong ? `Phụ trội <b>200</b> · Hợp đồng <b>${fmt(s.hopDong)}</b>` : s.phuTroi ? `<b class="ok-t">Đủ</b> · Phụ trội <b>${fmt(s.phuTroi)}</b>` : `<b class="ok-t">Đủ định mức</b>`;
-  const total = `<tr class="xl-tot"><td colspan="10" class="c">TỔNG CỘNG${hkF ? ` (cả năm)` : ""}</td><td><b>${fmt(s.gd)}</b></td><td>${s.ext ? "" : fmt(s.mien)}</td><td>${s.ext ? "" : fmt(m.nckh)}</td><td>${s.ext ? "" : fmt(m.ctk)}</td><td colspan="${ed ? 2 : 1}"></td></tr>`;
+  const total = `<tr class="xl-tot"><td colspan="10" class="c">TỔNG CỘNG${hkF ? ` (cả năm)` : ""}</td><td><b>${fmt(s.gd)}</b></td><td>${s.ext ? "" : fmt(s.mien)}</td><td>${s.ext ? "" : fmt(m.nckh)}</td><td>${s.ext ? "" : fmt(m.ctk)}</td><td colspan="${ed ? 4 : 3}"></td></tr>`;
   const foot = s.ext ? `<div class="xl-foot muted">${kq}</div>` : `<div class="xl-foot"><span>Tổng số tiết: <b>${fmt(s.U)}</b></span>
       <span>Định mức giảng dạy: ${ed ? gi("dmGd") : `<b>${fmt(m.dmGd)}</b>`}</span><span>Định mức năm: <b>${fmt(m.dmNam)}</b> <span class="small muted">(= ${fmt(m.dmGd)} + NCKH ${fmt(m.nckh)} + CT khác ${fmt(m.ctk)})</span></span><span>${kq}</span>
       ${s.gdThieu && s.rows.length ? `<span class="warn-t">Giảng dạy ${fmt(s.gd)} chưa đủ định mức giảng dạy ${fmt(m.dmGd)}</span>` : ""}</div>`;
@@ -251,9 +254,9 @@ function gvCard(d, e, ed, own = false) {
       <div class="small muted">${m.hocVi ? `Học vị: ${esc(m.hocVi)} · ` : ""}${m.chucDanh ? `Chức danh: ${esc(m.chucDanh)} · ` : ""}${s.rows.length} lớp học phần${hkF ? ` · đang lọc ${HKL[hkF]}` : ""}</div></div>
       <span class="grow"></span>${s.rows.length || s.U ? statusTxt(s) : ""}${fbTxt(d, e)}</div>
     ${mob}<div class="tbl-wrap ${ed ? "" : "xl-desk"}"><table class="xl"><thead>
-      <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th rowspan="2">Học kỳ${ed ? "" : ``}</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
-      <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th></tr></thead>
-      <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 15 : 14}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${exRows}${total}</tbody></table></div>
+      <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th colspan="3">Thời gian thực hiện</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
+      <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th><th>Học kỳ</th><th class="w-d">Từ ngày</th><th class="w-d">Đến ngày</th></tr></thead>
+      <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 17 : 16}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${exRows}${total}</tbody></table></div>
     ${foot}${ed ? `<div class="pc-pad">${add}</div>` : ""}</section>`;
 }
 
@@ -278,7 +281,7 @@ function mineHtml(d) {
     <div class="row"><button class="primary" id="pcOk">${icon("checkCircle")} Đồng ý</button><button id="pcNo">Có ý kiến</button></div>
     ${fbOpen ? `<textarea class="field" id="pcNote" rows="3" maxlength="1000" placeholder="VD: Xin đổi lớp DH15STA-B sang HK II; đã trao đổi với cô Hà dạy thay.">${esc(f && !f.ok ? f.note || "" : "")}</textarea><div class="row"><button class="primary" id="pcNoSend">Gửi ý kiến</button></div>` : ""}</div>`;
   else if (d.state === "chinhthuc") fb = `<div class="card pc-fb"><b>Phân công chính thức</b> năm học ${esc(S.cfg.namHoc || "")}. Mọi thay đổi xin liên hệ tổ trưởng.</div>`;
-  const tip = d.state === "soan" ? "" : `<p class="small muted pc-pad0">Bấm biểu tượng lịch ở cột <b>Học kỳ</b> để ghi ngày bắt đầu – kết thúc từng môn. Sĩ số sửa được nếu lớp thực tế khác; hệ số lớp đông tự tính lại.</p>`;
+  const tip = d.state === "soan" ? "" : `<p class="small muted pc-pad0">Ghi ngày bắt đầu – kết thúc từng môn ở cột <b>Từ ngày</b>, <b>Đến ngày</b>. Sĩ số sửa được nếu lớp thực tế khác; hệ số lớp đông tự tính lại.</p>`;
   return fb + tip + gvCard(d, e, false, true);
 }
 
