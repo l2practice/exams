@@ -111,7 +111,7 @@ function stateBar(d) {
   if (d.state === "chinhthuc") return `<div class="pc-bar"><span>Đã lưu chính thức${d.doneAt?.toDate ? ` ngày ${d.doneAt.toDate().toLocaleDateString("vi-VN")}` : ""}. Bảng đã khoá.</span><span class="grow"></span>${mail}<button class="mini" id="pcReopen">Mở lại để sửa</button></div>`;
   const han = `<label class="small">Hạn góp ý <input class="field" type="date" id="pcHan" value="${esc(d.han || "")}"></label>`;
   if (d.state === "dukien") return `<div class="pc-bar"><span>Dự kiến lần ${d.vong || 1}: <b>${ok}</b>/${ppl.length} GV đồng ý${yk ? `, <b class="bad-t">${yk}</b> có ý kiến` : ""}.</span><span class="grow"></span>${han}<button class="mini" id="pcResend">Gửi lại bản đã chỉnh</button>${mail}<button class="primary" id="pcFinal">${icon("checkCircle")} Lưu chính thức</button></div>`;
-  return `<div class="pc-bar"><span>GV chưa thấy bảng này. Soạn xong thì đặt hạn góp ý rồi gửi dự kiến.</span><span class="grow"></span>${han}<button class="primary" id="pcSend">Gửi dự kiến cho GV</button></div>`;
+  return `<div class="pc-bar"><span>GV chưa thấy bảng này. Soạn xong thì đặt hạn góp ý rồi gửi dự kiến.</span><span class="grow"></span>${han}<button class="primary" id="pcSend">Gửi dự kiến cho GV</button><button id="pcFinal" title="Bỏ qua bước góp ý: lưu và khoá luôn, không gửi mail">${icon("checkCircle")} Lưu chính thức luôn</button></div>`;
 }
 
 const statusTxt = (s) => (s.ext ? `<span class="pill">GV ngoài khoa</span>` : s.thieu ? `<span class="pill bad">Thiếu ${fmt(s.thieu)}</span>` : s.hopDong ? `<span class="pill info">Phụ trội 200 · HĐ ${fmt(s.hopDong)}</span>` : s.phuTroi ? `<span class="pill ok">Đủ · phụ trội ${fmt(s.phuTroi)}</span>` : `<span class="pill ok">Đủ</span>`);
@@ -523,7 +523,7 @@ export function pcgdClick(e) {
     saveDoc(to, { state: "dukien", vong, han, sentAt: serverTimestamp() }).then(() => toast("Đã gửi dự kiến. Bấm \"Gửi mail báo GV\" nếu muốn báo qua mail.")).catch(fail);
     return true;
   }
-  if (t.id === "pcFinal") { if (!confirm("Lưu chính thức? Bảng sẽ khoá, GV không góp ý nữa.")) return true; saveDoc(to, { state: "chinhthuc", doneAt: serverTimestamp() }).then(() => toast("Đã lưu chính thức.")).catch(fail); return true; }
+  if (t.id === "pcFinal") { if (!confirm(d.state === "soan" ? "Lưu chính thức luôn, không qua bước góp ý?\n\nBảng sẽ khoá; GV vào app là thấy phân công chính thức. App KHÔNG gửi mail (chỉ gửi nếu thầy/cô bấm \"Gửi mail báo GV\")." : "Lưu chính thức? Bảng sẽ khoá, GV không góp ý nữa.")) return true; saveDoc(to, { state: "chinhthuc", doneAt: serverTimestamp() }).then(() => toast("Đã lưu chính thức.")).catch(fail); return true; }
   if (t.id === "pcReopen") { if (!confirm("Mở lại để sửa? Trạng thái về \"Đã gửi dự kiến\".")) return true; saveDoc(to, { state: d.vong ? "dukien" : "soan" }).catch(fail); return true; }
   if (t.id === "pcMail") {
     const kind = d.state === "chinhthuc" ? "chinhthuc" : "dukien";
