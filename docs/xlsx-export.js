@@ -134,7 +134,7 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
   const wb = new ExcelJS.Workbook();
   const tnr = (o = {}) => ({ name: "Times New Roman", size: 11, ...o });
   const C = { horizontal: "center", vertical: "middle", wrapText: true };
-  const W = [6.3, 24, 15.8, 11, 7.5, 6.3, 6.2, 6.5, 7.3, 5.8, 5.7, 7.5, 7, 7.7, 9, 6.5, 7, 6.5, 7, 8, 9.5, 6, 6.5, 8, 8, 7, 7];
+  const W = [6.3, 24, 15.8, 11, 7.5, 6.3, 6.2, 6.5, 7.3, 5.8, 5.7, 7.5, 7, 7.7, 9, 6.5, 7, 6.5, 7, 8, 9.5, 6, 6.5, 8, 8, 11, 11];
   const used = new Set();
   const sheetName = (n) => { let b = n.split(" ").slice(-2).join(" ").toUpperCase().replace(/[\\/?*\[\]:]/g, "").slice(0, 28) || "GV", k = b, i = 2; while (used.has(k)) k = `${b} ${i++}`; used.add(k); return k; };
   const sum = wb.addWorksheet("TỔNG HỢP", { views: [{ state: "frozen", ySplit: 4 }] });
@@ -171,7 +171,8 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
       ws.getCell(r, 10).value = { formula: `IF(G${r}>0,IF(E${r}>60,1.2,IF(E${r}>40,1.1,IF(E${r}>20,1,0.8))),0)` };
       ws.getCell(r, 11).value = { formula: `IF(H${r}>0,IF(E${r}>100,1,IF(E${r}>80,0.9,IF(E${r}>60,0.8,IF(E${r}>40,0.7,0.6)))),0)` };
       ws.getCell(r, 12).value = { formula: `ROUND(IF(D${r}="Chính quy",F${r}*I${r}+G${r}*J${r}+H${r}*K${r},0),2)` };
-      ws.getCell(r, 26).value = hk(x.hk);
+      const dt = p.dateOf ? p.dateOf(x.id) : {}, d2 = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+      ws.getCell(r, 26).value = dt.tu ? `${hk(x.hk)}\n${d2(dt.tu)}` : hk(x.hk); ws.getCell(r, 27).value = dt.den ? d2(dt.den) : null;   // thời gian dạy do GV ghi
       r++;
     });
     const extra = (label, col, v, lop = "") => { for (let c = 1; c <= 27; c++) put(r, c, null, { al: c === 2 ? { vertical: "middle", wrapText: true } : C }); ws.getCell(r, 1).value = r - 9; ws.getCell(r, 2).value = label; if (lop) ws.getCell(r, 3).value = lop; ws.getCell(r, col).value = Number(v) || null; r++; };

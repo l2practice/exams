@@ -98,7 +98,9 @@ export function pcgdHtml() {
   const d = docOf(to), ed = canEdit(to), lock = d.state === "chinhthuc";
   const tos = tosVisible();
   const toSel = tos.length > 1 ? `<div class="seg">${tos.map((t) => `<button class="${t === to ? "on" : ""}" data-pcto="${t}">${TO_CHIP[t]}</button>`).join("")}</div>` : `<b>${esc(TO_NAME[to])}</b>`;
-  const hkSel = `<div class="seg">${[0, 1, 2].map((h) => `<button class="${h === hkF ? "on" : ""}" data-pchk="${h}">${HKL[h]}</button>`).join("")}</div>`;
+  // Lọc HK chỉ cho admin / tổ trưởng (trang quản trị) để xem thống kê; GV chỉ xem tổng cả năm
+  if (!mgView()) hkF = 0;
+  const hkSel = mgView() ? `<div class="seg">${[0, 1, 2].map((h) => `<button class="${h === hkF ? "on" : ""}" data-pchk="${h}">${HKL[h]}</button>`).join("")}</div>` : "";
   const [stl, stc] = STATE[d.state] || STATE.soan;
   const top = `<div class="card pc-top"><div class="pc-row">${toSel}${hkSel}<span class="grow"></span><span class="pill ${stc}">${stl}${d.state === "dukien" && d.han ? ` · hạn góp ý ${dmy(d.han)}` : ""}</span></div>${ed ? stateBar(d) : ""}<div class="err" id="pcErr" role="alert"></div></div>`;
   if (!ed && d.state === "soan") return `<div id="pcPage">${top}<div class="card"><p class="muted">Tổ trưởng đang soạn phân công giảng dạy năm học ${esc(S.cfg.namHoc || "")}. Khi gửi dự kiến, bảng sẽ hiện ở đây.</p></div></div>`;
@@ -128,7 +130,7 @@ const fbTxt = (d, e) => { if (d.state === "soan" || String(e).startsWith("ext:")
 // Sắp xếp bảng tổng kết: bấm tiêu đề cột; cột tên xếp theo TÊN (chữ cuối), rồi đệm, rồi họ — như sổ điểm
 let sortK = "", sortDir = 1;
 const nameKey = (n) => String(n || "").trim().split(/\s+/).reverse().join(" ");
-const SORTS = { name: null, gd: (s) => s.gd, kiem: (s) => s.kiem, thaiSan: (s) => num(s.m.thaiSan), conNho: (s) => num(s.m.conNho), nckh: (s) => num(s.m.nckh), ctk: (s) => num(s.m.ctk), dmGd: (s) => num(s.m.dmGd), U: (s) => s.U, pt: (s) => (s.ext ? 1e9 : s.diff), hd: (s) => s.hopDong };
+const SORTS = { name: null, gd: (s) => (hkF ? s["gd" + hkF] : s.gd), kiem: (s) => s.kiem, thaiSan: (s) => num(s.m.thaiSan), conNho: (s) => num(s.m.conNho), nckh: (s) => num(s.m.nckh), ctk: (s) => num(s.m.ctk), dmGd: (s) => num(s.m.dmGd), U: (s) => s.U, pt: (s) => (s.ext ? 1e9 : s.diff), hd: (s) => s.hopDong };
 /** Các dòng cùng học phần + cùng lớp (phân cho 2 dòng, cùng GV hoặc khác GV): key → [dòng]. */
 export function dupsOf(rows) {
   const by = {};
@@ -153,7 +155,7 @@ function sumHtml(d, ed) {
   const fbCol = d.state !== "soan";
   const rows = all.map(([e, s], i) => {
     const m = s.m, nm = `<td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>`;
-    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" data-tip="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b></td>`;
+    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" data-tip="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(hkF ? s["gd" + hkF] : s.gd)}</b></td>`;
     if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td><span class="pill">GV ngoài khoa</span></td>${fbCol ? "<td></td>" : ""}</tr>`;
     const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", ...knOf(m).map((x) => `${x.ten || "Kiêm nhiệm"}: ${fmt(x.tiet)}`), num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
     const pt = s.thieu ? `<span class="pill bad" title="Còn thiếu ${fmt(s.thieu)} tiết so với định mức năm ${fmt(m.dmNam)}">−${fmt(s.thieu)}</span>` : s.phuTroi ? `<b>${fmt(s.phuTroi)}</b>` : "0";
@@ -166,27 +168,38 @@ function sumHtml(d, ed) {
       <td data-l="Ghi chú" class="pc-note-c">${noteTxt(d.to, e) || `<span class="muted small">—</span>`}</td>${fbCol ? `<td data-l="Phản hồi">${fbTxt(d, e)}</td>` : ""}</tr>`;
   }).join("");
   const th = (k, l, cls = "") => `<th class="${cls}"><button class="pc-sort ${sortK === k ? "on" : ""}" data-pcsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${sortK === k ? (sortDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
-  return head + `<div class="card flush"><div class="tbl-wrap"><table class="list pc-sum"><thead><tr><th>TT</th>${th("name", "Giảng viên", "l")}${th("gd", "Tổng GD")}${th("kiem", "Kiêm nhiệm<br>(CVHT)")}${th("thaiSan", "Thai sản")}${th("conNho", "Con nhỏ")}${th("nckh", "NCKH")}${th("ctk", "Công tác<br>khác")}${th("dmGd", "Tiết GD<br>định mức")}${th("U", "Tổng<br>thực hiện")}${th("pt", "Phụ trội")}${th("hd", "Hợp đồng")}<th class="l">Ghi chú<br><span class="small muted">(thời gian HK)</span></th>${fbCol ? "<th>Phản hồi</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>
+  return head + `<div class="card flush"><div class="tbl-wrap"><table class="list pc-sum"><thead><tr><th>TT</th>${th("name", "Giảng viên", "l")}${th("gd", hkF ? `GD ${HKL[hkF]}` : "Tổng GD")}${th("kiem", "Kiêm nhiệm<br>(CVHT)")}${th("thaiSan", "Thai sản")}${th("conNho", "Con nhỏ")}${th("nckh", "NCKH")}${th("ctk", "Công tác<br>khác")}${th("dmGd", "Tiết GD<br>định mức")}${th("U", "Tổng<br>thực hiện")}${th("pt", "Phụ trội")}${th("hd", "Hợp đồng")}<th class="l">Ghi chú<br><span class="small muted">(thời gian HK)</span></th>${fbCol ? "<th>Phản hồi</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>
     <p class="small muted">Tổng thực hiện = Tổng GD + kiêm nhiệm + thai sản + con nhỏ + NCKH + công tác khác. Phụ trội = tổng thực hiện − định mức năm (định mức năm = tiết GD định mức + NCKH + công tác khác), tối đa 200; vượt nữa tính hợp đồng; số đỏ là còn thiếu. Rê chuột vào Tổng GD để xem HK I, HK II.${canE ? " Ô có khung gõ sửa trực tiếp (rời ô là lưu); CVHT, chức vụ sửa ở Chi tiết từng GV." : ""} Bấm tiêu đề cột để sắp xếp; cột Giảng viên xếp theo tên.</p>`;
 }
 /** Ghi chú của GV: thời gian thực hiện HK I, HK II (GV tự điền ở tab Của tôi). */
 const noteOf = (to, e) => (S.pcgdNote || []).find((x) => Number(x.to) === Number(to) && x.email === e);
 const dm2 = (iso) => (iso ? iso.split("-").reverse().slice(0, 2).join("/") + "/" + iso.slice(2, 4) : "…");
+/** Ngày dạy từng môn do GV tự ghi: pcgdNote.rows = { [id dòng]: { tu, den } } */
+const dateOf = (to, e, id) => ((noteOf(to, e) || {}).rows || {})[id] || {};
 function noteTxt(to, e) {
   const n = noteOf(to, e); if (!n) return "";
-  const hk = (a, b, l) => (a || b ? `<div>${l}: ${dm2(a)} – ${dm2(b)}</div>` : "");
-  return `<div class="small">${hk(n.hk1Tu, n.hk1Den, "HK I")}${hk(n.hk2Tu, n.hk2Den, "HK II")}${n.note ? `<div class="muted">${esc(n.note)}</div>` : ""}</div>`;
+  const d = docOf(to), rs = (d.rows || []).filter((r) => r.gv === e);
+  // Mỗi HK: ngày bắt đầu sớm nhất – ngày kết thúc muộn nhất trong các môn đã ghi
+  const hk = (h, l) => { const ds = rs.filter((r) => Number(r.hk) === h).map((r) => dateOf(to, e, r.id)).filter((x) => x.tu || x.den);
+    if (!ds.length) return ""; const tu = ds.map((x) => x.tu).filter(Boolean).sort()[0], den = ds.map((x) => x.den).filter(Boolean).sort().pop();
+    return `<div>${l}: ${dm2(tu)} – ${dm2(den)}</div>`; };
+  return `<div class="small">${hk(1, "HK I")}${hk(2, "HK II")}${n.note ? `<div class="muted">${esc(n.note)}</div>` : ""}</div>`;
 }
 
 /** Thẻ một GV giống sheet "Kê khai giờ GV" trong Excel: khung kẻ ô, hàng tiêu đề 2 tầng, dòng CVHT / NCKH / công tác khác, dòng TỔNG CỘNG.
  *  Tổ trưởng: các ô là ô nhập (gõ thẳng như Excel). Dòng trùng học phần + lớp tô vàng và ghi trùng với ai. */
-function gvCard(d, e, ed) {
+function gvCard(d, e, ed, own = false) {
   const s = sumOf(d, e), m = s.m, rs = s.rows.filter((r) => !hkF || Number(r.hk) === hkF).slice().sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9));
   const dups = dupsOf(d.rows);
   const cell = (r, k, t = "text") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcrow="${esc(r.id)}" data-k="${k}" value="${esc(r[k] || r[k] === 0 && t !== "number" ? r[k] : r[k] || "")}" ${k === "lop" ? 'list="pcLopList"' : ""} aria-label="${k}">`;
   const hkS = (r) => `<select class="xl-in" data-pcrow="${esc(r.id)}" data-k="hk" aria-label="Học kỳ">${[[0, "?"], [1, "HK I"], [2, "HK II"]].map(([v, l]) => `<option value="${v}" ${Number(r.hk) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   const hs = (x) => (x ? String(x).replace(".", ",") : "");
   const v = (x) => (Number(x) ? fmt(x) : "");
+  // Ngày bắt đầu – kết thúc từng môn: GV tự ghi ở thẻ của mình (sau khi tổ gửi phân công), người khác chỉ xem
+  const canDate = own && d.state !== "soan";
+  const dateCell = (r) => { const x = dateOf(d.to, e, r.id);
+    if (canDate) return `<div class="xl-date"><input type="date" data-pcdate="${esc(r.id)}" data-k="tu" value="${esc(x.tu || "")}" aria-label="Ngày bắt đầu ${esc(r.hp)} ${esc(r.lop)}"><span>–</span><input type="date" data-pcdate="${esc(r.id)}" data-k="den" value="${esc(x.den || "")}" aria-label="Ngày kết thúc ${esc(r.hp)} ${esc(r.lop)}"></div>`;
+    return x.tu || x.den ? `<div class="pc-hk">${dm2(x.tu)} – ${dm2(x.den)}</div>` : ""; };
   const row = (r, i) => {
     const c = coefOf(r), dk = dups[dupKey(r)], others = dk ? dk.filter((x) => x.id !== r.id) : [];
     const dupNote = others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => x.gv === r.gv ? "chính dòng khác của GV này" : esc(nameOf(x.gv))).join(", ")}</div>` : "";
@@ -194,7 +207,7 @@ function gvCard(d, e, ed) {
       <td class="l">${ed ? cell(r, "hp") : `<b>${esc(r.hp)}</b>`}${dupNote}</td><td>${ed ? cell(r, "lop") : esc(r.lop)}</td><td>${ed ? cell(r, "siSo", "number") : esc(r.siSo || "")}</td>
       <td>${ed ? cell(r, "lt", "number") : v(r.lt)}</td><td>${ed ? cell(r, "th", "number") : v(r.th)}</td><td>${ed ? cell(r, "bt", "number") : v(r.bt)}</td>
       <td class="xl-f">${hs(c.lt)}</td><td class="xl-f">${hs(c.th)}</td><td class="xl-f">${hs(c.bt)}</td><td class="xl-f"><b>${fmt(tietOf(r))}</b></td><td></td><td></td><td></td>
-      <td>${ed ? hkS(r) : Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td>${ed ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : ""}</tr>`;
+      <td class="xl-hk">${ed ? hkS(r) : Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}${ed ? "" : dateCell(r)}</td>${ed ? `<td><button class="linkbtn bad-t" data-pcdel="${esc(r.id)}" aria-label="Xoá dòng">Xoá</button></td>` : ""}</tr>`;
   };
   const gi = (k, t = "number") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcgv="${esc(e)}" data-k="${k}" value="${esc(m[k] || "")}" aria-label="${k}">`;
   // Dòng nhiệm vụ khác: [nhãn, ô lớp/ghi chú, cột (mg|nckh|ctk), khoá số tiết]
@@ -225,7 +238,7 @@ function gvCard(d, e, ed) {
   const hsTxt = (r) => { const c = coefOf(r); return [c.lt && c.lt !== 1 ? `LT ×${hs(c.lt)}` : "", c.th && c.th !== 1 ? `TH ×${hs(c.th)}` : "", c.bt && c.bt !== 1 ? `BT ×${hs(c.bt)}` : ""].filter(Boolean).join(", "); };
   const mob = ed ? "" : `<div class="xl-mob">${rs.map((r, i) => { const dk = dups[dupKey(r)], others = dk ? dk.filter((x) => x.id !== r.id) : [];
       return `<div class="xm ${others.length ? "dup" : ""}"><div class="xm-top"><span class="xm-n">${i + 1}</span><b class="xm-hp">${esc(r.hp)}</b><span class="xm-t">${fmt(tietOf(r))}<small> tiết</small></span></div>
-        <div class="xm-sub">${esc(r.lop)}${r.siSo ? ` · ${esc(r.siSo)} SV` : ""} · ${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">chưa rõ HK</span>`}</div>
+        <div class="xm-sub">${esc(r.lop)}${r.siSo ? ` · ${esc(r.siSo)} SV` : ""} · ${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">chưa rõ HK</span>`}</div>${dateCell(r)}
         <div class="xm-sub muted">${tiets(r)}${hsTxt(r) ? ` · hệ số ${hsTxt(r)}` : ""}</div>${others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => esc(nameOf(x.gv))).join(", ")}</div>` : ""}</div>`; }).join("") || `<div class="xm muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</div>`}
     ${s.ext ? "" : `<div class="xm xm-x">${extra.map(([l, lk, , k]) => `<div><span>${l}${lk && m[lk] ? ` <span class="muted">(${esc(m[lk])})</span>` : ""}</span><b>${v(m[k]) || "0"}</b></div>`).join("")}${kns.map((x) => `<div><span>${esc(x.ten || "Kiêm nhiệm")}</span><b>${v(x.tiet) || "0"}</b></div>`).join("")}</div>`}
     <div class="xm xm-tot"><div><span>Giảng dạy${hkF ? " (cả năm)" : ""}</span><b>${fmt(s.gd)}</b></div>${s.ext ? "" : `<div><span>Miễn giảm</span><b>${fmt(s.mien)}</b></div><div><span>NCKH + CT khác</span><b>${fmt(num(m.nckh) + num(m.ctk))}</b></div><div class="xm-big"><span>Tổng số tiết</span><b>${fmt(s.U)}</b></div>`}</div></div>`;
@@ -234,7 +247,7 @@ function gvCard(d, e, ed) {
       <div class="small muted">${m.hocVi ? `Học vị: ${esc(m.hocVi)} · ` : ""}${m.chucDanh ? `Chức danh: ${esc(m.chucDanh)} · ` : ""}${s.rows.length} lớp học phần${hkF ? ` · đang lọc ${HKL[hkF]}` : ""}</div></div>
       <span class="grow"></span>${s.rows.length || s.U ? statusTxt(s) : ""}${fbTxt(d, e)}</div>
     ${mob}<div class="tbl-wrap ${ed ? "" : "xl-desk"}"><table class="xl"><thead>
-      <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th rowspan="2">Học kỳ</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
+      <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th rowspan="2">Học kỳ${ed ? "" : `<br><span>(thời gian dạy)</span>`}</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
       <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th></tr></thead>
       <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 15 : 14}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${exRows}${total}</tbody></table></div>
     ${foot}${ed ? `<div class="pc-pad">${add}</div>` : ""}</section>`;
@@ -261,12 +274,8 @@ function mineHtml(d) {
     <div class="row"><button class="primary" id="pcOk">${icon("checkCircle")} Đồng ý</button><button id="pcNo">Có ý kiến</button></div>
     ${fbOpen ? `<textarea class="field" id="pcNote" rows="3" maxlength="1000" placeholder="VD: Xin đổi lớp DH15STA-B sang HK II; đã trao đổi với cô Hà dạy thay.">${esc(f && !f.ok ? f.note || "" : "")}</textarea><div class="row"><button class="primary" id="pcNoSend">Gửi ý kiến</button></div>` : ""}</div>`;
   else if (d.state === "chinhthuc") fb = `<div class="card pc-fb"><b>Phân công chính thức</b> năm học ${esc(S.cfg.namHoc || "")}. Mọi thay đổi xin liên hệ tổ trưởng.</div>`;
-  const n = noteOf(d.to, e) || {};
-  const di = (k, l) => `<label>${l}<input class="field" type="date" data-pcnote="${k}" value="${esc(n[k] || "")}"></label>`;
-  const note = d.state === "soan" ? "" : `<div class="card pc-fb pc-time"><b>Thời gian thực hiện</b> <span class="small muted">(thầy/cô tự điền; tổ trưởng xem ở cột Ghi chú)</span>
-    <div class="pc-dm">${di("hk1Tu", "HK I từ ngày")}${di("hk1Den", "HK I đến ngày")}${di("hk2Tu", "HK II từ ngày")}${di("hk2Den", "HK II đến ngày")}
-    <label>Ghi chú thêm<input class="field w14" type="text" maxlength="300" data-pcnote="note" value="${esc(n.note || "")}" placeholder="nếu có"></label></div></div>`;
-  return fb + note + gvCard(d, e, false);
+  const tip = d.state === "soan" ? "" : `<p class="small muted pc-pad0">Ghi ngày bắt đầu – kết thúc của từng môn ở cột <b>Học kỳ</b> (bấm vào ô ngày). Tổ trưởng xem được ở cột Ghi chú.</p>`;
+  return fb + tip + gvCard(d, e, false, true);
 }
 
 // ---------------------------------------------------------------- Nhập file Excel kê khai (mỗi GV một sheet)
@@ -507,10 +516,10 @@ export function pcgdChange(e) {
       if (x) ["lt", "th", "bt"].forEach((kk) => { if (!draft[kk]) { draft[kk] = x[kk] || ""; const el = $("pcA_" + kk); if (el) el.value = draft[kk]; } }); }
     return true;
   }
-  if (t.dataset.pcnote) {
-    const cur = noteOf(to, S.me.email) || {}, k = t.dataset.pcnote;
-    const data = { hk1Tu: "", hk1Den: "", hk2Tu: "", hk2Den: "", note: "", ...Object.fromEntries(["hk1Tu", "hk1Den", "hk2Tu", "hk2Den", "note"].map((x) => [x, cur[x] || ""])), [k]: t.value.trim() };
-    setDoc(doc(db, "pcgdNote", `${S.cfg.namHoc}_t${to}_${S.me.email}`), { namHoc: S.cfg.namHoc, to: Number(to), email: S.me.email, ...data, at: serverTimestamp() }).then(() => toast("Đã lưu.")).catch(fail);
+  if (t.dataset.pcdate) {   // GV ghi ngày dạy một môn của mình
+    const id = t.dataset.pcdate, x = { ...dateOf(to, S.me.email, id), [t.dataset.k]: t.value };
+    setDoc(doc(db, "pcgdNote", `${S.cfg.namHoc}_t${to}_${S.me.email}`), { namHoc: S.cfg.namHoc, to: Number(to), email: S.me.email, rows: { [id]: { tu: x.tu || "", den: x.den || "" } }, at: serverTimestamp() }, { merge: true })
+      .then(() => toast("Đã lưu.")).catch(fail);
     return true;
   }
   if (t.id === "pcHan") { saveDoc(to, { han: t.value }).then(() => toast("Đã lưu hạn góp ý.")).catch(fail); return true; }
@@ -589,7 +598,7 @@ export function pcgdClick(e) {
   if (t.id === "pcXlsx") {
     const ppl = peopleOf(d).filter((x) => !String(x).startsWith("ext:") && sumOf(d, x).rows.length);   // GV khoa khác kê khai ở khoa họ
     if (!ppl.length) { toast("Chưa có phân công để xuất."); return true; }
-    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => { const n = noteOf(to, x) || {}, hk = (u, v, l) => (u || v ? `${l}: ${dmy(u) || "…"} – ${dmy(v) || "…"}` : ""); return { email: x, name: nameOf(x), ...sumOf(d, x), tietOf, coefOf, note: [hk(n.hk1Tu, n.hk1Den, "HK I"), hk(n.hk2Tu, n.hk2Den, "HK II"), n.note || ""].filter(Boolean).join("\n") }; }), state: d.state })
+    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => ({ email: x, name: nameOf(x), ...sumOf(d, x), tietOf, coefOf, dateOf: (id) => dateOf(to, x, id), note: noteTxt(to, x).replace(/<\/div>/g, "\n").replace(/<[^>]+>/g, "").trim() })), state: d.state })
       .catch((er) => toast("Chưa xuất được: " + er.message));
     return true;
   }
