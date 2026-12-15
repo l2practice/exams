@@ -1335,7 +1335,8 @@ function buildPcgdMail(cfg, name, rows, gv, d, kind) {
   const body = rows.map((r) => `<tr><td style="${td}"><b>${esc(r.hp)}</b></td><td style="${tc}">${esc(r.lop || '')}</td><td style="${tc}">${esc(r.siSo || '')}</td><td style="${tc}">${tiet(r)}</td><td style="${tc}">${HK[r.hk] || '?'}</td><td style="${tc}"><b>${f(pcgdTiet(r))}</b></td></tr>`).join('');
   const gd = rows.reduce((a, r) => a + pcgdTiet(r), 0);
   const num = (k, v) => Number(gv[k] == null ? v : gv[k]) || 0;
-  const mien = num('cvhtTiet', 0) + num('chucVu', 0) + num('thaiSan', 0) + num('conNho', 0) + num('khac', 0);
+  const kn = Array.isArray(gv.kn) ? gv.kn.reduce((a, x) => a + (Number(x.tiet) || 0), 0) : num('chucVu', 0);   // nhiều việc kiêm nhiệm
+  const mien = num('cvhtTiet', 0) + kn + num('thaiSan', 0) + num('conNho', 0) + num('khac', 0);
   const U = gd + mien + num('nckh', 300) + num('ctk', 87), dm = num('dmGd', 200) + num('nckh', 300) + num('ctk', 87), diff = Math.round((U - dm) * 100) / 100;
   const kq = diff < 0 ? `còn thiếu <b style="color:#b42318">${f(-diff)} tiết</b>` : diff > 200 ? `phụ trội 200, hợp đồng <b>${f(diff - 200)} tiết</b>` : diff > 0 ? `đủ, phụ trội <b>${f(diff)} tiết</b>` : 'đủ định mức';
   const dk = kind === 'dukien';

@@ -23,6 +23,9 @@ const hsTH = (n) => (n > 60 ? 1.2 : n > 40 ? 1.1 : n > 20 ? 1 : 0.8);
 const hsBT = (n) => (n > 100 ? 1 : n > 80 ? 0.9 : n > 60 ? 0.8 : n > 40 ? 0.7 : 0.6);
 export const coefOf = (r) => { const n = num(r.siSo); return { lt: num(r.lt) ? hsLT(n) : 0, th: num(r.th) ? hsTH(n) : 0, bt: num(r.bt) ? hsBT(n) : 0 }; };
 export const tietOf = (r) => { const c = coefOf(r); return r2(num(r.lt) * c.lt + num(r.th) * c.th + num(r.bt) * c.bt); };
+// Kiêm nhiệm / chức vụ: danh sách nhiều việc [{ten, tiet}]; dữ liệu cũ chỉ có 1 số chucVu
+export const knOf = (m) => (Array.isArray(m.kn) ? m.kn : num(m.chucVu) ? [{ ten: "Chức vụ / kiêm nhiệm", tiet: num(m.chucVu) }] : []);
+const knSum = (m) => knOf(m).reduce((a, x) => a + num(x.tiet), 0);
 export const DM0 = { dmGd: 200, nckh: 300, ctk: 87, dmNam: 587, cvht: "", cvhtTiet: 0, chucVu: 0, thaiSan: 0, conNho: 0, khac: 0, khacNote: "", hocVi: "", chucDanh: "" };
 export const dmOf = (d, e) => ({ ...DM0, ...((d.gvs || {})[keyOf(e)] || {}) });
 /** Khoá trong map "gvs": email có dấu "." không làm khoá lồng của Firestore được → thay bằng "|". */
@@ -35,9 +38,9 @@ export function sumOf(d, e) {
   const gd1 = r2(rs.filter((r) => Number(r.hk) === 1).reduce((a, r) => a + tietOf(r), 0));
   const gd2 = r2(rs.filter((r) => Number(r.hk) === 2).reduce((a, r) => a + tietOf(r), 0));
   const gd = r2(rs.reduce((a, r) => a + tietOf(r), 0));
-  const mien = r2(num(m.cvhtTiet) + num(m.chucVu) + num(m.thaiSan) + num(m.conNho) + num(m.khac));
+  const mien = r2(num(m.cvhtTiet) + knSum(m) + num(m.thaiSan) + num(m.conNho) + num(m.khac));
   const U = r2(gd + mien + num(m.nckh) + num(m.ctk)), diff = r2(U - num(m.dmNam));
-  const kiem = r2(num(m.cvhtTiet) + num(m.chucVu) + num(m.khac));   // kiêm nhiệm: CVHT + chức vụ + khác
+  const kiem = r2(num(m.cvhtTiet) + knSum(m) + num(m.khac));   // kiêm nhiệm: CVHT + chức vụ + khác
   return { ext: String(e).startsWith("ext:"), kiem, rows: rs, m, gd1, gd2, gd0: r2(gd - gd1 - gd2), gd, mien, U, diff, phuTroi: diff > 0 ? Math.min(diff, 200) : 0, hopDong: diff > 200 ? r2(diff - 200) : 0, thieu: diff < 0 ? -diff : 0, gdThieu: gd < num(m.dmGd) };
 }
 
@@ -152,10 +155,10 @@ function sumHtml(d, ed) {
     const m = s.m, nm = `<td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>`;
     const gdCell = `<td class="c pc-tip" data-l="Tổng GD" data-tip="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b></td>`;
     if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td><span class="pill">GV ngoài khoa</span></td>${fbCol ? "<td></td>" : ""}</tr>`;
-    const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", num(m.chucVu) ? `Chức vụ: ${fmt(m.chucVu)}` : "", num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
+    const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", ...knOf(m).map((x) => `${x.ten || "Kiêm nhiệm"}: ${fmt(x.tiet)}`), num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
     const pt = s.thieu ? `<span class="pill bad" title="Còn thiếu ${fmt(s.thieu)} tiết so với định mức năm ${fmt(m.dmNam)}">−${fmt(s.thieu)}</span>` : s.phuTroi ? `<b>${fmt(s.phuTroi)}</b>` : "0";
     return `<tr class="${e === S.me.email ? "pc-me" : ""}">${nm}${gdCell}
-      <td class="c" data-l="Kiêm nhiệm" title="${esc(kTip || "Số tiết CVHT")}">${ce(e, "cvhtTiet", num(m.cvhtTiet))}${m.cvht ? `<div class="pc-hk">CVHT ${esc(m.cvht)}</div>` : ""}${num(m.chucVu) + num(m.khac) ? `<div class="pc-hk">+ chức vụ/khác ${fmt(r2(num(m.chucVu) + num(m.khac)))}</div>` : ""}</td>
+      <td class="c${knSum(m) + num(m.khac) ? " pc-tip" : ""}" data-l="Kiêm nhiệm" data-tip="${esc(kTip)}">${ce(e, "cvhtTiet", num(m.cvhtTiet))}${m.cvht ? `<div class="pc-hk">CVHT ${esc(m.cvht)}</div>` : ""}${knOf(m).map((x) => `<div class="pc-hk">+ ${esc(x.ten || "Kiêm nhiệm")} ${fmt(x.tiet)}</div>`).join("")}${num(m.khac) ? `<div class="pc-hk">+ ${esc(m.khacNote || "Khác")} ${fmt(m.khac)}</div>` : ""}</td>
       <td class="c" data-l="Thai sản">${ce(e, "thaiSan", num(m.thaiSan))}</td><td class="c" data-l="Con nhỏ">${ce(e, "conNho", num(m.conNho))}</td>
       <td class="c" data-l="NCKH">${ce(e, "nckh", m.nckh)}</td><td class="c" data-l="Công tác khác">${ce(e, "ctk", m.ctk)}</td><td class="c" data-l="Tiết GD định mức">${ce(e, "dmGd", m.dmGd)}</td>
       <td class="c" data-l="Tổng thực hiện" title="Định mức năm ${fmt(m.dmNam)} = ${fmt(m.dmGd)} + ${fmt(m.nckh)} + ${fmt(m.ctk)}"><b>${fmt(s.U)}</b></td>
@@ -195,15 +198,22 @@ function gvCard(d, e, ed) {
   };
   const gi = (k, t = "number") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcgv="${esc(e)}" data-k="${k}" value="${esc(m[k] || "")}" aria-label="${k}">`;
   // Dòng nhiệm vụ khác: [nhãn, ô lớp/ghi chú, cột (mg|nckh|ctk), khoá số tiết]
-  const extra = [["CVHT", "cvht", "mg", "cvhtTiet"], ["Chức vụ / kiêm nhiệm", "", "mg", "chucVu"], ["Thai sản", "", "mg", "thaiSan"], ["Con nhỏ", "", "mg", "conNho"], ["Khác", "khacNote", "mg", "khac"], ["NCKH", "", "nckh", "nckh"], ["Công tác khác", "", "ctk", "ctk"]]
+  const extra = [["CVHT", "cvht", "mg", "cvhtTiet"], ["Thai sản", "", "mg", "thaiSan"], ["Con nhỏ", "", "mg", "conNho"], ["Khác", "khacNote", "mg", "khac"], ["NCKH", "", "nckh", "nckh"], ["Công tác khác", "", "ctk", "ctk"]]
     .filter(([, , , k]) => ed || num(m[k]) || k === "nckh" || k === "ctk");
-  const nCourse = rs.length;
-  const exRows = s.ext ? "" : extra.map(([l, lk, col, k], j) => {
+  const nCourse = rs.length, kns = knOf(m);
+  let no = nCourse;
+  const exRow = ([l, lk, col, k]) => {
     const val = ed ? gi(k) : v(m[k]);
     const lop = lk ? (ed ? gi(lk, "text") : esc(m[lk] || "")) : "";
-    return `<tr class="xl-x"><td class="xl-n">${nCourse + j + 1}</td><td class="l"><b>${l}</b></td><td ${lk === "khacNote" ? 'colspan="9" class="l"' : ""}>${lop}</td>${lk === "khacNote" ? "" : "<td></td>".repeat(8)}
+    return `<tr class="xl-x"><td class="xl-n">${++no}</td><td class="l"><b>${l}</b></td><td ${lk === "khacNote" ? 'colspan="9" class="l"' : ""}>${lop}</td>${lk === "khacNote" ? "" : "<td></td>".repeat(8)}
       <td>${col === "mg" ? val : ""}</td><td>${col === "nckh" ? val : ""}</td><td>${col === "ctk" ? val : ""}</td><td></td>${ed ? "<td></td>" : ""}</tr>`;
-  }).join("");
+  };
+  // Mỗi việc kiêm nhiệm / chức vụ một dòng (tên việc + số tiết miễn giảm), đặt ngay sau CVHT
+  const knRow = (x, j) => `<tr class="xl-x"><td class="xl-n">${++no}</td><td class="l" colspan="10">${ed ? `<input class="xl-in" type="text" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="ten" value="${esc(x.ten || "")}" placeholder="Tên việc, vd: Trưởng ban Nhân dân" aria-label="Tên việc kiêm nhiệm">` : `<b>${esc(x.ten || "Kiêm nhiệm")}</b>`}</td>
+      <td>${ed ? `<input class="xl-in xl-num" type="number" step="any" min="0" inputmode="decimal" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="tiet" value="${esc(x.tiet || "")}" aria-label="Số tiết kiêm nhiệm">` : v(x.tiet)}</td><td></td><td></td><td></td>${ed ? `<td><button class="linkbtn bad-t" data-pckndel="${j}" data-pcgv="${esc(e)}" aria-label="Xoá việc kiêm nhiệm">Xoá</button></td>` : ""}</tr>`;
+  const knAdd = ed ? `<tr class="xl-x"><td></td><td class="l" colspan="15"><button class="mini" data-pcknadd="${esc(e)}">+ Thêm kiêm nhiệm / chức vụ</button></td></tr>` : "";
+  const cv = extra.filter((x) => x[3] === "cvhtTiet"), rest = extra.filter((x) => x[3] !== "cvhtTiet");
+  const exRows = s.ext ? "" : cv.map(exRow).join("") + kns.map(knRow).join("") + knAdd + rest.map(exRow).join("");
   const kq = s.ext ? "GV khoa khác: chỉ ghi môn dạy, không tính định mức ở đây." : s.thieu ? `<b class="bad-t">Còn thiếu ${fmt(s.thieu)} tiết</b>` : s.hopDong ? `Phụ trội <b>200</b> · Hợp đồng <b>${fmt(s.hopDong)}</b>` : s.phuTroi ? `<b class="ok-t">Đủ</b> · Phụ trội <b>${fmt(s.phuTroi)}</b>` : `<b class="ok-t">Đủ định mức</b>`;
   const total = `<tr class="xl-tot"><td colspan="10" class="c">TỔNG CỘNG${hkF ? ` (cả năm)` : ""}</td><td><b>${fmt(s.gd)}</b></td><td>${s.ext ? "" : fmt(s.mien)}</td><td>${s.ext ? "" : fmt(m.nckh)}</td><td>${s.ext ? "" : fmt(m.ctk)}</td><td colspan="${ed ? 2 : 1}"></td></tr>`;
   const foot = s.ext ? `<div class="xl-foot muted">${kq}</div>` : `<div class="xl-foot"><span>Tổng số tiết: <b>${fmt(s.U)}</b></span>
@@ -217,7 +227,7 @@ function gvCard(d, e, ed) {
       return `<div class="xm ${others.length ? "dup" : ""}"><div class="xm-top"><span class="xm-n">${i + 1}</span><b class="xm-hp">${esc(r.hp)}</b><span class="xm-t">${fmt(tietOf(r))}<small> tiết</small></span></div>
         <div class="xm-sub">${esc(r.lop)}${r.siSo ? ` · ${esc(r.siSo)} SV` : ""} · ${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">chưa rõ HK</span>`}</div>
         <div class="xm-sub muted">${tiets(r)}${hsTxt(r) ? ` · hệ số ${hsTxt(r)}` : ""}</div>${others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => esc(nameOf(x.gv))).join(", ")}</div>` : ""}</div>`; }).join("") || `<div class="xm muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</div>`}
-    ${s.ext ? "" : `<div class="xm xm-x">${extra.map(([l, lk, , k]) => `<div><span>${l}${lk && m[lk] ? ` <span class="muted">(${esc(m[lk])})</span>` : ""}</span><b>${v(m[k]) || "0"}</b></div>`).join("")}</div>`}
+    ${s.ext ? "" : `<div class="xm xm-x">${extra.map(([l, lk, , k]) => `<div><span>${l}${lk && m[lk] ? ` <span class="muted">(${esc(m[lk])})</span>` : ""}</span><b>${v(m[k]) || "0"}</b></div>`).join("")}${kns.map((x) => `<div><span>${esc(x.ten || "Kiêm nhiệm")}</span><b>${v(x.tiet) || "0"}</b></div>`).join("")}</div>`}
     <div class="xm xm-tot"><div><span>Giảng dạy${hkF ? " (cả năm)" : ""}</span><b>${fmt(s.gd)}</b></div>${s.ext ? "" : `<div><span>Miễn giảm</span><b>${fmt(s.mien)}</b></div><div><span>NCKH + CT khác</span><b>${fmt(num(m.nckh) + num(m.ctk))}</b></div><div class="xm-big"><span>Tổng số tiết</span><b>${fmt(s.U)}</b></div>`}</div></div>`;
   return `<section class="card flush pc-gv ${e === S.me.email ? "pc-me" : ""}" id="pc-${esc(keyOf(e))}">
     <div class="xl-head"><div><div class="xl-t">Họ và tên GV: <b>${esc(nameOf(e).toUpperCase())}</b></div>
@@ -370,7 +380,7 @@ async function readXlsx(file) {
       if (/^cvht/i.test(B)) { g.dm.cvht = normLop(cell(3) || ""); g.dm.cvhtTiet = n(15) || 40.5; continue; }
       if (/^nckh/i.test(B)) { g.dm.nckh = n(19); continue; }
       if (/công tác khác/i.test(B)) { g.dm.ctk = n(20); continue; }
-      g.dm.chucVu += n(15); g.dm.thaiSan += n(16); g.dm.conNho += n(17); g.dm.khac += n(18);
+      if (n(15)) (g.dm.kn ||= []).push({ ten: B, tiet: n(15) }); g.dm.thaiSan += n(16); g.dm.conNho += n(17); g.dm.khac += n(18);
       if (!(n(6) || n(7) || n(8))) { if (n(18)) g.dm.khacNote = [g.dm.khacNote, B].filter(Boolean).join("; "); continue; }
       const row = { id: newId(), hp: B, lop: normLop(cell(3) || ""), siSo: n(5), lt: n(6), th: n(7), bt: n(8), hk: hkOf(cell(26)) };
       g.fileTiet += n(12);
@@ -514,6 +524,12 @@ export function pcgdChange(e) {
     }).catch(fail);
     return true;
   }
+  if (t.dataset.pcgv && t.dataset.pckn != null) {   // một việc kiêm nhiệm: lưu cả danh sách, bỏ số chucVu cũ
+    const e2 = t.dataset.pcgv, list = knOf(dmOf(docOf(to), e2)).map((x) => ({ ...x })), x = list[Number(t.dataset.pckn)]; if (!x) return true;
+    x[t.dataset.k] = t.dataset.k === "tiet" ? num(t.value) : t.value.trim();
+    patchGv(to, e2, { kn: list, chucVu: 0 }).then(() => toast("Đã lưu.")).catch(fail);
+    return true;
+  }
   if (t.dataset.pcgv) {
     const k = t.dataset.k, v = ["cvht", "khacNote"].includes(k) ? (k === "cvht" ? normLop(t.value) : t.value.trim()) : num(t.value);
     const p = { [k]: v }; if (k === "cvht" && v && !num(dmOf(docOf(to), t.dataset.pcgv).cvhtTiet)) p.cvhtTiet = 40.5;
@@ -533,6 +549,13 @@ export function pcgdClick(e) {
   if (t.dataset.pcview) { view = t.dataset.pcview; S.render(); return true; }
   if (t.dataset.pcpanel !== undefined) { panel = panel === t.dataset.pcpanel ? "" : t.dataset.pcpanel; S.render(); window.scrollTo({ top: 0 }); return true; }
   if (t.dataset.pcgo) { view = "detail"; S.render(); setTimeout(() => $("pc-" + keyOf(t.dataset.pcgo))?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); return true; }
+  if (t.dataset.pcknadd || t.dataset.pckndel != null) {
+    const e2 = t.dataset.pcknadd || t.dataset.pcgv, list = knOf(dmOf(d, e2)).map((x) => ({ ...x }));
+    if (t.dataset.pcknadd) list.push({ ten: "", tiet: 0 });
+    else { const x = list[Number(t.dataset.pckndel)]; if (x && (x.ten || num(x.tiet)) && !confirm(`Xoá "${x.ten || "kiêm nhiệm"}" (${fmt(x.tiet)} tiết)?`)) return true; list.splice(Number(t.dataset.pckndel), 1); }
+    patchGv(to, e2, { kn: list, chucVu: 0 }).then(() => { S.render(); if (t.dataset.pcknadd) setTimeout(() => [...document.querySelectorAll(`[data-pckn][data-k="ten"]`)].filter((x) => x.dataset.pcgv === e2).pop()?.focus(), 50); }).catch(fail);
+    return true;
+  }
   if (t.dataset.pcadd) { adding = t.dataset.pcadd; draft = { hk: hkF || 1 }; S.render(); return true; }
   if (t.id === "pcA_cancel") { adding = ""; S.render(); return true; }
   if (t.id === "pcA_save") {

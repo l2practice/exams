@@ -15,6 +15,8 @@ async function save(wb, name) {
 }
 const ascii = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const thin = { style: "thin" }, BOX = { top: thin, left: thin, bottom: thin, right: thin };
+const dot = { style: "dotted" }, ROWB = { top: dot, left: thin, bottom: dot, right: thin };   // dòng dữ liệu: kẻ chấm giữa các dòng như file mẫu
+const GREEN = "FF9BBB59", YELLOW = "FFFFFF00", BLUE = "FFDCE6F1";
 const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
 
 /**
@@ -155,10 +157,10 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
       [7, 19, 8, 19, "Nghiên\ncứu\nKH"], [7, 20, 8, 20, "Công tác khác"], [7, 21, 8, 21, "Tổng\nSố tiết\nTH"], [7, 22, 8, 22, "Giảng\ndạy"], [7, 23, 8, 23, "Năm\nhọc"], [7, 24, 8, 24, "Hợp\nđồng"], [7, 25, 8, 25, "Phụ\ntrội"],
       [8, 3, 8, 3, "Tên lớp"], [8, 4, 8, 4, "Hệ đào tạo"], [8, 12, 8, 12, "CQ"], [8, 13, 8, 13, "VLVH"], [8, 14, 8, 14, "BD, NH"], [8, 15, 8, 15, "Chức\nvụ/kiêm nhiệm"], [8, 16, 8, 16, "Thai\nsản"], [8, 17, 8, 17, "Con\nNhỏ"], [8, 18, 8, 18, "Khác"], [8, 26, 8, 26, "Từ ngày"], [8, 27, 8, 27, "đến ngày"]];
     for (const [r1, c1, r2, c2, t] of H) { if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2); put(r1, c1, t, { font: { bold: true }, al: C }); }
-    for (let r = 6; r <= 8; r++) for (let c = 1; c <= 27; c++) ws.getCell(r, c).border = BOX;
+    for (let r = 6; r <= 8; r++) for (let c = 1; c <= 27; c++) Object.assign(ws.getCell(r, c), { border: BOX, fill: fill(GREEN) });
     ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12\n(6*9+7*10+8*11)", "13", "14", "15", "16", "17", "18", "19", "20", "21\n(tổng 12 đến 20)", "22", "23", "24\n(21-23-25)", "25\n(21-23<=200)", "26", "27"]
-      .forEach((t, i) => put(9, i + 1, /^\d+$/.test(t) ? Number(t) : t, { font: { italic: true, size: 9 }, al: C }));
-    ws.getRow(6).height = 30; ws.getRow(7).height = 30; ws.getRow(8).height = 45; ws.getRow(9).height = 30;
+      .forEach((t, i) => Object.assign(put(9, i + 1, /^\d+$/.test(t) ? Number(t) : t, { font: { bold: true, size: 10 }, al: C }), { fill: fill(YELLOW) }));
+    ws.getRow(6).height = 30; ws.getRow(7).height = 30; ws.getRow(8).height = 45; ws.getRow(9).height = 44;
     let r = 10;
     const rows = [...p.rows].sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9));
     rows.forEach((x, i) => {
@@ -175,13 +177,13 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
     const extra = (label, col, v, lop = "") => { for (let c = 1; c <= 27; c++) put(r, c, null, { al: c === 2 ? { vertical: "middle", wrapText: true } : C }); ws.getCell(r, 1).value = r - 9; ws.getCell(r, 2).value = label; if (lop) ws.getCell(r, 3).value = lop; ws.getCell(r, col).value = Number(v) || null; r++; };
     const m = p.m;
     if (Number(m.cvhtTiet)) extra("CVHT", 15, m.cvhtTiet, m.cvht);
-    if (Number(m.chucVu)) extra("Chức vụ / kiêm nhiệm", 15, m.chucVu);
+    (Array.isArray(m.kn) ? m.kn : Number(m.chucVu) ? [{ ten: "Chức vụ / kiêm nhiệm", tiet: m.chucVu }] : []).forEach((x) => extra(x.ten || "Kiêm nhiệm", 15, x.tiet));   // mỗi việc kiêm nhiệm một dòng
     if (Number(m.thaiSan)) extra("Thai sản", 16, m.thaiSan);
     if (Number(m.conNho)) extra("Con nhỏ", 17, m.conNho);
     if (Number(m.khac)) extra(m.khacNote || "Khác", 18, m.khac);
     extra("NCKH", 19, m.nckh);
     extra("Công tác khác", 20, m.ctk);
-    const T = r, last = r - 1;
+    let T = r; const last = r - 1, TT = r;
     ws.mergeCells(T, 1, T, 10);
     for (let c = 1; c <= 27; c++) put(T, c, null, { font: { bold: true }, al: C });
     ws.getCell(T, 1).value = "TỔNG CỘNG";
@@ -190,12 +192,33 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
     ws.getCell(T, 22).value = Number(m.dmGd) || 0; ws.getCell(T, 23).value = { formula: `V${T}+S${T}+T${T}` };   // định mức năm = GD định mức + NCKH + CT khác
     ws.getCell(T, 25).value = { formula: `IF((U${T}-W${T})>200,200,U${T}-W${T})` };
     ws.getCell(T, 24).value = { formula: `IF((U${T}-W${T})>200,(U${T}-W${T})-Y${T},0)` };
+    // Tô màu như file mẫu: dòng dữ liệu kẻ chấm, ô nhập (hệ đào tạo, số tiết) xanh nhạt; ô định mức ở dòng tổng màu vàng
+    for (let rr = 10; rr <= last; rr++) for (let c = 1; c <= 27; c++) { const x = ws.getCell(rr, c); x.border = ROWB; if ([4, 6, 7, 8].includes(c)) x.fill = fill(BLUE); }
+    for (const c of [19, 20, 22, 23]) ws.getCell(T, c).fill = fill(YELLOW);
+    // Ghi chú cách tính, như sheet KÊ KHAI GIỜ GV
+    const [y1, y2] = String(namHoc || "").split("-"), nh = y1 && y2 ? `tính từ 01/8/${y1} đến 31/7/${y2}` : "tính theo năm học";
+    const notes = [
+      [[{ text: "Note: " }, { text: "(tất cả công thức tính làm tròn sau dấu phẩy 02 chữ số)", font: { color: { argb: "FFFF0000" } } }]],
+      "- Hệ số lớp đông [9;10;11]: tính theo quy Điều 6, trang 6,7 quyết định số 1099/ĐHĐN quy định chế độ làm việc của giảng viên;",
+      "- Chức vụ/Kiêm nhiệm [15]: miễn, giảm theo Điều 4 trang 3,4,5 trong thông tư 20/2020/TT-BGDĐT quy định chế độ làm việc của giảng viên cơ sở giáo dục đại học;",
+      `- Thai sản [16]: được nghỉ 06 tháng tính theo thời gian năm học (${nh}) áp dụng theo Điều 137, bộ luật số 45/2019/QH14 Bộ luật lao động;`,
+      `- Con nhỏ (dưới 12 tháng) [17]: được nghỉ 60 phút/ ngày (${nh}) tương đương 12,5% (73,33 giờ chuẩn) áp dụng theo Điều 137, Bộ luật số 45/2019/QH14 Bộ luật lao động;`,
+      [[{ text: "Tổng số tiết thực hiện [21]", b: 1 }, { text: " = Giảng dạy [12+13+14] + Miễn giảm [15+16+17+18] + nghiên cứu khoa học [19] + công tác khác [20]" }], 1],
+      [[{ text: "Số tiết phụ trội [25]", b: 1 }, { text: " = (Tổng số tiết thực hiện [21] - số tiết định mức [23]) không nhiều hơn 200 tiết" }], 1],
+      [[{ text: "Số tiết hợp đồng [24]", b: 1 }, { text: " = (Tổng số tiết thực hiện [21] - số tiết định mức [23] - số tiết phụ trội [25]) nếu (số tiết thực hiện - số tiết định mức) > 200 tiết" }], 1],
+    ];
+    notes.forEach((n, i) => {
+      const x = ws.getCell(T + 2 + i, 1), [parts, it] = typeof n === "string" ? [[{ text: n }], 0] : [n[0], n[1]];
+      x.value = { richText: parts.map((p) => ({ text: p.text, font: tnr({ size: 11, italic: !!it, bold: !!p.b, ...(p.font || {}) }) })) };
+      x.alignment = { vertical: "middle", indent: it ? 2 : 0 };
+    });
+    T += notes.length + 1;
     ws.mergeCells(T + 2, 16, T + 2, 27); ws.mergeCells(T + 3, 3, T + 3, 11); ws.mergeCells(T + 3, 16, T + 3, 27);
     put(T + 2, 16, "Đồng Nai, ngày ......... tháng ....... năm ..............", { font: { italic: true }, al: C, border: false });
     put(T + 3, 3, "TRƯỞNG BỘ MÔN", { font: { bold: true }, al: C, border: false });
     put(T + 3, 16, "Người kê khai", { font: { bold: true }, al: C, border: false });
     ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
-    refs.push([p, `'${ws.name}'!`, T]);
+    refs.push([p, `'${ws.name}'!`, TT]);
   }
   // Sheet tổng hợp: mỗi GV một dòng, lấy số từ dòng TỔNG CỘNG của sheet GV (sửa sheet GV thì tổng hợp tự đổi)
   const SW = [5, 28, 10, 11, 8, 8, 8, 9, 9, 10, 9, 9, 30];
@@ -204,7 +227,7 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
   Object.assign(sum.getCell(1, 1), { value: `TỔNG HỢP PHÂN CÔNG GIẢNG DẠY NĂM HỌC ${namHoc || ""}${state === "chinhthuc" ? "" : " (DỰ KIẾN)"}`, font: tnr({ bold: true, size: 14 }), alignment: C });
   Object.assign(sum.getCell(2, 1), { value: (toName || "").toUpperCase() + " - KHOA NGOẠI NGỮ", font: tnr({ bold: true }), alignment: C });
   const HD = ["TT", "Giảng viên", "Tổng GD", "Kiêm nhiệm\n(CVHT)", "Thai sản", "Con nhỏ", "NCKH", "Công tác\nkhác", "Tiết GD\nđịnh mức", "Tổng\nthực hiện", "Phụ trội", "Hợp đồng", "Ghi chú\n(thời gian HK)"];
-  HD.forEach((t, i) => Object.assign(sum.getCell(4, i + 1), { value: t, font: tnr({ bold: true }), alignment: C, border: BOX, fill: fill("FFE7F1EF") }));
+  HD.forEach((t, i) => Object.assign(sum.getCell(4, i + 1), { value: t, font: tnr({ bold: true }), alignment: C, border: BOX, fill: fill(GREEN) }));
   sum.getRow(4).height = 36;
   refs.forEach(([p, s, T], i) => {
     const r = 5 + i, f = (x) => ({ formula: x });
