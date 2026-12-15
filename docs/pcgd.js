@@ -63,7 +63,8 @@ async function saveDoc(to, patch) {
   const base = d._new ? { rows: [], gvs: {}, state: "soan", vong: 0 } : {};
   await setDoc(doc(db, "pcgd", docId(to)), { ...base, ...patch, namHoc: S.cfg.namHoc, to: Number(to), by: S.me.email, at: serverTimestamp() }, { merge: true });
 }
-const fail = (er) => { const e = $("pcErr"); const m = "Chưa lưu được: " + (er.message || er); if (e) e.textContent = m; else toast(m); };
+// Lỗi lưu: báo bằng hộp thoại (không bị vẽ lại trang xoá mất như dòng chữ đỏ)
+const fail = (er) => { const m = "Chưa lưu được: " + (er.message || er); const e = $("pcErr"); if (e) e.textContent = m; alert(m + (/permission/i.test(m) ? "\n\n(Không có quyền ghi: kiểm tra đã publish firestore.rules mới chưa.)" : "")); };
 const newId = () => Math.random().toString(36).slice(2, 9);
 
 // ---------------------------------------------------------------- Lớp, học kỳ, chương trình đào tạo
@@ -99,7 +100,7 @@ export function pcgdHtml() {
   if (ed && !["sum", "detail"].includes(view)) view = "sum";
   const tabs = `<div class="rd-tabs" role="tablist">${(ed ? [["sum", "Bảng tổng kết"], ["detail", "Chi tiết từng GV"]] : [["mine", "Của tôi"], ["sum", "Cả tổ"], ["detail", "Chi tiết cả tổ"]]).map(([k, l]) => `<button role="tab" class="${view === k ? "on" : ""}" data-pcview="${k}">${l}</button>`).join("")}</div>`;
   const body = view === "mine" ? mineHtml(d) : view === "detail" ? peopleOf(d).map((e) => gvCard(d, e, ed && !lock)).join("") : sumHtml(d, ed);
-  return `<div id="pcPage">${top}${ed && panel === "paste" ? pasteHtml(to) : ""}${ed && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
+  return `<div id="pcPage">${top}${ed && (panel === "paste" || panel === "imp") && lock ? `<section class="card rd-add"><div class="rd-add-h"><h3>Bảng đang khoá</h3><button class="mini" data-pcpanel="">Đóng</button></div><p>Phân công đã <b>lưu chính thức</b> nên không thêm được. Bấm <b>Mở lại để sửa</b> ở trên, nhập xong thì bấm Lưu chính thức lại.</p></section>` : ""}${ed && !lock && panel === "paste" ? pasteHtml(to) : ""}${ed && !lock && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
     <datalist id="pcLopList">${[...new Set((d.rows || []).map((r) => r.lop).filter(Boolean))].sort().map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
     <datalist id="pcGvList">${S.roster.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></div>`;
 }
@@ -251,7 +252,7 @@ function pasteHtml(to) {
       <li>Bỏ trống tên GV = cùng GV dòng trên. Tên ngắn được: <b>Tú</b>, <b>T.Tú</b>, <b>Lan Anh</b>.</li>
       <li>Bỏ trống LT/TH/BT: lấy theo chương trình đào tạo của khoá. Học kỳ ghi <b>1</b>, <b>2</b>, <b>HK1</b>, <b>HKII</b>${hkF ? `; bỏ trống = ${HKL[hkF]} (đang lọc)` : ""}.</li>
       <li>Môn đã có (cùng GV, môn, lớp) thì bỏ qua, không thêm trùng.</li></ul>
-    <textarea class="field" id="pcPaste" rows="8" placeholder="Dương Thanh Tú | Nói 5 | DH14NNA-A, B | 51, 50 | 30 | | | 1&#10; | Viết 3 | DH15NNA-A, B, C | 45 | 30 | | | HK1&#10;Lê Ngọc Diệp | Nghe 3 | DH15STA-A | 36 | | | | 1">${esc(pasteText)}</textarea>
+    <textarea class="field" id="pcPaste" rows="8" placeholder="Dán dữ liệu vào đây. Ví dụ:&#10;Dương Thanh Tú | Nói 5 | DH14NNA-A, B | 51, 50 | 30 | | | 1&#10; | Viết 3 | DH15NNA-A, B, C | 45 | 30 | | | HK1&#10;Lê Ngọc Diệp | Nghe 3 | DH15STA-A | 36 | | | | 1">${esc(pasteText)}</textarea>
     <div class="row" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="primary" id="pcPasteParse">Đọc thử</button>${P ? `${ok ? `<button class="primary" id="pcPasteSave">Thêm ${ok} lớp học phần vào ${esc(TO_CHIP[to])}</button>` : ""}<span class="small">${ok} dòng hợp lệ${bad ? `, <b class="bad-t">${bad} dòng lỗi</b> (sửa rồi bấm Đọc thử lại; dòng lỗi không được thêm)` : ""}</span>` : ""}</div>
     ${prev}</section>`;
 }
@@ -523,6 +524,7 @@ export function pcgdClick(e) {
     saveDoc(to, { state: "dukien", vong, han, sentAt: serverTimestamp() }).then(() => toast("Đã gửi dự kiến. Bấm \"Gửi mail báo GV\" nếu muốn báo qua mail.")).catch(fail);
     return true;
   }
+  if (t.id === "pcFinal" && !(d.rows || []).length) { alert("Chưa có dòng phân công nào nên chưa lưu chính thức được.\n\nNhập trước bằng \"Nhập từ Excel\" hoặc \"Dán nhanh\", kiểm tra bảng tổng kết rồi mới lưu."); return true; }
   if (t.id === "pcFinal") { if (!confirm(d.state === "soan" ? "Lưu chính thức luôn, không qua bước góp ý?\n\nBảng sẽ khoá; GV vào app là thấy phân công chính thức. App KHÔNG gửi mail (chỉ gửi nếu thầy/cô bấm \"Gửi mail báo GV\")." : "Lưu chính thức? Bảng sẽ khoá, GV không góp ý nữa.")) return true; saveDoc(to, { state: "chinhthuc", doneAt: serverTimestamp() }).then(() => toast("Đã lưu chính thức.")).catch(fail); return true; }
   if (t.id === "pcReopen") { if (!confirm("Mở lại để sửa? Trạng thái về \"Đã gửi dự kiến\".")) return true; saveDoc(to, { state: d.vong ? "dukien" : "soan" }).catch(fail); return true; }
   if (t.id === "pcMail") {
