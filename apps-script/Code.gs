@@ -463,6 +463,7 @@ function doPost(e) {
     if (req.action === 'dotStatus') return out(setDotStatus(req));
     if (req.action === 'importTable') return out(importTable(req));
     if (req.action === 'radeNotify') return out(radeNotifyReq(req));
+    if (req.action === 'pcgdNotify') return out(pcgdNotifyReq(req));
     return out({ ok: false, error: 'unknown action' });
   } catch (err) { return out({ ok: false, error: String(err.message || 'bad request') }); }
 }
@@ -717,16 +718,18 @@ function migrateEmail(oldE, newE) {
   if (!oldE || !newE || oldE === newE) return 0;
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
   // Đúng bằng email, hoặc mã đăng ký dạng "<ngày>_<ca>__<email>" (không thay chuỗi con, kẻo "a@x" ăn vào "ba@x")
-  const fix = (x) => { const l = String(x).toLowerCase(); return l === oldE ? newE : l.endsWith('__' + oldE) ? String(x).slice(0, -oldE.length) + newE : x; };
+  const fix = (x) => { const l = String(x).toLowerCase(), m = l.match(/_t\d_(.+)$/);   // "_t1_<email>": ý kiến phân công giảng dạy
+    return l === oldE ? newE : l.endsWith('__' + oldE) || (m && m[1] === oldE) ? String(x).slice(0, -oldE.length) + newE : x; };
+  const oldK = oldE.replace(/\./g, '|'), newK = newE.replace(/\./g, '|');   // khoá trong map "gvs" của phân công giảng dạy
   const swap = (v, k) => {
     if (k === 'notified') return v;
     if ('stringValue' in v) { const x = fix(v.stringValue); return x === v.stringValue ? v : { stringValue: x }; }
     if ('arrayValue' in v) return { arrayValue: { values: (v.arrayValue.values || []).map((x) => swap(x)) } };
-    if ('mapValue' in v) { const f = {}; Object.keys(v.mapValue.fields || {}).forEach((kk) => (f[kk] = swap(v.mapValue.fields[kk], kk))); return { mapValue: { fields: f } }; }
+    if ('mapValue' in v) { const f = {}; Object.keys(v.mapValue.fields || {}).forEach((kk) => (f[kk === oldK ? newK : kk] = swap(v.mapValue.fields[kk], kk))); return { mapValue: { fields: f } }; }
     return v;
   };
   const writes = [];
-  ['regs', 'claims', 'tkb', 'changes', 'rade'].forEach((col) => {
+  ['regs', 'claims', 'tkb', 'changes', 'rade', 'pcgd', 'pcgdFb'].forEach((col) => {
     let token = '';
     do {
       const r = fsFetch(`${fsBase()}/${col}?pageSize=300${token ? '&pageToken=' + token : ''}`);
@@ -756,7 +759,7 @@ function menuChangeEmail() { fullAuth();
   if (!validTeacherEmail(oldE) || !validTeacherEmail(newE) || oldE === newE) return ui.alert('Email không hợp lệ.');
   const t = readTeachers().find((x) => x.email === newE);
   if (!t) return ui.alert(`Chưa có ${newE} trong tab GiaoVien. Sửa email trong tab GiaoVien trước rồi chạy lại.`);
-  if (ui.alert('Xác nhận', `Chuyển toàn bộ dữ liệu của ${t.name}\ntừ ${oldE}\nsang ${newE}?\n\n(ca coi thi đã đăng ký, thời khoá biểu, đổi giờ giảng, phân công ra đề & chấm thi)`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  if (ui.alert('Xác nhận', `Chuyển toàn bộ dữ liệu của ${t.name}\ntừ ${oldE}\nsang ${newE}?\n\n(ca coi thi đã đăng ký, thời khoá biểu, đổi giờ giảng, phân công ra đề & chấm thi, phân công giảng dạy)`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   const n = migrateEmail(oldE, newE);
   const r = syncUp();   // tạo tài khoản đăng nhập cho email mới, gỡ email cũ
   ui.alert(`Đã chuyển ${n} mục sang ${newE}.` + (r.acct.created ? `\nĐã tạo tài khoản đăng nhập mới (mật khẩu mặc định).` : '') +
@@ -1284,6 +1287,87 @@ function buildRadeMail(cfg, name, me, items, byEmail) {
   const text = `Kính gửi thầy/cô ${name},\n\nKhoa phân công thầy/cô (năm học ${cfg.namHoc}):\n\n` +
     items.map(({ row, roles }) => `- ${row.r.hocPhan} – ${row.r.lop || ''} (${RADE_HK[row.r.hk] || ''})${row.r.ngayThi ? ', thi ' + dmy(row.r.ngayThi) : ''}\n  Thầy/cô: ${roles.join(', ')}\n  Ra đề: ${plain(row.ras)} | GK1: ${plain(row.g1)} | GK2: ${plain(row.g2)}`).join('\n') +
     (cfg.webUrl ? `\n\nXem bảng phân công: ${cfg.webUrl}` : '') + '\n\nTrân trọng.';
+  return { subject, html, text };
+}
+
+// ---------------------------------------------------------------- Phân công giảng dạy
+/** Nút "Gửi mail báo GV" ở trang Phân công giảng dạy (tổ trưởng tổ đó / quản trị / thư ký). Không có lịch tự gửi.
+ *  kind 'dukien': bản dự kiến, kèm hạn góp ý; 'chinhthuc': bản chính thức. Mỗi GV (còn trong tab GiaoVien) có môn được một thư. */
+function pcgdNotifyReq(req) {
+  const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
+  if (!email) return { ok: false, error: 'auth' };
+  const teachers = readTeachers(), me = teachers.find((t) => t.email === email), to = Number(req.to) || 0;
+  if (!me || !(me.admin || me.mod || me.leadTo === to)) return { ok: false, error: 'forbidden' };
+  const d = fsQuery('pcgd', 'namHoc', cfg.namHoc).find((x) => Number(x.to) === to);
+  if (!d || !(d.rows || []).length) return { ok: false, error: 'Chưa có phân công để gửi' };
+  const kind = req.kind === 'chinhthuc' ? 'chinhthuc' : 'dukien';
+  const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
+  const per = {};
+  (d.rows || []).forEach((r) => { const e = String(r.gv || '').toLowerCase(); if (byEmail[e]) (per[e] = per[e] || []).push(r); });
+  let n = 0;
+  Object.keys(per).forEach((e) => {
+    const gv = (d.gvs || {})[e.replace(/\./g, '|')] || {};
+    const mail = buildPcgdMail(cfg, byEmail[e].name, per[e], gv, d, kind);
+    sendMail({ to: e, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: mail.subject, body: mail.text, htmlBody: mail.html });
+    n++;
+  });
+  return { ok: true, sent: n };
+}
+
+/** Hệ số lớp đông và tiết quy đổi: đúng công thức trong file "Kê khai giờ GV" của khoa. */
+function pcgdTiet(r) {
+  const n = Number(r.siSo) || 0, lt = Number(r.lt) || 0, th = Number(r.th) || 0, bt = Number(r.bt) || 0;
+  const a = lt ? (n > 80 ? 1.5 : n > 60 ? 1.3 : n > 40 ? 1.2 : 1) : 0, b = th ? (n > 60 ? 1.2 : n > 40 ? 1.1 : n > 20 ? 1 : 0.8) : 0;
+  const c = bt ? (n > 100 ? 1 : n > 80 ? 0.9 : n > 60 ? 0.8 : n > 40 ? 0.7 : 0.6) : 0;
+  return Math.round((lt * a + th * b + bt * c) * 100) / 100;
+}
+
+/** Thư phân công giảng dạy: cùng khung với mail nhắc lịch coi thi; bảng Học phần | Lớp | Sĩ số | LT/TH/BT | HK | Tiết QĐ. */
+function buildPcgdMail(cfg, name, rows, gv, d, kind) {
+  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+  const f = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace('.', ',');
+  const HK = { 1: 'HK I', 2: 'HK II' };
+  rows = rows.slice().sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9) || String(a.hp).localeCompare(String(b.hp), 'vi'));
+  const td = 'padding:9px 7px;border-top:1px solid #e3e7ee;vertical-align:top;font-size:15px;line-height:1.4;color:#18202c';
+  const tc = td + ';text-align:center';
+  const th = 'padding:9px 7px;font-size:13px;font-weight:700;color:#556070;background:#eef2f6;text-align:center';
+  const tiet = (r) => [r.lt ? r.lt + ' LT' : '', r.th ? r.th + ' TH' : '', r.bt ? r.bt + ' BT' : ''].filter(String).join(' · ');
+  const body = rows.map((r) => `<tr><td style="${td}"><b>${esc(r.hp)}</b></td><td style="${tc}">${esc(r.lop || '')}</td><td style="${tc}">${esc(r.siSo || '')}</td><td style="${tc}">${tiet(r)}</td><td style="${tc}">${HK[r.hk] || '?'}</td><td style="${tc}"><b>${f(pcgdTiet(r))}</b></td></tr>`).join('');
+  const gd = rows.reduce((a, r) => a + pcgdTiet(r), 0);
+  const num = (k, v) => Number(gv[k] == null ? v : gv[k]) || 0;
+  const mien = num('cvhtTiet', 0) + num('chucVu', 0) + num('thaiSan', 0) + num('conNho', 0) + num('khac', 0);
+  const U = gd + mien + num('nckh', 300) + num('ctk', 87), dm = num('dmNam', 587), diff = Math.round((U - dm) * 100) / 100;
+  const kq = diff < 0 ? `còn thiếu <b style="color:#b42318">${f(-diff)} tiết</b>` : diff > 200 ? `phụ trội 200, hợp đồng <b>${f(diff - 200)} tiết</b>` : diff > 0 ? `đủ, phụ trội <b>${f(diff)} tiết</b>` : 'đủ định mức';
+  const dk = kind === 'dukien';
+  const subject = dk ? `[Dự kiến] Phân công giảng dạy năm học ${cfg.namHoc}${d.han ? ' – góp ý trước ' + dmy(d.han) : ''}` : `[Chính thức] Phân công giảng dạy năm học ${cfg.namHoc}`;
+  const intro = dk ? `Tổ gửi thầy/cô <b>bản dự kiến</b> phân công giảng dạy năm học ${esc(cfg.namHoc)}. Thầy/cô vào web, mục <b>Phân công giảng dạy</b>, bấm <b>Đồng ý</b> hoặc ghi ý kiến${d.han ? ` <b style="color:#b42318">trước ngày ${dmy(d.han)}</b>` : ''}.`
+    : `Phân công giảng dạy năm học ${esc(cfg.namHoc)} của thầy/cô đã được <b>lưu chính thức</b>:`;
+  const button = cfg.webUrl ? `<tr><td align="center" style="padding:6px 0 18px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#168F89;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">${dk ? 'Xem và góp ý' : 'Xem phân công'}</a></td></tr>` : '';
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9"><tr><td align="center" style="padding:16px 10px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:#ffffff;border-radius:14px;overflow:hidden">
+    <tr><td style="background:#168F89;padding:18px 20px">
+      <div style="font-size:14px;color:#d7f0ed">Khoa Ngoại ngữ · Trường ĐH Đồng Nai</div>
+      <div style="font-size:24px;font-weight:700;color:#ffffff;margin-top:2px">Phân công giảng dạy${dk ? ' (dự kiến)' : ''}</div>
+    </td></tr>
+    <tr><td style="padding:20px">
+      <p style="font-size:18px;line-height:1.5;margin:0 0 12px;color:#18202c">Kính gửi thầy/cô <b>${esc(name)}</b>,</p>
+      <p style="font-size:18px;line-height:1.5;margin:0 0 16px;color:#18202c">${intro}</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d9dfe8;border-left:6px solid #168F89;border-radius:10px;border-collapse:separate;overflow:hidden;margin-bottom:12px">
+        <tr><th style="${th};text-align:left">Học phần</th><th style="${th}">Lớp</th><th style="${th}">Sĩ số</th><th style="${th}">Số tiết</th><th style="${th}">HK</th><th style="${th}">Tiết quy đổi</th></tr>${body}
+        <tr><td colspan="5" style="${td};text-align:right"><b>Cộng giảng dạy</b></td><td style="${tc}"><b>${f(gd)}</b></td></tr>
+      </table>
+      <p style="font-size:16px;line-height:1.6;margin:0 0 16px;color:#18202c">Miễn giảm ${f(mien)} · NCKH ${f(num('nckh', 300))} · Công tác khác ${f(num('ctk', 87))}<br>Tổng <b>${f(U)}</b> / định mức năm ${f(dm)}: ${kq}.</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${button}</table>
+      <p style="font-size:15px;line-height:1.5;margin:0;color:#556070">Sĩ số là tạm tính; cuối năm thầy/cô đối chiếu lại trên hệ thống của trường. Thư này gửi tự động, vui lòng không trả lời.</p>
+    </td></tr>
+  </table>
+  <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai')}</div>
+</td></tr></table></body></html>`;
+  const text = `Kính gửi thầy/cô ${name},\n\n` + (dk ? `Bản dự kiến phân công giảng dạy năm học ${cfg.namHoc}${d.han ? ` (góp ý trước ${dmy(d.han)})` : ''}:` : `Phân công giảng dạy chính thức năm học ${cfg.namHoc}:`) + '\n\n' +
+    rows.map((r) => `- ${r.hp} – ${r.lop || ''} – ${r.siSo || ''} SV – ${tiet(r)} – ${HK[r.hk] || '?'}: ${f(pcgdTiet(r))} tiết`).join('\n') +
+    `\n\nCộng giảng dạy: ${f(gd)}. Tổng ${f(U)} / định mức ${f(dm)}.` + (cfg.webUrl ? `\n\nXem${dk ? ' và góp ý' : ''}: ${cfg.webUrl}` : '') + '\n\nTrân trọng.';
   return { subject, html, text };
 }
 

@@ -171,6 +171,43 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------------------------------------------------------------- Phân công giảng dạy (mỗi tổ một bảng / năm học)
+    // Quản trị / thư ký xem cả 3 tổ; tổ trưởng và GV chỉ xem tổ mình (GV cùng tổ thấy của nhau). Chỉ tổ trưởng tổ đó / quản trị / thư ký sửa.
+    function myTo() { return teacher().get('to', 0); }
+    function seeTo(n) { return isAdmin() || isMod() || leadTo() == n || myTo() == n; }
+    function pcgdOk(x, d) {
+      return d.keys().hasOnly(['namHoc', 'to', 'rows', 'gvs', 'state', 'han', 'vong', 'sentAt', 'doneAt', 'by', 'at'])
+        && d.to is int && canEditTo(d.to) && d.namHoc is string && x == d.namHoc + '_t' + string(d.to)
+        && d.rows is list && d.rows.size() <= 800 && d.gvs is map && d.state in ['soan', 'dukien', 'chinhthuc']
+        && (!('vong' in d) || d.vong is int) && shortStr(d, 'han')
+        && d.by == me() && d.at == request.time;
+    }
+    match /pcgd/{x} {
+      allow read: if isTeacher() && seeTo(resource.data.to);
+      allow create: if isManager() && pcgdOk(x, request.resource.data);
+      allow update: if isManager() && canEditTo(resource.data.to) && pcgdOk(x, request.resource.data);
+      allow delete: if false;
+    }
+    // Ý kiến của GV về bản dự kiến: mỗi GV một doc, chỉ ghi của mình, đúng tổ mình
+    match /pcgdFb/{x} {
+      allow read: if isTeacher() && seeTo(resource.data.to);
+      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'name', 'vong', 'ok', 'note', 'at'])
+        && request.resource.data.email == me() && request.resource.data.to is int && request.resource.data.to == myTo()
+        && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_' + me()
+        && request.resource.data.ok is bool && request.resource.data.vong is int
+        && request.resource.data.note is string && request.resource.data.note.size() <= 1000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
+    // Chương trình đào tạo theo khoá – ngành (gợi ý học phần, số tiết khi phân công)
+    match /ctdt/{k} {
+      allow read: if isTeacher();
+      allow write: if isManager() && request.resource.data.keys().hasOnly(['khoa', 'nganh', 'mon', 'by', 'at'])
+        && request.resource.data.mon is list && request.resource.data.mon.size() <= 200
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+    }
+
     match /regs/{r} {
       allow read: if isTeacher();
       allow create, update, delete: if false;

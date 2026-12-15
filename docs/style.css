@@ -1000,3 +1000,36 @@ button.link,button.ghost{background:transparent}
 .rd-one{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.rd-one label{font-weight:700;display:block;margin-bottom:6px}#rdOneBox{margin:16px 0 0;border:2px solid var(--p)}
 .rd-note div{margin-top:2px;color:var(--ink-2)}.rd-ph{margin-bottom:4px;color:var(--ink-2)}
 .rd-ext{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--warn-bg,#fff6e0);line-height:1.5}
+
+/* ---------------- Phân công giảng dạy */
+.pc-row{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}.pc-row .grow,.pc-bar .grow{flex:1}
+.pc-top{margin-bottom:16px}
+.pc-bar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line-2);line-height:1.5}
+.pc-bar label{display:flex;align-items:center;gap:8px;font-weight:600}.pc-bar input[type=date]{width:auto}
+.rd-add{margin-bottom:16px}.rd-add-h{display:flex;align-items:center;justify-content:space-between;gap:10px}.rd-add-h h3{margin:0;font-size:1.15rem}
+.warn-t{color:var(--warn,#b54708)}
+.pc-gv{margin-bottom:16px}.pc-gv.pc-me,.pc-sum tr.pc-me td{background:var(--p-lt)}
+.pc-pad{padding:4px 18px 16px}
+.pc-name{font-weight:700;text-align:left;font-size:1rem}
+.pc-note{white-space:normal;max-width:260px;margin-top:4px}
+.pc-sum td.c,.pc-t td.c{text-align:center}
+.pc-t.is-ed td{padding:6px 6px}
+.pc-in{min-height:40px;padding:6px 8px}
+.w4{width:4.6em}.w5{width:5.6em}.w8{width:8em}.w9{width:9.5em}.w12{width:12em}.w14{width:15em}
+.pc-dm{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:14px}
+.pc-dm label,.pc-add-g label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;font-weight:600;color:var(--ink-2)}
+.pc-dmv{margin-top:10px;line-height:1.6}
+.pc-add{border:1px dashed var(--line);border-radius:12px;padding:14px;margin:6px 0 4px;background:var(--soft)}
+.pc-add-g{display:flex;flex-wrap:wrap;gap:10px 12px;margin:10px 0}
+.pc-add .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pc-fb{margin-bottom:16px;line-height:1.6;border-left:6px solid var(--p,#168F89)}
+.pc-fb .row{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.pc-fb textarea{width:100%;margin-top:8px}
+@media(max-width:720px){
+  .pc-sum thead,.pc-t:not(.is-ed) thead{display:none}
+  .pc-sum tr,.pc-t:not(.is-ed) tr{display:block;padding:10px 14px;border-bottom:1px solid var(--line-2)}
+  .pc-sum td,.pc-t:not(.is-ed) td{display:inline-block;border:0;padding:3px 10px 3px 0;white-space:normal}
+  .pc-sum td[data-l]::before,.pc-t:not(.is-ed) td[data-l]::before{content:attr(data-l) ": ";color:var(--ink-3);font-size:.85rem}
+}
+.qp-head{background:var(--p-lt)}.qp-name{font-size:1.15rem;font-weight:700;color:var(--p-hv)}
+.qp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.qp-chips button{min-height:40px;padding:4px 12px;border-radius:999px;font-size:.95rem}.qp-chips button.on{background:var(--p,#1a7f6e);color:#fff;border-color:transparent}
+.qr-past{opacity:.6}

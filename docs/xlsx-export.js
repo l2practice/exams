@@ -2,7 +2,7 @@
 // 1) Bảng phân công cán bộ coi thi (mẫu "HỆ SP KÌ 1 PhanCongCoiThi"); 2) Bảng ghi nhận thay đổi giờ giảng.
 const CDN = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js";
 let loading = null;
-const loadExcelJS = () => (window.ExcelJS ? Promise.resolve(window.ExcelJS) : (loading ||= new Promise((ok, fail) => {
+export const loadExcelJS = () => (window.ExcelJS ? Promise.resolve(window.ExcelJS) : (loading ||= new Promise((ok, fail) => {
   const s = document.createElement("script"); s.src = CDN; s.onload = () => ok(window.ExcelJS); s.onerror = () => { loading = null; fail(new Error("cdn")); };
   document.head.appendChild(s);
 })));
@@ -120,4 +120,98 @@ export async function exportChangesXlsx({ namHoc, rows, scope }) {
   ws.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: 14 } };
   ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "2:2" };
   await save(wb, `thay-doi-gio-giang-${namHoc || ""}.xlsx`);
+}
+
+/**
+ * Phân công giảng dạy năm học, đúng mẫu "Kê khai giờ GV" của khoa: mỗi GV một sheet (cột A–AA, công thức hệ số lớp đông,
+ * tiết quy đổi, tổng, hợp đồng / phụ trội như file gốc) + sheet "TỔNG HỢP" của cả tổ.
+ * people: [{ name, rows, m (định mức, miễn giảm), gd, mien, U, diff, phuTroi, hopDong, thieu }]
+ */
+export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) {
+  const ExcelJS = await loadExcelJS();
+  const wb = new ExcelJS.Workbook();
+  const tnr = (o = {}) => ({ name: "Times New Roman", size: 11, ...o });
+  const C = { horizontal: "center", vertical: "middle", wrapText: true };
+  const W = [6.3, 24, 15.8, 11, 7.5, 6.3, 6.2, 6.5, 7.3, 5.8, 5.7, 7.5, 7, 7.7, 9, 6.5, 7, 6.5, 7, 8, 9.5, 6, 6.5, 8, 8, 7, 7];
+  const used = new Set();
+  const sheetName = (n) => { let b = n.split(" ").slice(-2).join(" ").toUpperCase().replace(/[\\/?*\[\]:]/g, "").slice(0, 28) || "GV", k = b, i = 2; while (used.has(k)) k = `${b} ${i++}`; used.add(k); return k; };
+  const sum = wb.addWorksheet("TỔNG HỢP", { views: [{ state: "frozen", ySplit: 4 }] });
+  const hk = (h) => (Number(h) === 1 ? "HK1" : Number(h) === 2 ? "HK2" : "");
+  const refs = [];
+  for (const p of people) {
+    const ws = wb.addWorksheet(sheetName(p.name), { views: [{ showGridLines: false }] });
+    ws.columns = W.map((width) => ({ width }));
+    const put = (r, c, v, o = {}) => Object.assign(ws.getCell(r, c), { value: v, font: tnr(o.font), alignment: o.al || { vertical: "middle", wrapText: true }, ...(o.border === false ? {} : { border: BOX }) });
+    ws.mergeCells(1, 1, 1, 5); ws.mergeCells(2, 1, 2, 5); ws.mergeCells(1, 6, 2, 27);
+    put(1, 1, "TRƯỜNG ĐẠI HỌC ĐỒNG NAI", { font: { bold: true }, al: C, border: false });
+    put(2, 1, (toName || "").toUpperCase() + " - KHOA NGOẠI NGỮ", { font: { bold: true }, al: C, border: false });
+    put(1, 6, `KẾ HOẠCH NĂM HỌC ${namHoc || ""}${state === "chinhthuc" ? "" : " (DỰ KIẾN)"}`, { font: { bold: true, size: 14 }, al: C, border: false });
+    put(4, 2, `Họ và tên GV: ${String(p.name).toUpperCase()}`, { font: { bold: true }, border: false, al: { vertical: "middle" } });
+    put(4, 8, `Học vị: ${(p.m.hocVi || "").toUpperCase()}`, { border: false, al: { vertical: "middle" } });
+    put(4, 18, `Chức danh: ${(p.m.chucDanh || "").toUpperCase()}`, { border: false, al: { vertical: "middle" } });
+    const H = [[6, 1, 8, 1, "STT"], [6, 2, 8, 2, "Nhiệm vụ được giao\n(giảng dạy, chức vụ và công tác khác)"], [6, 3, 7, 4, "Lớp, Khóa\n(Tên lớp + Hệ đào tạo + Khóa)"], [6, 5, 8, 5, "Sĩ số SV"],
+      [6, 6, 6, 8, "Số tiết"], [6, 9, 6, 11, "Hệ số lớp đông"], [6, 12, 6, 21, "Số tiết thực hiện"], [6, 22, 6, 23, "Số tiết định mức"], [6, 24, 6, 25, "Số tiết cuối năm"], [6, 26, 7, 27, "Thời gian thực hiện"],
+      [7, 6, 8, 6, "LT"], [7, 7, 8, 7, "TH/TN"], [7, 8, 8, 8, "BT,TL"], [7, 9, 8, 9, "LT"], [7, 10, 8, 10, "TH\n/TN"], [7, 11, 8, 11, "BT\n/TL"], [7, 12, 7, 14, "Giảng dạy"], [7, 15, 7, 18, "Miễn giảm"],
+      [7, 19, 8, 19, "Nghiên\ncứu\nKH"], [7, 20, 8, 20, "Công tác khác"], [7, 21, 8, 21, "Tổng\nSố tiết\nTH"], [7, 22, 8, 22, "Giảng\ndạy"], [7, 23, 8, 23, "Năm\nhọc"], [7, 24, 8, 24, "Hợp\nđồng"], [7, 25, 8, 25, "Phụ\ntrội"],
+      [8, 3, 8, 3, "Tên lớp"], [8, 4, 8, 4, "Hệ đào tạo"], [8, 12, 8, 12, "CQ"], [8, 13, 8, 13, "VLVH"], [8, 14, 8, 14, "BD, NH"], [8, 15, 8, 15, "Chức\nvụ/kiêm nhiệm"], [8, 16, 8, 16, "Thai\nsản"], [8, 17, 8, 17, "Con\nNhỏ"], [8, 18, 8, 18, "Khác"], [8, 26, 8, 26, "Từ ngày"], [8, 27, 8, 27, "đến ngày"]];
+    for (const [r1, c1, r2, c2, t] of H) { if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2); put(r1, c1, t, { font: { bold: true }, al: C }); }
+    for (let r = 6; r <= 8; r++) for (let c = 1; c <= 27; c++) ws.getCell(r, c).border = BOX;
+    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12\n(6*9+7*10+8*11)", "13", "14", "15", "16", "17", "18", "19", "20", "21\n(tổng 12 đến 20)", "22", "23", "24\n(21-23-25)", "25\n(21-23<=200)", "26", "27"]
+      .forEach((t, i) => put(9, i + 1, /^\d+$/.test(t) ? Number(t) : t, { font: { italic: true, size: 9 }, al: C }));
+    ws.getRow(6).height = 30; ws.getRow(7).height = 30; ws.getRow(8).height = 45; ws.getRow(9).height = 30;
+    let r = 10;
+    const rows = [...p.rows].sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9));
+    rows.forEach((x, i) => {
+      for (let c = 1; c <= 27; c++) put(r, c, null, { al: c === 2 ? { vertical: "middle", wrapText: true } : C });
+      ws.getCell(r, 1).value = i + 1; ws.getCell(r, 2).value = x.hp; ws.getCell(r, 3).value = x.lop; ws.getCell(r, 4).value = "Chính quy"; ws.getCell(r, 5).value = Number(x.siSo) || null;
+      ws.getCell(r, 6).value = Number(x.lt) || null; ws.getCell(r, 7).value = Number(x.th) || null; ws.getCell(r, 8).value = Number(x.bt) || null;
+      ws.getCell(r, 9).value = { formula: `IF(F${r}>0,IF(E${r}>80,1.5,IF(E${r}>60,1.3,IF(E${r}>40,1.2,1))),0)` };
+      ws.getCell(r, 10).value = { formula: `IF(G${r}>0,IF(E${r}>60,1.2,IF(E${r}>40,1.1,IF(E${r}>20,1,0.8))),0)` };
+      ws.getCell(r, 11).value = { formula: `IF(H${r}>0,IF(E${r}>100,1,IF(E${r}>80,0.9,IF(E${r}>60,0.8,IF(E${r}>40,0.7,0.6)))),0)` };
+      ws.getCell(r, 12).value = { formula: `ROUND(IF(D${r}="Chính quy",F${r}*I${r}+G${r}*J${r}+H${r}*K${r},0),2)` };
+      ws.getCell(r, 26).value = hk(x.hk);
+      r++;
+    });
+    const extra = (label, col, v, lop = "") => { for (let c = 1; c <= 27; c++) put(r, c, null, { al: c === 2 ? { vertical: "middle", wrapText: true } : C }); ws.getCell(r, 1).value = r - 9; ws.getCell(r, 2).value = label; if (lop) ws.getCell(r, 3).value = lop; ws.getCell(r, col).value = Number(v) || null; r++; };
+    const m = p.m;
+    if (Number(m.cvhtTiet)) extra("CVHT", 15, m.cvhtTiet, m.cvht);
+    if (Number(m.chucVu)) extra("Chức vụ / kiêm nhiệm", 15, m.chucVu);
+    if (Number(m.thaiSan)) extra("Thai sản", 16, m.thaiSan);
+    if (Number(m.conNho)) extra("Con nhỏ", 17, m.conNho);
+    if (Number(m.khac)) extra(m.khacNote || "Khác", 18, m.khac);
+    extra("NCKH", 19, m.nckh);
+    extra("Công tác khác", 20, m.ctk);
+    const T = r, last = r - 1;
+    ws.mergeCells(T, 1, T, 10);
+    for (let c = 1; c <= 27; c++) put(T, c, null, { font: { bold: true }, al: C });
+    ws.getCell(T, 1).value = "TỔNG CỘNG";
+    for (let c = 12; c <= 20; c++) { const L = ws.getColumn(c).letter; ws.getCell(T, c).value = { formula: `SUM(${L}10:${L}${last})` }; }
+    ws.getCell(T, 21).value = { formula: `ROUND(SUM(L${T}:T${T}),2)` };
+    ws.getCell(T, 22).value = Number(m.dmGd) || 0; ws.getCell(T, 23).value = Number(m.dmNam) || 0;
+    ws.getCell(T, 25).value = { formula: `IF((U${T}-W${T})>200,200,U${T}-W${T})` };
+    ws.getCell(T, 24).value = { formula: `IF((U${T}-W${T})>200,(U${T}-W${T})-Y${T},0)` };
+    ws.mergeCells(T + 2, 16, T + 2, 27); ws.mergeCells(T + 3, 3, T + 3, 11); ws.mergeCells(T + 3, 16, T + 3, 27);
+    put(T + 2, 16, "Đồng Nai, ngày ......... tháng ....... năm ..............", { font: { italic: true }, al: C, border: false });
+    put(T + 3, 3, "TRƯỞNG BỘ MÔN", { font: { bold: true }, al: C, border: false });
+    put(T + 3, 16, "Người kê khai", { font: { bold: true }, al: C, border: false });
+    ws.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } };
+    refs.push([p, `'${ws.name}'!`, T]);
+  }
+  // Sheet tổng hợp: mỗi GV một dòng, lấy số từ dòng TỔNG CỘNG của sheet GV (sửa sheet GV thì tổng hợp tự đổi)
+  const SW = [6, 28, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11];
+  sum.columns = SW.map((width) => ({ width }));
+  sum.mergeCells(1, 1, 1, SW.length); sum.mergeCells(2, 1, 2, SW.length);
+  Object.assign(sum.getCell(1, 1), { value: `TỔNG HỢP PHÂN CÔNG GIẢNG DẠY NĂM HỌC ${namHoc || ""}${state === "chinhthuc" ? "" : " (DỰ KIẾN)"}`, font: tnr({ bold: true, size: 14 }), alignment: C });
+  Object.assign(sum.getCell(2, 1), { value: (toName || "").toUpperCase() + " - KHOA NGOẠI NGỮ", font: tnr({ bold: true }), alignment: C });
+  ["STT", "Họ và tên GV", "Giảng dạy (CQ)", "Miễn giảm", "NCKH", "Công tác khác", "Tổng", "Định mức giảng dạy", "Định mức năm", "Còn thiếu", "Phụ trội", "Hợp đồng"]
+    .forEach((t, i) => Object.assign(sum.getCell(4, i + 1), { value: t, font: tnr({ bold: true }), alignment: C, border: BOX, fill: fill("FFE7F1EF") }));
+  sum.getRow(4).height = 36;
+  refs.forEach(([p, s, T], i) => {
+    const r = 5 + i, f = (x) => ({ formula: x });
+    [i + 1, p.name, f(`${s}L${T}`), f(`${s}O${T}+${s}P${T}+${s}Q${T}+${s}R${T}`), f(`${s}S${T}`), f(`${s}T${T}`), f(`${s}U${T}`), f(`${s}V${T}`), f(`${s}W${T}`),
+      f(`IF(${s}U${T}<${s}W${T},ROUND(${s}W${T}-${s}U${T},2),0)`), f(`IF(${s}Y${T}>0,${s}Y${T},0)`), f(`${s}X${T}`)]
+      .forEach((v, j) => Object.assign(sum.getCell(r, j + 1), { value: v, font: tnr({ bold: j === 1 }), alignment: j === 1 ? { vertical: "middle" } : C, border: BOX }));
+  });
+  sum.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  await save(wb, `phan-cong-giang-day-${toChip || ""}-${namHoc || ""}.xlsx`);
 }
