@@ -187,7 +187,7 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
     ws.getCell(T, 1).value = "TỔNG CỘNG";
     for (let c = 12; c <= 20; c++) { const L = ws.getColumn(c).letter; ws.getCell(T, c).value = { formula: `SUM(${L}10:${L}${last})` }; }
     ws.getCell(T, 21).value = { formula: `ROUND(SUM(L${T}:T${T}),2)` };
-    ws.getCell(T, 22).value = Number(m.dmGd) || 0; ws.getCell(T, 23).value = Number(m.dmNam) || 0;
+    ws.getCell(T, 22).value = Number(m.dmGd) || 0; ws.getCell(T, 23).value = { formula: `V${T}+S${T}+T${T}` };   // định mức năm = GD định mức + NCKH + CT khác
     ws.getCell(T, 25).value = { formula: `IF((U${T}-W${T})>200,200,U${T}-W${T})` };
     ws.getCell(T, 24).value = { formula: `IF((U${T}-W${T})>200,(U${T}-W${T})-Y${T},0)` };
     ws.mergeCells(T + 2, 16, T + 2, 27); ws.mergeCells(T + 3, 3, T + 3, 11); ws.mergeCells(T + 3, 16, T + 3, 27);
@@ -198,19 +198,20 @@ export async function exportPcgdXlsx({ namHoc, toName, toChip, people, state }) 
     refs.push([p, `'${ws.name}'!`, T]);
   }
   // Sheet tổng hợp: mỗi GV một dòng, lấy số từ dòng TỔNG CỘNG của sheet GV (sửa sheet GV thì tổng hợp tự đổi)
-  const SW = [6, 28, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11];
+  const SW = [5, 28, 10, 11, 8, 8, 8, 9, 9, 10, 9, 9, 30];
   sum.columns = SW.map((width) => ({ width }));
   sum.mergeCells(1, 1, 1, SW.length); sum.mergeCells(2, 1, 2, SW.length);
   Object.assign(sum.getCell(1, 1), { value: `TỔNG HỢP PHÂN CÔNG GIẢNG DẠY NĂM HỌC ${namHoc || ""}${state === "chinhthuc" ? "" : " (DỰ KIẾN)"}`, font: tnr({ bold: true, size: 14 }), alignment: C });
   Object.assign(sum.getCell(2, 1), { value: (toName || "").toUpperCase() + " - KHOA NGOẠI NGỮ", font: tnr({ bold: true }), alignment: C });
-  ["STT", "Họ và tên GV", "Giảng dạy (CQ)", "Miễn giảm", "NCKH", "Công tác khác", "Tổng", "Định mức giảng dạy", "Định mức năm", "Còn thiếu", "Phụ trội", "Hợp đồng"]
-    .forEach((t, i) => Object.assign(sum.getCell(4, i + 1), { value: t, font: tnr({ bold: true }), alignment: C, border: BOX, fill: fill("FFE7F1EF") }));
+  const HD = ["TT", "Giảng viên", "Tổng GD", "Kiêm nhiệm\n(CVHT)", "Thai sản", "Con nhỏ", "NCKH", "Công tác\nkhác", "Tiết GD\nđịnh mức", "Tổng\nthực hiện", "Phụ trội", "Hợp đồng", "Ghi chú\n(thời gian HK)"];
+  HD.forEach((t, i) => Object.assign(sum.getCell(4, i + 1), { value: t, font: tnr({ bold: true }), alignment: C, border: BOX, fill: fill("FFE7F1EF") }));
   sum.getRow(4).height = 36;
   refs.forEach(([p, s, T], i) => {
     const r = 5 + i, f = (x) => ({ formula: x });
-    [i + 1, p.name, f(`${s}L${T}`), f(`${s}O${T}+${s}P${T}+${s}Q${T}+${s}R${T}`), f(`${s}S${T}`), f(`${s}T${T}`), f(`${s}U${T}`), f(`${s}V${T}`), f(`${s}W${T}`),
-      f(`IF(${s}U${T}<${s}W${T},ROUND(${s}W${T}-${s}U${T},2),0)`), f(`IF(${s}Y${T}>0,${s}Y${T},0)`), f(`${s}X${T}`)]
-      .forEach((v, j) => Object.assign(sum.getCell(r, j + 1), { value: v, font: tnr({ bold: j === 1 }), alignment: j === 1 ? { vertical: "middle" } : C, border: BOX }));
+    // Phụ trội = Y (âm = còn thiếu so với định mức năm, tô đỏ)
+    [i + 1, p.name, f(`${s}L${T}`), f(`${s}O${T}+${s}R${T}`), f(`${s}P${T}`), f(`${s}Q${T}`), f(`${s}S${T}`), f(`${s}T${T}`), f(`${s}V${T}`), f(`${s}U${T}`), f(`${s}Y${T}`), f(`${s}X${T}`), p.note || ""]
+      .forEach((v, j) => Object.assign(sum.getCell(r, j + 1), { value: v, font: tnr({ bold: j === 1 }), alignment: j === 1 || j === 12 ? { vertical: "middle", wrapText: true } : C, border: BOX, ...(j === 10 ? { numFmt: '0.##;[Red]-0.##' } : {}) }));
+    sum.getCell(r, 3).note = `HK I: ${p.gd1} · HK II: ${p.gd2}`;
   });
   sum.pageSetup = { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   await save(wb, `phan-cong-giang-day-${toChip || ""}-${namHoc || ""}.xlsx`);

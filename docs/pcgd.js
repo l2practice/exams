@@ -150,12 +150,12 @@ function sumHtml(d, ed) {
   const fbCol = d.state !== "soan";
   const rows = all.map(([e, s], i) => {
     const m = s.m, nm = `<td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>`;
-    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" title="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b><div class="pc-hk">I: ${fmt(s.gd1)} · II: ${fmt(s.gd2)}${s.gd0 ? ` · ?: ${fmt(s.gd0)}` : ""}</div></td>`;
+    const gdCell = `<td class="c pc-tip" data-l="Tổng GD" title="HK I: ${fmt(s.gd1)} tiết · HK II: ${fmt(s.gd2)} tiết${s.gd0 ? ` · chưa rõ HK: ${fmt(s.gd0)}` : ""}"><b>${fmt(s.gd)}</b></td>`;
     if (s.ext) return `<tr>${nm}${gdCell}${`<td class="c">${dash}</td>`.repeat(9)}<td><span class="pill">GV ngoài khoa</span></td>${fbCol ? "<td></td>" : ""}</tr>`;
     const kTip = [num(m.cvhtTiet) ? `CVHT${m.cvht ? " " + m.cvht : ""}: ${fmt(m.cvhtTiet)}` : "", num(m.chucVu) ? `Chức vụ: ${fmt(m.chucVu)}` : "", num(m.khac) ? `${m.khacNote || "Khác"}: ${fmt(m.khac)}` : ""].filter(Boolean).join(" · ");
     const pt = s.thieu ? `<span class="pill bad" title="Còn thiếu ${fmt(s.thieu)} tiết so với định mức năm ${fmt(m.dmNam)}">−${fmt(s.thieu)}</span>` : s.phuTroi ? `<b>${fmt(s.phuTroi)}</b>` : "0";
     return `<tr class="${e === S.me.email ? "pc-me" : ""}">${nm}${gdCell}
-      <td class="c" data-l="Kiêm nhiệm" title="${esc(kTip || "Sửa ở Chi tiết từng GV")}">${s.kiem ? fmt(s.kiem) : "0"}${m.cvht ? `<div class="pc-hk">CVHT ${esc(m.cvht)}</div>` : ""}</td>
+      <td class="c" data-l="Kiêm nhiệm" title="${esc(kTip || "Số tiết CVHT")}">${ce(e, "cvhtTiet", num(m.cvhtTiet))}${m.cvht ? `<div class="pc-hk">CVHT ${esc(m.cvht)}</div>` : ""}${num(m.chucVu) + num(m.khac) ? `<div class="pc-hk">+ chức vụ/khác ${fmt(r2(num(m.chucVu) + num(m.khac)))}</div>` : ""}</td>
       <td class="c" data-l="Thai sản">${ce(e, "thaiSan", num(m.thaiSan))}</td><td class="c" data-l="Con nhỏ">${ce(e, "conNho", num(m.conNho))}</td>
       <td class="c" data-l="NCKH">${ce(e, "nckh", m.nckh)}</td><td class="c" data-l="Công tác khác">${ce(e, "ctk", m.ctk)}</td><td class="c" data-l="Tiết GD định mức">${ce(e, "dmGd", m.dmGd)}</td>
       <td class="c" data-l="Tổng thực hiện" title="Định mức năm ${fmt(m.dmNam)} = ${fmt(m.dmGd)} + ${fmt(m.nckh)} + ${fmt(m.ctk)}"><b>${fmt(s.U)}</b></td>
@@ -566,7 +566,7 @@ export function pcgdClick(e) {
   if (t.id === "pcXlsx") {
     const ppl = peopleOf(d).filter((x) => !String(x).startsWith("ext:") && sumOf(d, x).rows.length);   // GV khoa khác kê khai ở khoa họ
     if (!ppl.length) { toast("Chưa có phân công để xuất."); return true; }
-    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => ({ email: x, name: nameOf(x), ...sumOf(d, x), tietOf, coefOf })), state: d.state })
+    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => { const n = noteOf(to, x) || {}, hk = (u, v, l) => (u || v ? `${l}: ${dmy(u) || "…"} – ${dmy(v) || "…"}` : ""); return { email: x, name: nameOf(x), ...sumOf(d, x), tietOf, coefOf, note: [hk(n.hk1Tu, n.hk1Den, "HK I"), hk(n.hk2Tu, n.hk2Den, "HK II"), n.note || ""].filter(Boolean).join("\n") }; }), state: d.state })
       .catch((er) => toast("Chưa xuất được: " + er.message));
     return true;
   }
