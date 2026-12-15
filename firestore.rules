@@ -200,6 +200,16 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
+    // Ghi chú của GV trong phân công giảng dạy: thời gian thực hiện HK I, HK II (GV tự điền phần của mình)
+    match /pcgdNote/{x} {
+      allow read: if isTeacher() && seeTo(resource.data.to);
+      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'hk1Tu', 'hk1Den', 'hk2Tu', 'hk2Den', 'note', 'at'])
+        && request.resource.data.email == me() && request.resource.data.to is int && request.resource.data.to == myTo()
+        && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_' + me()
+        && shortStr(request.resource.data, 'hk1Tu') && shortStr(request.resource.data, 'hk1Den') && shortStr(request.resource.data, 'hk2Tu') && shortStr(request.resource.data, 'hk2Den') && shortStr(request.resource.data, 'note')
+        && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
     // Chương trình đào tạo theo khoá – ngành (gợi ý học phần, số tiết khi phân công)
     match /ctdt/{k} {
       allow read: if isTeacher();

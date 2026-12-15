@@ -1083,3 +1083,8 @@ table.xl td.l .xl-in{min-width:190px}
 .pc-sum .pc-cell{width:76px;min-height:40px;border:1.5px solid var(--line);border-radius:8px;text-align:center;font:inherit;padding:4px 6px;background:#fff;-moz-appearance:textfield}
 .pc-sum .pc-cell::-webkit-inner-spin-button,.pc-sum .pc-cell::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .pc-sum .pc-cell:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px var(--p-ring)}
+.pc-sum .pc-hk{font-size:.75rem;color:var(--ink-3);font-weight:500;white-space:nowrap}
+.pc-sum th .pc-sort{line-height:1.25;text-align:center}
+.pc-sum td.pc-note-c{white-space:nowrap;line-height:1.5}
+.pc-tip{cursor:help}
+.pc-time .pc-dm{margin-top:10px}

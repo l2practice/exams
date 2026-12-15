@@ -729,7 +729,7 @@ function migrateEmail(oldE, newE) {
     return v;
   };
   const writes = [];
-  ['regs', 'claims', 'tkb', 'changes', 'rade', 'pcgd', 'pcgdFb'].forEach((col) => {
+  ['regs', 'claims', 'tkb', 'changes', 'rade', 'pcgd', 'pcgdFb', 'pcgdNote'].forEach((col) => {
     let token = '';
     do {
       const r = fsFetch(`${fsBase()}/${col}?pageSize=300${token ? '&pageToken=' + token : ''}`);
@@ -1336,7 +1336,7 @@ function buildPcgdMail(cfg, name, rows, gv, d, kind) {
   const gd = rows.reduce((a, r) => a + pcgdTiet(r), 0);
   const num = (k, v) => Number(gv[k] == null ? v : gv[k]) || 0;
   const mien = num('cvhtTiet', 0) + num('chucVu', 0) + num('thaiSan', 0) + num('conNho', 0) + num('khac', 0);
-  const U = gd + mien + num('nckh', 300) + num('ctk', 87), dm = num('dmNam', 587), diff = Math.round((U - dm) * 100) / 100;
+  const U = gd + mien + num('nckh', 300) + num('ctk', 87), dm = num('dmGd', 200) + num('nckh', 300) + num('ctk', 87), diff = Math.round((U - dm) * 100) / 100;
   const kq = diff < 0 ? `còn thiếu <b style="color:#b42318">${f(-diff)} tiết</b>` : diff > 200 ? `phụ trội 200, hợp đồng <b>${f(diff - 200)} tiết</b>` : diff > 0 ? `đủ, phụ trội <b>${f(diff)} tiết</b>` : 'đủ định mức';
   const dk = kind === 'dukien';
   const subject = dk ? `[Dự kiến] Phân công giảng dạy năm học ${cfg.namHoc}${d.han ? ' – góp ý trước ' + dmy(d.han) : ''}` : `[Chính thức] Phân công giảng dạy năm học ${cfg.namHoc}`;
