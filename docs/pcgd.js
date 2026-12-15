@@ -189,11 +189,20 @@ function gvCard(d, e, ed) {
       <span>Định mức giảng dạy: ${ed ? gi("dmGd") : `<b>${fmt(m.dmGd)}</b>`}</span><span>Định mức năm: ${ed ? gi("dmNam") : `<b>${fmt(m.dmNam)}</b>`}</span><span>${kq}</span>
       ${s.gdThieu && s.rows.length ? `<span class="warn-t">Giảng dạy ${fmt(s.gd)} chưa đủ định mức giảng dạy ${fmt(m.dmGd)}</span>` : ""}</div>`;
   const add = ed && adding === e ? addRowHtml(e) : ed ? `<button class="mini" data-pcadd="${esc(e)}">+ Thêm môn</button>` : "";
+  // Điện thoại (chỉ xem): mỗi môn một thẻ nhỏ thay cho bảng rộng
+  const tiets = (r) => [r.lt ? `${r.lt} LT` : "", r.th ? `${r.th} TH` : "", r.bt ? `${r.bt} BT` : ""].filter(Boolean).join(" · ");
+  const hsTxt = (r) => { const c = coefOf(r); return [c.lt && c.lt !== 1 ? `LT ×${hs(c.lt)}` : "", c.th && c.th !== 1 ? `TH ×${hs(c.th)}` : "", c.bt && c.bt !== 1 ? `BT ×${hs(c.bt)}` : ""].filter(Boolean).join(", "); };
+  const mob = ed ? "" : `<div class="xl-mob">${rs.map((r, i) => { const dk = dups[dupKey(r)], others = dk ? dk.filter((x) => x.id !== r.id) : [];
+      return `<div class="xm ${others.length ? "dup" : ""}"><div class="xm-top"><span class="xm-n">${i + 1}</span><b class="xm-hp">${esc(r.hp)}</b><span class="xm-t">${fmt(tietOf(r))}<small> tiết</small></span></div>
+        <div class="xm-sub">${esc(r.lop)}${r.siSo ? ` · ${esc(r.siSo)} SV` : ""} · ${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">chưa rõ HK</span>`}</div>
+        <div class="xm-sub muted">${tiets(r)}${hsTxt(r) ? ` · hệ số ${hsTxt(r)}` : ""}</div>${others.length ? `<div class="xl-dup">⚠ Trùng ${others.map((x) => esc(nameOf(x.gv))).join(", ")}</div>` : ""}</div>`; }).join("") || `<div class="xm muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</div>`}
+    ${s.ext ? "" : `<div class="xm xm-x">${extra.map(([l, lk, , k]) => `<div><span>${l}${lk && m[lk] ? ` <span class="muted">(${esc(m[lk])})</span>` : ""}</span><b>${v(m[k]) || "0"}</b></div>`).join("")}</div>`}
+    <div class="xm xm-tot"><div><span>Giảng dạy${hkF ? " (cả năm)" : ""}</span><b>${fmt(s.gd)}</b></div>${s.ext ? "" : `<div><span>Miễn giảm</span><b>${fmt(s.mien)}</b></div><div><span>NCKH + CT khác</span><b>${fmt(num(m.nckh) + num(m.ctk))}</b></div><div class="xm-big"><span>Tổng số tiết</span><b>${fmt(s.U)}</b></div>`}</div></div>`;
   return `<section class="card flush pc-gv ${e === S.me.email ? "pc-me" : ""}" id="pc-${esc(keyOf(e))}">
     <div class="xl-head"><div><div class="xl-t">Họ và tên GV: <b>${esc(nameOf(e).toUpperCase())}</b></div>
       <div class="small muted">${m.hocVi ? `Học vị: ${esc(m.hocVi)} · ` : ""}${m.chucDanh ? `Chức danh: ${esc(m.chucDanh)} · ` : ""}${s.rows.length} lớp học phần${hkF ? ` · đang lọc ${HKL[hkF]}` : ""}</div></div>
       <span class="grow"></span>${s.rows.length || s.U ? statusTxt(s) : ""}${fbTxt(d, e)}</div>
-    <div class="tbl-wrap"><table class="xl"><thead>
+    ${mob}<div class="tbl-wrap ${ed ? "" : "xl-desk"}"><table class="xl"><thead>
       <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th rowspan="2">Học kỳ</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
       <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th></tr></thead>
       <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 15 : 14}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${exRows}${total}</tbody></table></div>

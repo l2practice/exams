@@ -1061,3 +1061,22 @@ table.xl td.l .xl-in{min-width:190px}
 .xl-foot .xl-in{display:inline-block;width:76px;min-height:36px;border:1px solid #c9d1cf;border-radius:6px;text-align:center;font:inherit;padding:4px 6px;background:#fff}
 .pc-sort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap;min-height:0;box-shadow:none}
 .pc-sort span{color:var(--ink-3);font-size:.8em}.pc-sort.on{color:var(--p-hv)}.pc-sort.on span{color:var(--p-hv)}
+/* Điện thoại: thẻ GV chỉ xem chuyển thành danh sách thẻ môn */
+.xl-mob{display:none}
+@media(max-width:720px){
+  .xl-desk{display:none}
+  .xl-mob{display:block;padding:10px 12px 0}
+  .xm{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;line-height:1.5}
+  .xm.dup{background:#fff4d6;border-color:#f0d58a}
+  .xm-top{display:flex;align-items:baseline;gap:8px}
+  .xm-n{color:var(--ink-3);font-size:.85rem;min-width:18px}
+  .xm-hp{flex:1;font-size:1.05rem}
+  .xm-t{font-size:1.15rem;font-weight:700;color:var(--p-hv);white-space:nowrap}.xm-t small{font-size:.75rem;font-weight:500;color:var(--ink-3)}
+  .xm-sub{margin-left:26px;font-size:.95rem}
+  .xm-x div,.xm-tot div{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+  .xm-x div+div{border-top:1px dashed var(--line-2)}
+  .xm-tot{background:#eaf3f1;border-color:#cfe2dd}
+  .xm-tot .xm-big{border-top:1px solid #cfe2dd;margin-top:4px;padding-top:8px;font-size:1.1rem}
+  .xl-foot{padding:10px 14px;gap:4px 16px}
+  .xl-mob ~ .xl-foot > span:first-child{display:none}
+}
