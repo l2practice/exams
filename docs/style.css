@@ -1044,7 +1044,7 @@ table.xl thead th span{font-weight:500;font-size:.72rem}
 table.xl .l{text-align:left}
 table.xl td.xl-n{background:#f4f6f8;color:var(--ink-3);width:40px}
 table.xl td.xl-f{background:#fafbfc;color:var(--ink-2);min-width:38px}
-table.xl th.w-hp{min-width:190px}table.xl th.w-lop{min-width:136px}
+table.xl th.w-hp{min-width:170px;width:22%}table.xl th.w-lop{min-width:136px}
 table.xl tr.xl-x td{background:#fcfcfd}
 table.xl tr.xl-tot td{background:#eaf3f1;font-weight:700;font-size:1rem}
 table.xl tr.dup td{background:#fff4d6}
@@ -1089,10 +1089,15 @@ table.xl td.l .xl-in{min-width:190px}
 .pc-tip{position:relative;cursor:default}
 .pc-tip:hover::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% - 10px);transform:translateX(-50%);z-index:5;background:var(--ink,#1f2a2a);color:#fff;font-size:.9rem;font-weight:500;padding:6px 10px;border-radius:8px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .pc-time .pc-dm{margin-top:10px}
-.xl-date{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:4px}
-.xl-date span{font-size:.75rem;color:var(--ink-3);line-height:1}
-.xl-date input{font:inherit;font-size:.85rem;padding:3px 4px;border:1.5px solid var(--line);border-radius:6px;background:#fff;width:128px}
-.xl-date input:focus{outline:none;border-color:var(--p);box-shadow:0 0 0 3px var(--p-ring)}
+.xl-hkr{display:flex;align-items:center;justify-content:center;gap:6px}
+.xl-cal{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 5px;color:var(--ink-3);cursor:pointer;font-size:.78rem;min-height:28px}
+.xl-cal svg{width:16px;height:16px}.xl-cal.has{color:var(--p);border-color:var(--p)}
+.xl-cal:hover{background:var(--p-ring)}
+.xl-date{display:flex;gap:6px;margin-top:6px;justify-content:center}
+.xl-date label{display:flex;flex-direction:column;font-size:.72rem;color:var(--ink-3);text-align:left}
+.xl-date input{font:inherit;font-size:.85rem;padding:3px 4px;border:1.5px solid var(--p);border-radius:6px;background:#fff;width:128px}
 table.xl td.xl-hk{white-space:nowrap}
 .pc-pad0{margin:0 0 8px}
-@media (max-width:720px){.xm .xl-date{flex-direction:row;justify-content:flex-start}.xm .xl-date input{width:140px}}
+@media (max-width:720px){.xm .xl-hkr,.xm .xl-date{justify-content:flex-start}.xm .xl-date input{width:140px}}
+.pc-sum td.pc-note-c .small div{white-space:nowrap;font-size:.78rem;letter-spacing:-.01em}
+table.xl input[data-pcsiso]{border:1.5px dashed #b8c4c1;border-radius:6px;background:#fff}
