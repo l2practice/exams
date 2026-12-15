@@ -141,17 +141,19 @@ function sumHtml(d, ed) {
   const nd = Object.keys(dupsOf(d.rows)).length;
   const head = `<div class="rd-sec"><h3>Bảng tổng kết năm học ${esc(S.cfg.namHoc || "")}</h3><span class="small muted">${n.length} GV có phân công · ${thieu ? `<b class="bad-t">${thieu} GV còn thiếu tiết</b>` : "mọi GV đã đủ định mức"}${nd ? ` · <b class="warn-t">⚠ ${nd} lớp học phần bị phân trùng</b> (xem ở Chi tiết từng GV)` : ""}</span></div>`;
   const dash = `<span class="muted">—</span>`;
+  const canE = ed && d.state !== "chinhthuc";
+  const ce = (e, k, val) => (canE ? `<input class="pc-cell" type="number" step="any" min="0" inputmode="decimal" data-pcgv="${esc(e)}" data-k="${k}" value="${esc(val ?? "")}" aria-label="${k} của ${esc(nameOf(e))}">` : fmt(val));
   const rows = all.map(([e, s], i) => s.ext ? `<tr><td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button></td>
     <td class="c" data-l="HK I">${fmt(s.gd1)}</td><td class="c" data-l="HK II">${fmt(s.gd2)}</td><td class="c" data-l="Giảng dạy"><b>${fmt(s.gd)}</b></td>${`<td class="c">${dash}</td>`.repeat(5)}<td data-l="Kết quả">${statusTxt(s)}</td>${d.state !== "soan" ? "<td></td>" : ""}</tr>`
     : `<tr class="${e === S.me.email ? "pc-me" : ""}">
     <td class="c">${i + 1}</td><td><button class="linkbtn pc-name" data-pcgo="${esc(e)}">${esc(nameOf(e))}</button>${s.gdThieu && s.rows.length ? `<div class="small warn-t">Giảng dạy ${fmt(s.gd)}/${fmt(s.m.dmGd)}</div>` : ""}</td>
     <td class="c" data-l="HK I">${fmt(s.gd1)}</td><td class="c" data-l="HK II">${fmt(s.gd2)}${s.gd0 ? `<div class="small warn-t">+${fmt(s.gd0)} chưa rõ HK</div>` : ""}</td><td class="c" data-l="Giảng dạy"><b>${fmt(s.gd)}</b></td>
-    <td class="c" data-l="Miễn giảm">${fmt(s.mien)}</td><td class="c" data-l="NCKH">${fmt(s.m.nckh)}</td><td class="c" data-l="CT khác">${fmt(s.m.ctk)}</td>
-    <td class="c" data-l="Tổng"><b>${fmt(s.U)}</b></td><td class="c" data-l="Định mức">${fmt(s.m.dmNam)}</td><td class="c" data-l="Kết quả">${s.rows.length || s.U ? statusTxt(s) : `<span class="muted">—</span>`}</td>
+    <td class="c" data-l="Miễn giảm">${fmt(s.mien)}</td><td class="c" data-l="NCKH">${ce(e, "nckh", s.m.nckh)}</td><td class="c" data-l="CT khác">${ce(e, "ctk", s.m.ctk)}</td>
+    <td class="c" data-l="Tổng"><b>${fmt(s.U)}</b></td><td class="c" data-l="Định mức">${ce(e, "dmNam", s.m.dmNam)}</td><td class="c" data-l="Kết quả">${s.rows.length || s.U ? statusTxt(s) : `<span class="muted">—</span>`}</td>
     ${d.state !== "soan" ? `<td data-l="Phản hồi">${fbTxt(d, e)}</td>` : ""}</tr>`).join("");
   const th = (k, l, cls = "") => `<th class="${cls}"><button class="pc-sort ${sortK === k ? "on" : ""}" data-pcsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${sortK === k ? (sortDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   return head + `<div class="card flush"><div class="tbl-wrap"><table class="list pc-sum"><thead><tr><th>TT</th>${th("name", "Giảng viên", "l")}${th("gd1", "GD HK I")}${th("gd2", "GD HK II")}${th("gd", "Giảng dạy cả năm")}${th("mien", "Miễn giảm")}${th("nckh", "NCKH")}${th("ctk", "CT khác")}${th("U", "Tổng")}${th("dm", "Định mức năm")}${th("kq", "Kết quả")}${d.state !== "soan" ? "<th>Phản hồi</th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div></div>
-    <p class="small muted">Bấm tiêu đề cột để sắp xếp (bấm lần nữa để đảo chiều); cột Giảng viên xếp theo tên. Tổng = giảng dạy + miễn giảm + NCKH + công tác khác. Vượt định mức tối đa 200 tiết là phụ trội, phần còn lại tính hợp đồng.${ed ? " Bấm tên GV để xem, sửa chi tiết." : ""}</p>`;
+    <p class="small muted">${canE ? "Ô NCKH, CT khác, Định mức năm gõ sửa trực tiếp (rời ô là lưu); miễn giảm, CVHT sửa ở Chi tiết từng GV. " : ""}Bấm tiêu đề cột để sắp xếp (bấm lần nữa để đảo chiều); cột Giảng viên xếp theo tên. Tổng = giảng dạy + miễn giảm + NCKH + công tác khác. Vượt định mức tối đa 200 tiết là phụ trội, phần còn lại tính hợp đồng.${ed ? " Bấm tên GV để xem, sửa chi tiết." : ""}</p>`;
 }
 
 /** Thẻ một GV giống sheet "Kê khai giờ GV" trong Excel: khung kẻ ô, hàng tiêu đề 2 tầng, dòng CVHT / NCKH / công tác khác, dòng TỔNG CỘNG.
