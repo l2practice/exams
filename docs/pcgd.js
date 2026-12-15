@@ -59,7 +59,7 @@ export function sumOf(d, e) {
 }
 
 // ---------------------------------------------------------------- Trạng thái trang
-let pickOther = null, dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
+let lopOff = new Set(), pickOther = null, dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false;
 const mgView = () => S.route === "mg:pcgd";
 const tosVisible = () => (mgView() ? manageTos() : S.me?.to ? [Number(S.me.to)] : []);
 const curTo = () => { const ts = tosVisible(); if (!ts.includes(pickTo)) pickTo = ts[0] || 0; return pickTo; };
@@ -146,13 +146,18 @@ function otherPick(d) {
 function lopHtml(d) {
   const rs = (d.rows || []).map((r) => effRow(d, r)).filter((r) => !hkF || Number(r.hk) === hkF);
   if (!rs.length) return `<div class="card"><p class="muted">Chưa có môn nào${hkF ? ` trong ${HKL[hkF]}` : ""}.</p></div>`;
-  const by = {}; rs.forEach((r) => (by[normLop(r.lop) || "(chưa ghi lớp)"] ||= []).push(r));
+  // Lọc theo ngành (mã trong tên lớp: DH13STA → STA, DH13NNA → NNA): tick để hiện / ẩn
+  const ngOf = (l) => (/^DH\d{2}([A-Z]{3})/.exec(normLop(l)) || [])[1] || "Khác";
+  const NG = { STA: "Sư phạm Anh (STA)", NNA: "Ngôn ngữ Anh (NNA)" };
+  const ngs = [...new Set(rs.map((r) => ngOf(r.lop)))].sort();
+  const chk = ngs.length > 1 ? `<div class="pc-ng">${ngs.map((g) => `<label><input type="checkbox" data-pcng="${esc(g)}" ${lopOff.has(g) ? "" : "checked"}> ${esc(NG[g] || g)}</label>`).join("")}</div>` : "";
+  const by = {}; rs.filter((r) => !lopOff.has(ngOf(r.lop))).forEach((r) => (by[normLop(r.lop) || "(chưa ghi lớp)"] ||= []).push(r));
   const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   const body = keys.map((k) => { const list = by[k].sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9) || String(a.hp).localeCompare(String(b.hp), "vi"));
     const tot = r2(list.reduce((a, r) => a + tietOf(r), 0)), ss = Math.max(...list.map((r) => num(r.siSo)));
     return `<tr class="xl-grp"><td colspan="8" class="l"><b>${esc(k)}</b> <span class="small muted">· ${list.length} môn${ss ? ` · ${ss} SV` : ""} · ${fmt(tot)} tiết quy đổi</span></td></tr>`
       + list.map((r) => `<tr><td class="l">${esc(r.hp)}</td><td>${Number(r.hk) ? HKL[r.hk] : `<span class="warn-t">?</span>`}</td><td>${esc(r.siSo || "")}</td><td>${num(r.lt) || ""}</td><td>${num(r.th) || ""}</td><td>${num(r.bt) || ""}</td><td><b>${fmt(tietOf(r))}</b></td><td class="l">${esc(nameOf(r.gv))}${homeTo(r.gv) && homeTo(r.gv) !== Number(d.to) ? ` <span class="small muted">(tổ ${esc(TO_CHIP[homeTo(r.gv)])})</span>` : ""}</td></tr>`).join(""); }).join("");
-  return `<div class="card flush"><div class="pc-pad"><b>Theo lớp</b> <span class="small muted">· ${keys.length} lớp · ${rs.length} lớp học phần${hkF ? ` · ${HKL[hkF]}` : ""}</span></div><div class="tbl-wrap"><table class="xl pc-lop"><thead><tr><th class="l">Học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>LT</th><th>TH</th><th>BT</th><th>Tiết QĐ</th><th class="l">Giảng viên</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
+  return `<div class="card flush"><div class="pc-pad"><b>Theo lớp</b> <span class="small muted">· ${keys.length} lớp · ${keys.reduce((a, k) => a + by[k].length, 0)} lớp học phần${hkF ? ` · ${HKL[hkF]}` : ""}</span>${chk}</div><div class="tbl-wrap"><table class="xl pc-lop"><thead><tr><th class="l">Học phần</th><th>Học kỳ</th><th>Sĩ số</th><th>LT</th><th>TH</th><th>BT</th><th>Tiết QĐ</th><th class="l">Giảng viên</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 function stateBar(d) {
   const ppl = peopleOf(d).filter((e) => (d.rows || []).some((r) => r.gv === e) && !String(e).startsWith("ext:"));
@@ -570,6 +575,7 @@ export function pcgdChange(e) {
       .then(() => { toast(t.dataset.pcsiso ? "Đã lưu sĩ số, hệ số lớp đông đã tính lại." : "Đã lưu."); if (t.dataset.pcsiso) setTimeout(S.render, 0); }).catch(fail);
     return true;
   }
+  if (t.dataset.pcng) { t.checked ? lopOff.delete(t.dataset.pcng) : lopOff.add(t.dataset.pcng); S.render(); return true; }
   if (t.id === "pcOther") { if (t.value) { pickOther = [to, t.value]; adding = t.value; draft = { hk: hkF || 1 }; S.render(); setTimeout(() => document.getElementById(`pc-${keyOf(t.value)}`)?.scrollIntoView({ block: "start" }), 50); } return true; }
   if (t.id === "pcHan") { saveDoc(to, { han: t.value }).then(() => toast("Đã lưu hạn góp ý.")).catch(fail); return true; }
   if (t.id === "pcNote") return true;
