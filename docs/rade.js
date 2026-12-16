@@ -198,10 +198,10 @@ function tableHtml(g, rs) {
     ${pick(r, k + "Add", a.length ? "+ Thêm" : "Gõ tên…")}</div>`;
   const day = (r) => (r.ngayThi ? `<b>${dmy(r.ngayThi)}</b>${r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : r.vanDap && caOf(r) ? `<div class="small muted">Ca ${caOf(r)}</div>` : ""}`
     : r.thiNote ? `<span class="small">${esc(r.thiNote)}</span>` : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span><div class="small muted">theo lịch thi</div>` : `<span class="muted">—</span>`);
-  // Theo dõi nộp đề: tổ trưởng / quản lý tick ngay ở bảng (không cần bấm Sửa); người khác chỉ thấy trạng thái
-  const nop = (r) => (r.vanDap ? "" : can ? `<label class="rd-nop ${r.daNop ? "ok" : ""}"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}</label>`
+  // Theo dõi nộp đề (cả môn vấn đáp): tổ trưởng / quản lý tick ngay ở bảng (không cần bấm Sửa); người khác chỉ thấy trạng thái
+  const nop = (r) => (can ? `<label class="rd-nop ${r.daNop ? "ok" : ""}"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}</label>`
     : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : "");
-  const nNop = rs.filter((r) => !r.vanDap), dNop = nNop.filter((r) => r.daNop).length;
+  const nNop = rs, dNop = nNop.filter((r) => r.daNop).length;
   const row = (r, i) => (ed ? `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b><div class="small muted">${esc(r.lop)}</div>
@@ -495,20 +495,19 @@ export function radeClick(e) {
 
 // ---------------------------------------------------------------- GV: việc của tôi
 function mineHtml(hkSel) {
-  const me = S.me.email, today = todayIso();
+  const me = S.me.email;
   const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).sort((a, b) => (a.hanNop || "9").localeCompare(b.hanNop || "9"));
   const sel = `<div class="card rd-filter">${hkSel}</div><h3 class="sec-h">Phân công của tôi</h3>`;
   if (!mine.length) return sel + (notYet() ? notYetBox() : `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`);
   return sel + `<div class="card flush"><div class="tbl-wrap"><table class="list rade-mine"><thead><tr><th>Môn · Lớp</th><th>Vai trò</th><th>Hạn nộp đề</th><th>Ngày thi</th><th>Tình trạng</th></tr></thead><tbody>
     ${mine.map((r) => { const [g1, g2] = gkLists(r), gks = uniq([...g1, ...g2]), isGk = gks.includes(me), ras = r.raDes || [r.raDe].filter(Boolean), isRa = ras.includes(me);
-      const late = isRa && !r.daNop && r.hanNop && r.hanNop < today;
       const others = [ras.filter((e) => e !== me).length ? (isRa ? "Ra đề cùng: " : "Ra đề: ") + ras.filter((e) => e !== me).map(nameOf).join(", ") : "", gks.filter((e) => e !== me).length ? (isGk ? "Chấm cùng: " : "Giám khảo: ") + gks.filter((e) => e !== me).map(nameOf).join(", ") : ""].filter(Boolean).join(" · ");
-      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : late ? "bad" : "warn"}">${r.daNop ? "Đã nộp" : late ? "Trễ hạn" : "Chưa nộp"}</span>`
-        : r.vanDap ? `<span class="pill warn">Vấn đáp</span>` : `<span class="pill ${r.daNop ? "ok" : ""}">${r.daNop ? "Đã có đề" : "Chờ đề"}</span>`;
+      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : "warn"}">${r.daNop ? "Đã nộp" : "Chưa nộp"}</span>`
+        : `<span class="pill ${r.daNop ? "ok" : ""}">${r.daNop ? "Đã có đề" : "Chờ đề"}</span>`;
       const day = r.ngayThi ? dmy(r.ngayThi) + (r.thiNote ? ` (${r.thiNote})` : "") : r.thiNote || examDays(r.hocPhan) || "—";
       return `<tr><td class="rm-mon"><b>${esc(r.hocPhan)}</b><div class="small">${esc(TO_CHIP[r.to] || "")} · ${esc(r.lop || "")}</div>${others ? `<div class="small muted">${esc(others)}</div>` : ""}</td>
       <td class="rm-role">${isRa ? `<span class="pill info">Ra đề</span> ` : ""}${isGk ? `<span class="pill">${r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo"}</span>` : ""}</td>
-      <td class="rm-dl ${late ? "warnc" : ""}"><span class="rm-lbl">Hạn nộp đề: </span>${r.hanNop ? dmy(r.hanNop) : "—"}</td>
+      <td class="rm-dl"><span class="rm-lbl">Hạn nộp đề: </span>${r.hanNop ? dmy(r.hanNop) : "—"}</td>
       <td class="rm-day"><span class="rm-lbl">Ngày thi: </span>${esc(day)}</td>
       <td class="rm-st">${st}</td></tr>`; }).join("")}
   </tbody></table></div></div>`;
