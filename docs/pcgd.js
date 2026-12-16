@@ -239,7 +239,7 @@ function noteTxt(to, e) {
 /** Thẻ một GV giống sheet "Kê khai giờ GV" trong Excel: khung kẻ ô, hàng tiêu đề 2 tầng, dòng CVHT / NCKH / công tác khác, dòng TỔNG CỘNG.
  *  Tổ trưởng: các ô là ô nhập (gõ thẳng như Excel). Dòng trùng học phần + lớp tô vàng và ghi trùng với ai. */
 function gvCard(d, e, ed, own = false) {
-  const s = sumOf(d, e), m = s.m, rs = s.rows.filter((r) => !hkF || Number(r.hk) === hkF).slice().sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9));
+  const s = sumOf(d, e), m = s.m, rs = sortRows(s.rows.filter((r) => !hkF || Number(r.hk) === hkF));
   const dups = dupsOf(d.rows);
   const cell = (r, k, t = "text") => `<input class="xl-in ${t === "number" ? "xl-num" : ""}" type="${t}" ${t === "number" ? 'step="any" min="0" inputmode="decimal"' : ""} data-pcrow="${esc(r.id)}" data-k="${k}" value="${esc(r[k] || r[k] === 0 && t !== "number" ? r[k] : r[k] || "")}" ${k === "lop" ? 'list="pcLopList"' : ""} aria-label="${k}">`;
   const hkS = (r) => `<select class="xl-in" data-pcrow="${esc(r.id)}" data-k="hk" aria-label="Học kỳ">${[[0, "?"], [1, "HK I"], [2, "HK II"]].map(([v, l]) => `<option value="${v}" ${Number(r.hk) === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
@@ -307,6 +307,14 @@ function gvCard(d, e, ed, own = false) {
       <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th><th>Học kỳ</th><th class="w-d">Từ ngày</th><th class="w-d">Đến ngày</th></tr></thead>
       <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 17 : 16}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${addTr}${exRows}${total}</tbody></table></div>
     ${foot}</section>`;
+}
+
+/** Thứ tự môn trong bảng GV: theo học kỳ; cùng học kỳ thì các lớp của một môn đứng liền nhau (môn giữ thứ tự xuất hiện đầu tiên), lớp A trên B. */
+function sortRows(list) {
+  const first = new Map();
+  list.forEach((r, i) => { const k = `${Number(r.hk) || 9}|${norm(r.hp)}`; if (!first.has(k)) first.set(k, i); });
+  const key = (r) => first.get(`${Number(r.hk) || 9}|${norm(r.hp)}`);
+  return list.slice().sort((a, b) => (Number(a.hk) || 9) - (Number(b.hk) || 9) || key(a) - key(b) || String(a.lop).localeCompare(String(b.lop), "vi", { numeric: true }));
 }
 
 function addRowHtml(e) {
@@ -665,7 +673,7 @@ export function pcgdClick(e) {
   if (t.id === "pcXlsx") {
     const ppl = peopleOf(d).filter((x) => !String(x).startsWith("ext:") && sumOf(d, x).rows.length);   // GV khoa khác kê khai ở khoa họ
     if (!ppl.length) { toast("Chưa có phân công để xuất."); return true; }
-    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => ({ email: x, name: nameOf(x), ...sumOf(d, x), tietOf, coefOf, dateOf: (id) => dateOf(to, x, id), note: noteTxt(to, x).replace(/<\/div>/g, "\n").replace(/<[^>]+>/g, "").trim() })), state: d.state })
+    exportPcgdXlsx({ namHoc: S.cfg.namHoc, toName: TO_NAME[to], toChip: TO_CHIP[to], people: ppl.map((x) => ({ email: x, name: nameOf(x), ...sumOf(d, x), rows: sortRows(sumOf(d, x).rows), tietOf, coefOf, dateOf: (id) => dateOf(to, x, id), note: noteTxt(to, x).replace(/<\/div>/g, "\n").replace(/<[^>]+>/g, "").trim() })), state: d.state })
       .catch((er) => toast("Chưa xuất được: " + er.message));
     return true;
   }
