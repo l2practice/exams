@@ -271,9 +271,15 @@ function gridFor(d, mine, pass) {
   const sumReg = slots.map((s) => `<td>${(cnt[s.id]?.t1 || 0) + (cnt[s.id]?.t2 || 0) + (cnt[s.id]?.t3 || 0)}</td>`).join("");
   const sumNeed = slots.map((s) => `<td>${needOf(s, 1) + needOf(s, 2) + needOf(s, 3)}</td>`).join("");
   const totReg = regs.filter((r) => slots.some((s) => s.id === r.slotId)).length, totNeed = slots.reduce((a, s) => a + needOf(s, 1) + needOf(s, 2) + needOf(s, 3), 0);
-  const sameKn = new Set(slots.map(slotWho)).size === 1, hr = sameKn ? 3 : 4;      // mọi ca cùng khoá-ngành: bỏ hàng đó cho gọn
+  const sameKn = new Set(slots.map(slotWho)).size === 1;      // mọi ca cùng khoá-ngành: bỏ hàng đó cho gọn
+  // Các hàng đầu bảng dưới hàng Ca (dính khi cuộn): Môn (chỉ khi có ca ghi môn), Khoá – Ngành, số đã đăng ký
+  const rowMon = slots.map((s) => `<th class="mon" title="${esc(s.mon || "")}">${s.mon ? `<span>${esc(s.mon)}</span>` : ""}</th>`).join("");
+  let top = 98;
+  const extra = [slots.some((s) => s.mon) && ["mon", rowMon, 46], !sameKn && ["kn", rowKn, 50], ["left", rowLeft, 38]].filter(Boolean)
+    .map(([c, cells, h]) => { const t = top; top += h; return `<tr class="${c}" style="--top:${t}px;--h:${h}px">${cells}</tr>`; }).join("");
+  const hr = 2 + (extra.match(/<tr /g) || []).length;
   return `<section class="dot">${head}${sameKn ? `<p class="small">Tất cả ca: ${esc(slotWho(slots[0]))}</p>` : ""}<div class="tbl-wrap"><table class="sheet">
-    <thead><tr><th class="name corner" rowspan="${hr}">Họ tên GV</th>${rowDate}<th class="sum corner" rowspan="${hr}">Cộng</th></tr><tr>${rowCa}</tr>${sameKn ? "" : `<tr>${rowKn}</tr>`}<tr class="left">${rowLeft}</tr></thead>
+    <thead><tr><th class="name corner" rowspan="${hr}">Họ tên GV</th>${rowDate}<th class="sum corner" rowspan="${hr}">Cộng</th></tr><tr>${rowCa}</tr>${extra}</thead>
     <tbody><tr class="me"><th class="name"><span class="you">Bạn</span><b>${esc(meRow.name)}</b><small>${esc(TO_SHORT[meRow.to] || "")}</small></th>${myCells}<td class="sum">${perUser[S.me.email] || 0}</td></tr>${others}</tbody>
     <tfoot><tr><th class="name">Tổng đăng ký</th>${sumReg}<td class="sum">${totReg}</td></tr><tr><th class="name">SL được giao</th>${sumNeed}<td class="sum">${totNeed}</td></tr></tfoot>
   </table></div></section>`;

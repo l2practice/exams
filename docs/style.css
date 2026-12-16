@@ -193,6 +193,10 @@ table.sheet thead tr:nth-child(2) th{top:48px;height:50px}
 table.sheet thead tr:nth-child(3) th{top:98px;height:50px}
 table.sheet thead tr:nth-child(4) th{top:148px;height:38px;font-size:.8rem}
 table.sheet thead small{font-weight:400;color:var(--ink-3)}
+table.sheet thead tr[style] th{top:var(--top);height:var(--h)}
+table.sheet thead tr.left th{font-size:.8rem}
+table.sheet thead th.mon{font-size:.75rem;font-weight:600;padding:2px 4px;max-width:96px}
+table.sheet thead th.mon span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 table.sheet thead th.corner{z-index:5;top:0;vertical-align:middle}
 table.sheet thead th.date{background:var(--p);color:#fff;border-right-color:rgba(255,255,255,.3)}
 table.sheet thead th.okc{color:var(--ok);background:var(--ok-bg)}

@@ -53,11 +53,11 @@ function missingHtml() {
     }
   }
   rows.sort((a, b) => a.s.date.localeCompare(b.s.date) || a.s.ca - b.s.ca);
-  const body = rows.map(({ d, s, miss }) => `<tr><td>${esc(d.name)}</td><td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} (${caInfo(s.ca).start})</td><td>${esc(slotWho(s))}</td><td>${miss.map(esc).join(", ")}</td></tr>`).join("");
+  const body = rows.map(({ d, s, miss }) => `<tr><td>${esc(d.name)}</td><td>${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} (${caInfo(s.ca).start})</td><td>${esc(slotWho(s))}</td><td>${esc(s.mon || "")}</td><td>${miss.map(esc).join(", ")}</td></tr>`).join("");
   const mineN = rows.length, allN = S.dots.filter((d) => statusOf(d) !== "DONG").reduce((a, d) => a + visibleSlots(d.id).length, 0);
   return `<details class="card more"><summary><b>Ca còn thiếu người</b> <span class="small">(${mineN} ca của ${esc(scopeLabel())} · ${allN} ca đang mở toàn khoa)</span></summary>
-    <div class="tbl-wrap"><table class="list"><thead><tr><th>Đợt</th><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Còn thiếu</th></tr></thead>
-    <tbody>${body || `<tr><td colspan="5" class="okc">Mọi ca đều đủ người.</td></tr>`}</tbody></table></div></details>`;
+    <div class="tbl-wrap"><table class="list"><thead><tr><th>Đợt</th><th>Ngày</th><th>Ca</th><th>Khoá - Ngành</th><th>Môn</th><th>Còn thiếu</th></tr></thead>
+    <tbody>${body || `<tr><td colspan="6" class="okc">Mọi ca đều đủ người.</td></tr>`}</tbody></table></div></details>`;
 }
 
 const skeleton = () => `<div class="kpis4">${[1, 2, 3, 4].map(() => `<div class="kpi skel"><span class="kicon"></span><div><div class="kv">&nbsp;</div><div class="kl">&nbsp;</div></div></div>`).join("")}</div>
