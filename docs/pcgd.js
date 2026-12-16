@@ -278,17 +278,17 @@ function gvCard(d, e, ed, own = false) {
   // Mỗi việc kiêm nhiệm / chức vụ một dòng (tên việc + số tiết miễn giảm), đặt ngay sau CVHT
   const knRow = (x, j) => `<tr class="xl-x"><td class="xl-n">${++no}</td><td class="l" colspan="10">${ed ? `<input class="xl-in" type="text" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="ten" value="${esc(x.ten || "")}" placeholder="Tên việc, vd: Trưởng ban Nhân dân" aria-label="Tên việc kiêm nhiệm">` : `<b>${esc(x.ten || "Kiêm nhiệm")}</b>`}</td>
       <td>${ed ? `<input class="xl-in xl-num" type="number" step="any" min="0" inputmode="decimal" data-pcgv="${esc(e)}" data-pckn="${j}" data-k="tiet" value="${esc(x.tiet || "")}" aria-label="Số tiết kiêm nhiệm">` : v(x.tiet)}</td><td></td><td></td><td></td>${ed ? `<td><button class="linkbtn bad-t" data-pckndel="${j}" data-pcgv="${esc(e)}" aria-label="Xoá việc kiêm nhiệm">Xoá</button></td>` : ""}</tr>`;
-  const knAdd = ed ? `<tr class="xl-x"><td></td><td class="l" colspan="17"><button class="mini" data-pcknadd="${esc(e)}">+ Thêm kiêm nhiệm / chức vụ</button></td></tr>` : "";
+  // Một hàng nút thêm nhiệm vụ: môn dạy (form mở ngay dưới các môn) hoặc kiêm nhiệm / chức vụ
+  const knAdd = ed ? `<tr class="xl-x"><td></td><td class="l" colspan="17"><div class="pc-addbtns">${adding === e ? "" : `<button class="mini" data-pcadd="${esc(e)}">+ Thêm môn dạy</button>`}${s.ext ? "" : `<button class="mini" data-pcknadd="${esc(e)}">+ Thêm kiêm nhiệm / chức vụ</button>`}</div></td></tr>` : "";
   const cv = extra.filter((x) => x[3] === "cvhtTiet"), rest = extra.filter((x) => x[3] !== "cvhtTiet");
-  const exRows = s.ext ? "" : cv.map(exRow).join("") + kns.map(knRow).join("") + knAdd + rest.map(exRow).join("");
+  const exRows = s.ext ? knAdd : cv.map(exRow).join("") + kns.map(knRow).join("") + knAdd + rest.map(exRow).join("");
   const kq = s.ext ? "GV khoa khác: chỉ ghi môn dạy, không tính định mức ở đây." : s.thieu ? `<b class="bad-t">Còn thiếu ${fmt(s.thieu)} tiết</b>` : s.hopDong ? `Phụ trội <b>200</b> · Hợp đồng <b>${fmt(s.hopDong)}</b>` : s.phuTroi ? `<b class="ok-t">Đủ</b> · Phụ trội <b>${fmt(s.phuTroi)}</b>` : `<b class="ok-t">Đủ định mức</b>`;
   const total = `<tr class="xl-tot"><td colspan="10" class="c">TỔNG CỘNG${hkF ? ` (cả năm)` : ""}</td><td><b>${fmt(s.gd)}</b></td><td>${s.ext ? "" : fmt(s.mien)}</td><td>${s.ext ? "" : fmt(m.nckh)}</td><td>${s.ext ? "" : fmt(m.ctk)}</td><td colspan="${ed ? 4 : 3}"></td></tr>`;
   const foot = s.ext ? `<div class="xl-foot muted">${kq}</div>` : `<div class="xl-foot"><span>Tổng số tiết: <b>${fmt(s.U)}</b></span>
       <span>Định mức giảng dạy: ${ed ? gi("dmGd") : `<b>${fmt(m.dmGd)}</b>`}</span><span>Định mức năm: <b>${fmt(m.dmNam)}</b> <span class="small muted">(= ${fmt(m.dmGd)} + NCKH ${fmt(m.nckh)} + CT khác ${fmt(m.ctk)})</span></span><span>${kq}</span>
       ${s.gdThieu && s.rows.length ? `<span class="warn-t">Giảng dạy ${fmt(s.gd)} chưa đủ định mức giảng dạy ${fmt(m.dmGd)}</span>` : ""}</div>`;
   // Thêm môn dạy cho riêng GV này: nút / form ngay dưới dòng môn cuối của bảng
-  const addTr = !ed ? "" : adding === e ? `<tr class="xl-x pc-addtr"><td></td><td class="l" colspan="17">${addRowHtml(e)}</td></tr>`
-    : `<tr class="xl-x"><td></td><td class="l" colspan="17"><button class="mini" data-pcadd="${esc(e)}">+ Thêm môn dạy</button></td></tr>`;
+  const addTr = ed && adding === e ? `<tr class="xl-x pc-addtr"><td></td><td class="l" colspan="17">${addRowHtml(e)}</td></tr>` : "";
   // Điện thoại (chỉ xem): mỗi môn một thẻ nhỏ thay cho bảng rộng
   const tiets = (r) => [r.lt ? `${r.lt} LT` : "", r.th ? `${r.th} TH` : "", r.bt ? `${r.bt} BT` : ""].filter(Boolean).join(" · ");
   const hsTxt = (r) => { const c = coefOf(r); return [c.lt && c.lt !== 1 ? `LT ×${hs(c.lt)}` : "", c.th && c.th !== 1 ? `TH ×${hs(c.th)}` : "", c.bt && c.bt !== 1 ? `BT ×${hs(c.bt)}` : ""].filter(Boolean).join(", "); };

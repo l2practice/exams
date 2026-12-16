@@ -1128,3 +1128,4 @@ table.xl.pc-lop td{white-space:normal}
 .hk-top{margin:0;display:inline-flex}.hk-top .sel{min-height:36px;padding:4px 30px 4px 10px;font-size:.88rem;width:auto;font-weight:600}
 @media(max-width:860px){.hk-top .sel{min-height:32px;font-size:.8rem;padding:2px 26px 2px 8px}}
 .hk-top .sel.on{background-color:var(--p);color:#fff;border-color:var(--p)}
+.pc-addbtns{display:flex;flex-wrap:wrap;gap:8px}
