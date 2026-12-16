@@ -25,8 +25,13 @@ export function tkbHtml() {
       <p class="small">Khi GV ghi nhận đổi giờ giảng, app dựa vào thời khoá biểu này để điền sẵn học phần, lớp, tiết, phòng theo ngày họ chọn.</p>
       <label for="tkbGv">Giảng viên</label>
       <select class="sel field" id="tkbGv">${gvs.map((g) => `<option value="${esc(g.email)}" ${g.email === pickGv ? "selected" : ""}>${esc(g.name)} (${esc(TO_SHORT[g.to] || "")})</option>`).join("")}</select>
-      <div class="tkb-list">${rows.map((t) => `<div class="tkb-row"><b>${esc(THU[t.thu])}</b><span>tiết ${esc(t.tiet)}</span><span>${esc(t.hocPhan)}</span><span>${esc(t.lop)}</span><span>${esc(t.phong || "—")}</span>
-        <span class="small">${t.tuNgay || t.denNgay ? `${dmy(t.tuNgay)} → ${dmy(t.denNgay)}` : "cả học kỳ"}</span><button class="danger" data-tkbdel="${esc(t.id)}" aria-label="Xoá">✕</button></div>`).join("") || `<p class="muted">Chưa có buổi dạy nào.</p>`}</div>
+      ${rows.length ? `<div class="tkb-bulk"><b>Đặt ngày cho cả ${rows.length} buổi của GV này:</b>
+        <label>Từ ngày <input class="field" type="date" id="tkbAllTu"></label><label>Đến ngày <input class="field" type="date" id="tkbAllDen"></label>
+        <button id="tkbAllGo">Áp dụng</button><span class="small muted">Hoặc sửa ngày từng buổi ngay trong danh sách. Để trống ngày = áp dụng cả học kỳ.</span></div>` : ""}
+      ${rows.length ? `<div class="tkb-selbar"><button data-tkbselall>${rows.every((t) => sel.has(t.id)) ? "Bỏ chọn tất cả" : `Chọn tất cả ${rows.length} buổi`}</button>
+        <button class="danger" id="tkbDelSel" ${rows.some((t) => sel.has(t.id)) ? "" : "disabled"}>Xoá ${rows.filter((t) => sel.has(t.id)).length || ""} buổi đã chọn</button></div>` : ""}
+      <div class="tkb-list">${rows.map((t) => `<div class="tkb-row"><label class="tkb-ck"><input type="checkbox" data-tkbsel="${esc(t.id)}" ${sel.has(t.id) ? "checked" : ""} aria-label="Chọn buổi này"><b>${esc(THU[t.thu])}</b></label><span>tiết ${esc(t.tiet)}</span><span>${esc(t.hocPhan)}</span><span>${esc(t.lop)}</span><span>${esc(t.phong || "—")}</span>
+        <span class="tkb-dates"><input class="field" type="date" data-tkbd="${esc(t.id)}" data-k="tuNgay" value="${esc(t.tuNgay || "")}" aria-label="Từ ngày" title="Từ ngày (để trống = cả học kỳ)"><span>→</span><input class="field" type="date" data-tkbd="${esc(t.id)}" data-k="denNgay" value="${esc(t.denNgay || "")}" aria-label="Đến ngày" title="Đến ngày"></span><button class="danger" data-tkbdel="${esc(t.id)}" aria-label="Xoá">✕</button></div>`).join("") || `<p class="muted">Chưa có buổi dạy nào.</p>`}</div>
       <h3>Thêm buổi dạy</h3>
       <div class="tkb-add">
         <div><label for="tThu">Thứ</label><select class="sel field" id="tThu">${Object.entries(THU).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
@@ -42,7 +47,32 @@ export function tkbHtml() {
     <div class="card"><h2>Nhập nhiều buổi từ Excel</h2>
       <p class="small">File cần dòng tiêu đề có các cột: <b>Giảng viên</b> (họ tên hoặc email), <b>Thứ</b>, <b>Tiết</b>, <b>Học phần</b>, <b>Lớp</b>, <b>Phòng</b>; tuỳ chọn <b>Từ ngày</b>, <b>Đến ngày</b>. Mỗi dòng một buổi dạy trong tuần.</p>
       <label class="filebtn" for="tkbFile">Chọn file Excel (.xlsx, .xls, .csv)</label><input type="file" id="tkbFile" accept=".xlsx,.xls,.csv" hidden>
-      <div id="tkbImp"></div></div>`;
+      <div id="tkbImp"></div>${batchHtml()}</div>`;
+}
+
+const sel = new Set();   // các buổi đang tick để xoá
+/** Các lần thêm TKB (theo ngày thêm + người thêm), để xoá cả lần nhập bị sai. */
+const dayOf = (t) => { const d = t.createdAt?.toDate?.(); return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : ""; };
+function batches() {
+  const m = new Map();
+  (S.tkbAll || []).filter((t) => isFaculty() || manageTos().includes(Number(t.to))).forEach((t) => {
+    const k = `${dayOf(t)}|${t.createdBy || ""}`; if (!m.has(k)) m.set(k, { k, day: dayOf(t), by: t.createdBy || "", ids: [], gv: new Set() });
+    m.get(k).ids.push(t.id); m.get(k).gv.add(t.email);
+  });
+  return [...m.values()].sort((a, b) => b.day.localeCompare(a.day));
+}
+function batchHtml() {
+  const bs = batches(); if (!bs.length) return "";
+  const who = (e) => S.roster.find((r) => r.email === e)?.name || e || "không rõ";
+  return `<h3>Xoá hàng loạt theo lần thêm</h3><p class="small">Thêm / nhập sai: xoá cả lần đó rồi nhập lại file đúng.</p>
+    <div class="tkb-batches">${bs.map((b) => `<div class="tkb-batch"><span><b>${b.day ? dmy(b.day) : "Không rõ ngày"}</b> · ${esc(who(b.by))}</span><span class="small">${b.ids.length} buổi · ${b.gv.size} GV</span>
+      <button class="danger" data-tkbbatch="${esc(b.k)}">Xoá ${b.ids.length} buổi</button></div>`).join("")}</div>`;
+}
+async function delIds(ids) {
+  try {
+    for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i, i + 400).forEach((id) => b.delete(doc(db, "tkb", id))); await b.commit(); }
+    ids.forEach((id) => sel.delete(id)); toast(`Đã xoá ${ids.length} buổi dạy.`); S.render();
+  } catch (er) { toast("Không xoá được (" + (er.code || er.message) + ")."); }
 }
 
 async function addRows(list) {
@@ -52,6 +82,12 @@ async function addRows(list) {
     await b.commit();
   }
 }
+async function setDates(ids, d) {
+  try {
+    for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i, i + 400).forEach((id) => b.update(doc(db, "tkb", id), d)); await b.commit(); }
+    toast(ids.length > 1 ? `Đã đặt ngày cho ${ids.length} buổi dạy.` : "Đã lưu ngày.");
+  } catch (er) { toast("Chưa lưu được (" + (er.code || er.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."); }
+}
 const gvRow = (email) => S.roster.find((r) => r.email === email) || {};
 
 async function addOne() {
@@ -59,6 +95,7 @@ async function addOne() {
     hocPhan: $("tHp").value.trim(), lop: $("tLop").value.trim(), phong: $("tPhong").value.trim(), tuNgay: $("tTu").value, denNgay: $("tDen").value };
   if (!r.tiet || !r.hocPhan || !r.lop) { $("tErr").textContent = "Nhập tiết, học phần và lớp."; return; }
   if (r.tuNgay && r.denNgay && r.denNgay < r.tuNgay) { $("tErr").textContent = "\"Đến ngày\" phải sau \"Từ ngày\"."; return; }
+  if (!r.tuNgay && !(await ask({ title: "Chưa nhập \"Từ ngày\"", text: "Buổi dạy sẽ áp dụng ngay từ tuần này (cả học kỳ). Nếu là TKB học kỳ sau, bấm \"Nhập ngày\" rồi chọn ngày bắt đầu.", ok: "Vẫn thêm", cancel: "Nhập ngày" }))) { $("tTu").focus(); return; }
   try { await addRows([r]); toast("Đã thêm buổi dạy."); $("tTiet").value = ""; $("tPhong").value = ""; }
   catch (e) { $("tErr").textContent = "Không lưu được (" + (e.code || e.message) + ")."; }
 }
@@ -104,6 +141,29 @@ export function tkbClick(e) {
     ask({ title: "Xoá buổi dạy này?", ok: "Xoá", cancel: "Giữ lại", danger: true }).then((ok) => ok && deleteDoc(doc(db, "tkb", id)).catch((er) => toast("Không xoá được (" + er.code + ").")));
     return true;
   }
+  if ((el = e.target.closest("[data-tkbselall]"))) {
+    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv), all = rows.every((t) => sel.has(t.id));
+    rows.forEach((t) => (all ? sel.delete(t.id) : sel.add(t.id))); S.render(); return true;
+  }
+  if (e.target.closest("#tkbDelSel")) {
+    const ids = (S.tkbAll || []).filter((t) => t.email === pickGv && sel.has(t.id)).map((t) => t.id);
+    if (ids.length) ask({ title: `Xoá ${ids.length} buổi dạy đã chọn?`, ok: "Xoá", cancel: "Giữ lại", danger: true }).then((ok) => ok && delIds(ids));
+    return true;
+  }
+  if ((el = e.target.closest("[data-tkbbatch]"))) {
+    const b = batches().find((x) => x.k === el.dataset.tkbbatch); if (!b) return true;
+    ask({ title: `Xoá ${b.ids.length} buổi dạy của ${b.gv.size} GV?`, text: `Tất cả buổi dạy thêm ngày ${b.day ? dmy(b.day) : "không rõ"}. Không hoàn tác được.`, ok: "Xoá hết", cancel: "Giữ lại", danger: true, confirmText: "XOA" })
+      .then((ok) => ok && delIds(b.ids));
+    return true;
+  }
+  if (e.target.closest("#tkbAllGo")) {
+    const tu = $("tkbAllTu").value, den = $("tkbAllDen").value;
+    if (tu && den && den < tu) { toast("\"Đến ngày\" phải sau \"Từ ngày\"."); return true; }
+    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv);
+    ask({ title: `Đặt ngày cho ${rows.length} buổi dạy?`, text: tu || den ? `Áp dụng từ ${tu ? dmy(tu) : "đầu học kỳ"} đến ${den ? dmy(den) : "hết học kỳ"}.` : "Bỏ ngày: các buổi áp dụng cả học kỳ.", ok: "Áp dụng" })
+      .then((ok) => ok && setDates(rows.map((t) => t.id), { tuNgay: tu, denNgay: den }));
+    return true;
+  }
   if (e.target.closest("#tkbImpGo")) {
     const n = importRows.length;
     addRows(importRows).then(() => { importRows = []; $("tkbImp").innerHTML = ""; toast(`Đã thêm ${n} buổi dạy.`); }).catch((er) => toast("Không lưu được (" + (er.code || er.message) + ")."));
@@ -114,6 +174,14 @@ export function tkbClick(e) {
 export function tkbChange(e) {
   const t = e.target;
   if (t.id === "tkbGv") { pickGv = t.value; S.render(); return true; }
+  if (t.dataset.tkbsel) { t.checked ? sel.add(t.dataset.tkbsel) : sel.delete(t.dataset.tkbsel); S.render(); return true; }
+  if (t.dataset.tkbd) {
+    const r = (S.tkbAll || []).find((x) => x.id === t.dataset.tkbd); if (!r) return true;
+    const d = { tuNgay: r.tuNgay || "", denNgay: r.denNgay || "", [t.dataset.k]: t.value };
+    if (d.tuNgay && d.denNgay && d.denNgay < d.tuNgay) { toast("\"Đến ngày\" phải sau \"Từ ngày\"."); t.value = r[t.dataset.k] || ""; return true; }
+    setDates([r.id], d);
+    return true;
+  }
   if (t.id === "tkbFile") { const f = t.files?.[0]; t.value = ""; if (f) importFile(f); return true; }
   return false;
 }

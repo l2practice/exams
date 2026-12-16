@@ -506,11 +506,17 @@ a.btn.primary{background:var(--p);color:#fff}
 @media(max-width:860px){.cgrid{grid-template-columns:1fr}}
 /* ---- Thời khoá biểu */
 .tkb-list{display:grid;gap:6px;margin:12px 0 18px}
-.tkb-row{display:grid;grid-template-columns:70px 70px 1.4fr 1fr 70px 1fr 44px;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--soft)}
+.tkb-row{display:grid;grid-template-columns:96px 70px 1.4fr 1fr 70px 300px 44px;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px;background:var(--soft)}
 .tkb-row button{min-height:36px;padding:0}
+.tkb-ck{display:flex;align-items:center;gap:8px;margin:0;cursor:pointer}.tkb-ck input{width:20px;height:20px;min-height:0}
+.tkb-selbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tkb-batches{display:grid;gap:8px}.tkb-batch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 12px;border:1px solid var(--line-2);border-radius:10px}.tkb-batch button{margin-left:auto}
+.tkb-dates{display:flex;align-items:center;gap:4px}.tkb-dates .field{min-width:0;flex:1;padding:4px 6px;min-height:34px;font-size:.88rem}
+.tkb-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px}
+.tkb-bulk label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}.tkb-bulk .field{width:auto}
 .tkb-add{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}
 .chip.on{background:var(--p);color:#fff}
-@media(max-width:860px){.tkb-row{grid-template-columns:1fr 1fr 44px}.tkb-row>span:nth-child(n+3):not(:last-child){grid-column:span 1}}
+@media(max-width:860px){.tkb-row{grid-template-columns:1fr 1fr 44px}.tkb-dates{grid-column:1/-1}.tkb-row>span:nth-child(n+3):not(:last-child){grid-column:span 1}}
 .ctype-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--p-lt);color:var(--p)}
 .ctype-ic svg{width:24px;height:24px}
 .ctypes button.on .ctype-ic{background:var(--p);color:#fff}
