@@ -465,6 +465,7 @@ function doPost(e) {
     if (req.action === 'radeNotify') return out(radeNotifyReq(req));
     if (req.action === 'pcgdNotify') return out(pcgdNotifyReq(req));
     if (req.action === 'radeVd') return out(radeVdSync(req));
+    if (req.action === 'radeRemind') return out(radeRemindReq(req));
     return out({ ok: false, error: 'unknown action' });
   } catch (err) { return out({ ok: false, error: String(err.message || 'bad request') }); }
 }
@@ -1302,6 +1303,34 @@ function radeNotifyReq(req) {
     const tos = me.admin || me.mod ? [1, 2, 3] : [me.leadTo];   // tổ trưởng chỉ gửi cho tổ mình
     return { ok: true, sent: notifyRade(cfg, teachers, tos, Number(req.hk) || 0) };
   } finally { lock.releaseLock(); }
+}
+
+/** Nút "Nhắc GV chưa nộp đề": mỗi GV ra đề còn môn chưa nộp (daNop false) nhận một thư liệt kê các môn đó. */
+function radeRemindReq(req) {
+  const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
+  if (!email) return { ok: false, error: 'auth' };
+  const teachers = readTeachers(), me = teachers.find((t) => t.email === email);
+  if (!me || !(me.admin || me.mod || me.leadTo > 0)) return { ok: false, error: 'forbidden' };
+  const tos = me.admin || me.mod ? [1, 2, 3] : [me.leadTo], hk = Number(req.hk) || 0;
+  const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
+  const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+  const per = {};
+  fsList('rade').filter((r) => r.namHoc === cfg.namHoc && tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk) && !r.daNop).forEach((r) => {
+    [].concat(r.raDes || [], r.raDe || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => byEmail[x] && a.indexOf(x) === i)
+      .forEach((e) => (per[e] = per[e] || []).push(r));
+  });
+  const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
+  const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
+  let n = 0;
+  Object.keys(per).forEach((e) => {
+    const rs = per[e].sort((a, b) => (a.hanNop || '9').localeCompare(b.hanNop || '9') || String(a.hocPhan).localeCompare(String(b.hocPhan), 'vi'));
+    const lines = rs.map((r) => `- ${r.hocPhan}${r.lop ? ' – lớp ' + r.lop : ''}${r.vanDap ? ' (vấn đáp)' : ''}${r.hanNop ? ' – hạn nộp ' + dmy(r.hanNop) : ''}`).join('\n');
+    sendMail({ to: e, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: `[Khoa NN] Nhắc nộp đề thi (${rs.length} học phần)`,
+      body: `Kính gửi thầy/cô ${byEmail[e].name},\n\nKhoa xin nhắc thầy/cô nộp đề thi cho các học phần sau:\n\n${lines}\n\nNếu thầy/cô đã nộp đề cho tổ trưởng thì xin bỏ qua thư này.${link}\n\nTrân trọng.` });
+    log.appendRow([`radeRemind|${e}`, new Date(), e]);
+    n++;
+  });
+  return { ok: true, sent: n };
 }
 
 /** Gửi cho người MỚI được phân công (chưa có trong "notified") một thư gộp mọi môn của người đó, dạng bảng. Trả số thư đã gửi. */

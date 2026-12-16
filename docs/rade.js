@@ -179,9 +179,12 @@ function allHtml(hkSel) {
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
   const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
+  // GV ra đề chưa nộp: chỉ môn đã lưu (không tính "GV dạy, chưa xác nhận") và GV có email trong khoa
+  const chuaNop = mgr ? uniq(list.filter((r) => canEditTo(r.to) && !r.daNop && !r.raDefault).flatMap((r) => r.raDes.filter((e) => !isExt(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
     <button id="rdVd" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
+    ${chuaNop ? `<button id="rdRemind" title="Gửi mail nhắc các GV ra đề chưa nộp đề (môn đã lưu phân công)">${icon("mail")} Nhắc GV chưa nộp đề (${chuaNop})</button>` : ""}
     <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
   const body = groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("")
     : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`;
@@ -478,6 +481,15 @@ export function radeClick(e) {
     if (!confirm(`Gửi mail báo phân công ${HK[hk]} của ${scope} cho những thầy/cô MỚI được phân công?\n\nNgười đã nhận mail trước đó sẽ không nhận lại.`)) return true;
     t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
     post("radeNotify", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
+      .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
+      .finally(() => { t.disabled = false; t.innerHTML = old; });
+    return true;
+  }
+  if (t.id === "rdRemind") {
+    const scope = S.me?.admin || S.me?.mod ? "cả 3 tổ" : `tổ ${TO_CHIP[S.me?.leadTo] || ""}`;
+    if (!confirm(`Gửi mail nhắc nộp đề ${HK[hk]} (${scope}) cho các thầy/cô ra đề CHƯA nộp đề?\n\nMỗi người nhận một thư liệt kê các môn chưa nộp.`)) return true;
+    t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
+    post("radeRemind", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi mail nhắc ${j.sent} thầy/cô.` : "Không có ai chưa nộp đề."); })
       .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
