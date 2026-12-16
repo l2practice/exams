@@ -24,7 +24,10 @@ const editing = new Set();   // các bảng (tổ|khoá) đang mở chế độ 
 function parseLop(lop) {
   const t = String(lop || "").trim();
   let m = t.match(/^(?:dh|cd|tc)\s*(\d{2})\s*([a-z]*)\s*(?:[-_.]\s*([a-z]{1,2}\d?))?$/i);
-  if (m) return { k: Number(m[1]), ng: m[2].toUpperCase(), l: (m[3] || "").toUpperCase() };
+  if (m) {
+    const ng = m[2].toUpperCase(), sp = !m[3] && ng.match(/^(STA|NNA)([A-Z]\d?)$/);   // "DH14STAA" (không có gạch): ngành STA, lớp A
+    return sp ? { k: Number(m[1]), ng: sp[1], l: sp[2] } : { k: Number(m[1]), ng, l: (m[3] || "").toUpperCase() };
+  }
   m = t.match(/^([a-z]*)\s*k\s*(\d{2})\s*[-_.]?\s*([a-z]{1,2}\d?)?$/i);
   return m ? { k: Number(m[2]), ng: m[1].toUpperCase(), l: (m[3] || "").toUpperCase() } : null;
 }
@@ -92,8 +95,13 @@ const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
 /** Môn tự sinh từ TKB (quản lý mới tải TKB toàn khoa) + các phân công đã lưu. */
 function subjects() {
   const m = new Map();
+  const savedIds = new Set((S.rade || []).map((r) => r.id));
   (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
-    const to = Number(t.to), kh = khoaKey(t.lop, hk), id = `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
+    // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
+    // Môn đã lưu phân công theo tổ GV (trước khi đổi cách xếp) thì giữ nguyên chỗ cũ, không tách đôi.
+    const kh = khoaKey(t.lop, hk), idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
+    const toG = Number(t.to), toN = toG === 3 ? 3 : { STA: 1, NNA: 2 }[parseLop(t.lop)?.ng] || toG;
+    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
     if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
     m.get(id).lops.add(t.lop.trim());
     if (t.email) m.get(id).em.add(t.email);
