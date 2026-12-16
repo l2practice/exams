@@ -107,7 +107,8 @@ export function parseTkb(table, roster) {
   const col = (re) => table[h].findIndex((c) => re.test(norm(c)));
   const c = { gv: col(/giang vien|ho ten|email|gv/), thu: col(/^thu/), tiet: col(/tiet/), hp: col(/hoc phan|mon/), lop: col(/lop/), phong: col(/phong/), tu: col(/tu ngay|bat dau/), den: col(/den ngay|ket thuc/) };
   const byName = new Map(roster.map((r) => [norm(r.name), r])), byEmail = new Map(roster.map((r) => [r.email, r]));
-  const iso = (v) => { const m = String(v || "").match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+  // 28/12/2026 hoặc 28/12/26 (Excel hay hiện năm 2 chữ số)
+  const iso = (v) => { const m = String(v || "").match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?!\d)/); return m ? `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
   const rows = [], bad = [];
   table.slice(h + 1).forEach((r, i) => {
     const g = (k) => (c[k] < 0 ? "" : String(r[c[k]] ?? "").trim());
@@ -129,6 +130,8 @@ async function importFile(f) {
     importRows = rows;
     $("tkbImp").innerHTML = `<p><b>Đọc được ${rows.length} buổi dạy</b> của ${new Set(rows.map((r) => r.email)).size} giảng viên.</p>
       ${bad.length ? `<div class="warnbox">Bỏ qua ${bad.length} dòng:<br>${bad.slice(0, 8).map(esc).join("<br>")}${bad.length > 8 ? "<br>…" : ""}</div>` : ""}
+      ${rows.some((r) => !r.tuNgay) ? `<div class="warnbox"><b>${rows.filter((r) => !r.tuNgay).length} buổi chưa có ngày bắt đầu</b> (sẽ áp dụng ngay tuần này).
+        <label class="tkb-impday">Ngày bắt đầu cho các buổi này <input class="field" type="date" id="tkbImpTu"></label></div>` : ""}
       ${rows.length ? `<button class="primary" id="tkbImpGo">Thêm ${rows.length} buổi dạy</button>` : ""}`;
   } catch { $("tkbImp").innerHTML = `<p class="err">Không đọc được file. Kiểm tra định dạng rồi thử lại.</p>`; }
 }
@@ -165,7 +168,8 @@ export function tkbClick(e) {
     return true;
   }
   if (e.target.closest("#tkbImpGo")) {
-    const n = importRows.length;
+    const tu = $("tkbImpTu")?.value || "", n = importRows.length;
+    if (tu) importRows.forEach((r) => { if (!r.tuNgay) r.tuNgay = tu; });
     addRows(importRows).then(() => { importRows = []; $("tkbImp").innerHTML = ""; toast(`Đã thêm ${n} buổi dạy.`); }).catch((er) => toast("Không lưu được (" + (er.code || er.message) + ")."));
     return true;
   }
