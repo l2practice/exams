@@ -62,11 +62,16 @@ const extOf = (name) => "ext:" + String(name).trim().replace(/\s+/g, " ").replac
 const nameOf = (email) => (isExt(email) ? email.slice(4) : S.roster.find((r) => r.email === email)?.name || email || "");
 const emailOf = (name) => { const k = norm(name); return k ? S.roster.find((r) => norm(r.name) === k)?.email || "" : ""; };
 const phoneOf = (email) => S.roster.find((r) => r.email === email)?.phone || (S.teachersAll || []).find((t) => t.email === email)?.phone || "";
-/** Tên gọi ngắn: tên (Tú); trùng tên với GV khác thì thêm tên đệm (Lan Anh). */
+/** Tên gọi ngắn ở Ghi chú: chỉ tên (Phong); trùng tên với GV khác (không kể dấu: Hà / Hạ, Thủy / Thúy) thì thêm
+ *  chữ cái của chữ đứng trước tên (H.Hà, N.Hà). SHORT: cách gọi khoa chọn riêng (L.Anh luôn dùng; các tên khác chỉ khi trùng). */
+const SHORT = { "mai thi lan anh": "L.Anh", "vu thu ha": "V.Hà", "tran van tuan": "T.Tuấn", "pham van thoa": "P.Thỏa", "ngo thi thuy": "N.Thúy" };
+const ALWAYS = new Set(["mai thi lan anh"]);
 const shortName = (e) => {
-  const w = nameOf(e).trim().split(/\s+/), last = norm(w[w.length - 1] || "");
+  const full = nameOf(e).trim(), w = full.split(/\s+/), k = norm(full), last = norm(w[w.length - 1] || "");
+  if (ALWAYS.has(k)) return SHORT[k];
   const dup = S.roster.some((x) => x.email !== e && norm(String(x.name).trim().split(/\s+/).pop()) === last);
-  return w.slice(dup && w.length > 2 ? -2 : -1).join(" ");
+  if (!dup || w.length < 2) return w[w.length - 1] || "";
+  return SHORT[k] || `${w[w.length - 2][0].toUpperCase()}.${w[w.length - 1]}`;
 };
 /** Dòng đầu của Ghi chú: "Tên SĐT" của giám khảo 1 và 2 (chưa có giám khảo thì của GV ra đề). */
 const phoneLines = (r) => { const gk = uniq([...r.gk1s, ...r.gk2s]);
@@ -148,7 +153,12 @@ export function radeHtml() {
 }
 export const radeMineHtml = radeHtml;
 
+/** GV (không sửa được): học kỳ chưa có phân công nào được lưu → báo rõ, tránh nhớ nhầm với học kỳ khác. */
+const notYet = () => !editTos().length && !(S.rade || []).some((r) => r.namHoc === S.cfg.namHoc && r.hk === hk);
+const notYetBox = () => `<div class="warnbox rd-notyet"><b>Chưa có phân công ra đề & chấm thi cho ${esc(HK[hk])}.</b><br>Khoa sẽ thông báo khi có.${hk !== hkNow() ? ` Phân công đang thực hiện là của <b>${esc(HK[hkNow()])}</b>.` : ""}</div>`;
+
 function allHtml(hkSel) {
+  if (notYet()) return `<div class="card rd-filter">${hkSel}</div>` + notYetBox();
   const f = filt(), opts = khOpts(), list = subjects();
   const chip = (kind, v, label) => { const on = !f[kind].includes(String(v)); return `<label class="fchip ${on ? "on" : ""}"><input type="checkbox" data-rdf="${kind}" value="${esc(String(v))}" ${on ? "checked" : ""}> ${esc(label)}</label>`; };
   const allBtn = (kind, vals) => `<button type="button" class="linkbtn" data-rdall="${kind}">${vals.every((v) => !f[kind].includes(String(v))) ? "Bỏ chọn" : "Chọn tất cả"}</button>`;
@@ -475,7 +485,7 @@ function mineHtml(hkSel) {
   const me = S.me.email, today = todayIso();
   const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).sort((a, b) => (a.hanNop || "9").localeCompare(b.hanNop || "9"));
   const sel = `<div class="card rd-filter">${hkSel}</div><h3 class="sec-h">Phân công của tôi</h3>`;
-  if (!mine.length) return sel + `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`;
+  if (!mine.length) return sel + (notYet() ? notYetBox() : `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`);
   return sel + `<div class="card flush"><div class="tbl-wrap"><table class="list rade-mine"><thead><tr><th>Môn · Lớp</th><th>Vai trò</th><th>Hạn nộp đề</th><th>Ngày thi</th><th>Tình trạng</th></tr></thead><tbody>
     ${mine.map((r) => { const [g1, g2] = gkLists(r), gks = uniq([...g1, ...g2]), isGk = gks.includes(me), ras = r.raDes || [r.raDe].filter(Boolean), isRa = ras.includes(me);
       const late = isRa && !r.daNop && r.hanNop && r.hanNop < today;
