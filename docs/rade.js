@@ -125,6 +125,8 @@ function isVanDap(hocPhan) {
   const k = norm(hocPhan);
   return /\b(noi|speaking|van dap)\b/.test(k) || Object.values(S.slotsBy).flat().some((s) => s.vanDap && s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon))));
 }
+/** Ca thi vấn đáp: chọn trong ô Ca; chưa chọn thì đọc từ chữ "Ca 1…" của ô ca / hình thức. */
+const caOf = (r) => Number(r.caThi) || Number((String(r.thiNote || "").match(/ca\s*([1-4])\b/i) || [])[1] || 0);
 const notes = () => [1, 2, 3, 4].map((c) => `Ca ${c} – ${caInfo(c).start.replace(":", "h").replace(/^0/, "")}`).concat(["Làm bài tiểu luận", "Vấn đáp"]);
 
 // ---------------------------------------------------------------- Bộ lọc (nhớ trên máy): lưu các ô BỎ chọn để tổ / khoá mới mặc định được chọn
@@ -164,6 +166,7 @@ function allHtml(hkSel) {
   const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
+    <button id="rdVd" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
     <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
   const body = groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("")
     : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`;
@@ -178,14 +181,15 @@ function tableHtml(g, rs) {
   const pick = (r, k, ph, val = "") => `<input class="field gvpick" type="text" list="rdGvList" data-rade="${esc(r.id)}" data-k="${k}" value="${esc(val)}" placeholder="${ph}" autocomplete="off">`;
   const chips = (r, k, a) => `<div class="gks">${a.map((e) => `<span class="gkchip">${esc(nameOf(e))}<button type="button" data-rdgkdel="${esc(r.id)}" data-k="${k}" data-e="${esc(e)}" aria-label="Bỏ ${esc(nameOf(e))}">×</button></span>`).join("")}
     ${pick(r, k + "Add", a.length ? "+ Thêm" : "Gõ tên…")}</div>`;
-  const day = (r) => (r.ngayThi ? `<b>${dmy(r.ngayThi)}</b>${r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : ""}`
+  const day = (r) => (r.ngayThi ? `<b>${dmy(r.ngayThi)}</b>${r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : r.vanDap && caOf(r) ? `<div class="small muted">Ca ${caOf(r)}</div>` : ""}`
     : r.thiNote ? `<span class="small">${esc(r.thiNote)}</span>` : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span><div class="small muted">theo lịch thi</div>` : `<span class="muted">—</span>`);
   const row = (r, i) => (ed ? `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b><div class="small muted">${esc(r.lop)}</div>
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="vanDap" ${r.vanDap ? "checked" : ""}> Vấn đáp</label></td>
       <td class="rd-day"><input class="field" type="date" data-rade="${esc(r.id)}" data-k="ngayThi" value="${esc(r.ngayThi || "")}" aria-label="Ngày thi">
-        <input class="field" type="text" list="rdNoteList" maxlength="60" data-rade="${esc(r.id)}" data-k="thiNote" value="${esc(r.thiNote || "")}" placeholder="Ca / hình thức" aria-label="Ca thi hoặc hình thức"></td>
+        <input class="field" type="text" list="rdNoteList" maxlength="60" data-rade="${esc(r.id)}" data-k="thiNote" value="${esc(r.thiNote || "")}" placeholder="Ca / hình thức" aria-label="Ca thi hoặc hình thức">
+        ${r.vanDap ? `<select class="sel field rd-ca" data-rade="${esc(r.id)}" data-k="caThi" aria-label="Ca thi vấn đáp"><option value="0">Ca thi…</option>${[1, 2, 3, 4].map((c) => `<option value="${c}" ${caOf(r) === c ? "selected" : ""}>Ca ${c}</option>`).join("")}</select>` : ""}</td>
       <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> Đã nộp đề</label></td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
@@ -325,6 +329,7 @@ async function saveAll(items = pending) {
     if (/van dap/.test(norm(x.thiNote))) patch.vanDap = true;
     return save(x.id, patch, r);
   }));
+  if (ok.some((x) => x.gk1s.length || x.gk2s.length)) vdSoon();
   const f = filt(); ok.forEach((x) => { f.to = f.to.filter((v) => v !== String(x.to)); f.kh = f.kh.filter((v) => v !== x.kh); }); setFilt(f);
   return ok.length;
 }
@@ -360,6 +365,7 @@ export function radeChange(e) {
   if (!r) return true;
   let patch = { [k]: t.value.trim() };
   if (k === "vanDap" || k === "daNop") patch = { [k]: t.checked };
+  if (k === "caThi") patch = { caThi: Number(t.value) || 0 };
   if (k.endsWith("Add")) {   // raDeAdd / gk1Add / gk2Add → thêm vào danh sách raDes / gk1s / gk2s
     let em = findGv(t.value); const lk = k.slice(0, -3) + "s";
     const v = t.value.trim();
@@ -372,8 +378,17 @@ export function radeChange(e) {
     patch = { [lk]: [...r[lk], em] };
     t.blur();
   }
-  save(id, patch, r).then(() => toast("Đã lưu.")).catch(fail);
+  save(id, patch, r).then(() => { toast("Đã lưu."); if (["vanDap", "ngayThi", "thiNote", "caThi", "gk1s", "gk2s"].some((x) => x in patch) && (r.vanDap || "vanDap" in patch)) vdSoon(); }).catch(fail);
   return true;
+}
+
+// ---------------------------------------------------------------- Vấn đáp → lịch coi thi (Apps Script ghi ca cho giám khảo, gửi mail nhắc như ca thường)
+let vdTimer = 0;
+const vdMsg = (j) => (j.added || j.removed ? `Lịch coi thi vấn đáp: ${j.added ? `thêm ${j.added} lượt` : ""}${j.added && j.removed ? ", " : ""}${j.removed ? `gỡ ${j.removed} lượt` : ""}.` : "Lịch coi thi vấn đáp đã khớp, không có gì thay đổi.");
+function vdSoon() {   // gom nhiều lần sửa liền nhau thành một lần đồng bộ
+  clearTimeout(vdTimer);
+  vdTimer = setTimeout(() => post("radeVd", {}).then((j) => { if (!j.ok) throw new Error(j.error); if (j.added || j.removed) toast(vdMsg(j)); })
+    .catch((er) => console.warn("radeVd", er)), 2500);
 }
 
 export function radeClick(e) {
@@ -396,7 +411,7 @@ export function radeClick(e) {
   }
   if (t.dataset.rdgkdel) {
     const r = subjects().find((x) => x.id === t.dataset.rdgkdel), lk = t.dataset.k + "s";
-    if (r) save(r.id, { [lk]: r[lk].filter((x) => x !== t.dataset.e) }, r).then(() => toast("Đã bỏ.")).catch(fail);
+    if (r) save(r.id, { [lk]: r[lk].filter((x) => x !== t.dataset.e) }, r).then(() => { toast("Đã bỏ."); if (r.vanDap && lk !== "raDes") vdSoon(); }).catch(fail);
     return true;
   }
   if (t.id === "rdAddOpen") {
@@ -445,6 +460,13 @@ export function radeClick(e) {
     t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
     post("radeNotify", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
       .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
+      .finally(() => { t.disabled = false; t.innerHTML = old; });
+    return true;
+  }
+  if (t.id === "rdVd") {
+    t.disabled = true; const old = t.innerHTML; t.textContent = "Đang cập nhật…"; clearTimeout(vdTimer);
+    post("radeVd", {}).then((j) => { if (!j.ok) throw new Error(j.error); toast(vdMsg(j)); })
+      .catch((er) => { $("rdErr").textContent = "Chưa cập nhật được (" + er.message + "). Thử lại sau ít phút."; })
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
   }
