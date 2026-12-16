@@ -102,22 +102,28 @@ async function addOne() {
 
 /** Đọc bảng TKB: tìm dòng tiêu đề, ghép GV theo email hoặc họ tên trong danh sách. */
 export function parseTkb(table, roster) {
-  const h = table.findIndex((r) => r.some((c) => /thứ|thu/i.test(norm(c))) && r.some((c) => /tiet/.test(norm(c))));
+  // Dòng tiêu đề: có ô đúng là "Thứ" và ô "Tiết" (không lấy nhầm dòng ghi chú kiểu "Môn 30 tiết… kết thúc…")
+  const h = table.findIndex((r) => r.some((c) => /^thu\b/.test(norm(c)) && norm(c).length <= 12) && r.some((c) => /^tiet\b/.test(norm(c)) && norm(c).length <= 12));
   if (h < 0) return { rows: [], bad: ["Không thấy dòng tiêu đề có cột Thứ và Tiết."] };
   const col = (re) => table[h].findIndex((c) => re.test(norm(c)));
   const c = { gv: col(/giang vien|ho ten|email|gv/), thu: col(/^thu/), tiet: col(/tiet/), hp: col(/hoc phan|mon/), lop: col(/lop/), phong: col(/phong/), tu: col(/tu ngay|bat dau/), den: col(/den ngay|ket thuc/) };
   const byName = new Map(roster.map((r) => [norm(r.name), r])), byEmail = new Map(roster.map((r) => [r.email, r]));
   // 28/12/2026 hoặc 28/12/26 (Excel hay hiện năm 2 chữ số)
-  const iso = (v) => { const m = String(v || "").match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?!\d)/); return m ? `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+  const iso = (v) => {
+    const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    if (v instanceof Date) return isNaN(v) ? "" : ymd(new Date(v.getTime() + 12 * 3600e3));        // ô kiểu ngày của Excel
+    if (typeof v === "number" || /^\d{5}$/.test(String(v).trim())) { const n = Number(v); return n > 30000 && n < 80000 ? ymd(new Date(Date.UTC(1899, 11, 30 + n, 12))) : ""; }   // số ngày Excel
+    const m = String(v || "").match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?!\d)/); return m ? `${m[3].length === 2 ? "20" + m[3] : m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+  };
   const rows = [], bad = [];
   table.slice(h + 1).forEach((r, i) => {
-    const g = (k) => (c[k] < 0 ? "" : String(r[c[k]] ?? "").trim());
+    const g = (k) => (c[k] < 0 ? "" : String(r[c[k]] ?? "").trim()), raw = (k) => (c[k] < 0 ? "" : r[c[k]]);
     if (!g("tiet") && !g("hp")) return;
     const who = byEmail.get(g("gv").toLowerCase()) || byName.get(norm(g("gv")));
     const t = norm(g("thu")), thu = /cn|chu nhat/.test(t) ? 8 : Number((t.match(/[2-7]/) || [])[0]);
     if (!who || !thu || !g("tiet") || !g("hp")) { bad.push(`Dòng ${h + i + 2}: ${!who ? `không thấy GV "${g("gv")}" trong danh sách` : !thu ? "thiếu thứ" : "thiếu tiết hoặc học phần"}`); return; }
     if (!isFaculty() && !manageTos().includes(Number(who.to))) { bad.push(`Dòng ${h + i + 2}: ${who.name} không thuộc tổ của bạn`); return; }
-    rows.push({ email: who.email, name: who.name, to: Number(who.to) || 0, thu, tiet: g("tiet"), hocPhan: g("hp"), lop: g("lop"), phong: g("phong"), tuNgay: iso(g("tu")), denNgay: iso(g("den")) });
+    rows.push({ email: who.email, name: who.name, to: Number(who.to) || 0, thu, tiet: g("tiet"), hocPhan: g("hp"), lop: g("lop"), phong: g("phong"), tuNgay: iso(raw("tu")), denNgay: iso(raw("den")) });
   });
   return { rows, bad };
 }
@@ -125,8 +131,9 @@ export function parseTkb(table, roster) {
 async function importFile(f) {
   try {
     const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
-    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: "string", raw: true }) : XLSX.read(await f.arrayBuffer(), { dateNF: "dd/mm/yyyy" });
-    const { rows, bad } = parseTkb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" }), S.roster);
+    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: "string", raw: true }) : XLSX.read(await f.arrayBuffer(), { cellDates: true });
+    // raw: ô ngày giữ nguyên kiểu Date (chữ hiển thị có thể là tháng/ngày kiểu Mỹ, đọc nhầm)
+    const { rows, bad } = parseTkb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: "" }), S.roster);
     importRows = rows;
     $("tkbImp").innerHTML = `<p><b>Đọc được ${rows.length} buổi dạy</b> của ${new Set(rows.map((r) => r.email)).size} giảng viên.</p>
       ${bad.length ? `<div class="warnbox">Bỏ qua ${bad.length} dòng:<br>${bad.slice(0, 8).map(esc).join("<br>")}${bad.length > 8 ? "<br>…" : ""}</div>` : ""}
