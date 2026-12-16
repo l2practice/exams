@@ -18,6 +18,8 @@ export function tkbHk(t) {
   const m = Number(d.slice(5, 7));
   return m === 7 ? 3 : m >= 8 && m <= 11 ? 1 : 2;
 }
+/** Buổi có thuộc học kỳ đang xem trên thanh trên cùng không (cả năm: luôn có). */
+export const tkbInHk = (t) => !S.hk || tkbHk(t) === S.hk;
 /** Ngày cuối của buổi dạy: "Đến ngày"; không ghi thì dừng trước ngày GV đó bắt đầu học kỳ sau (TKB học kỳ mới đã nhập). */
 export function tkbEnd(t, all) {
   if (t.denNgay) return t.denNgay;
@@ -37,7 +39,7 @@ let pickGv = "", importRows = [];
 export function tkbHtml() {
   const gvs = teachersMine();
   if (!gvs.some((g) => g.email === pickGv)) pickGv = gvs[0]?.email || "";
-  const rows = (S.tkbAll || []).filter((t) => t.email === pickGv).sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
+  const rows = (S.tkbAll || []).filter((t) => t.email === pickGv && tkbInHk(t)).sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
   const last = rows.at(-1) || {};
   return `<div class="card"><h2>Thời khoá biểu của giảng viên</h2>
       <p class="small">Khi GV ghi nhận đổi giờ giảng, app dựa vào thời khoá biểu này để điền sẵn học phần, lớp, tiết, phòng theo ngày họ chọn.</p>
@@ -180,11 +182,11 @@ export function tkbClick(e) {
     return true;
   }
   if ((el = e.target.closest("[data-tkbselall]"))) {
-    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv), all = rows.every((t) => sel.has(t.id));
+    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv && tkbInHk(t)), all = rows.every((t) => sel.has(t.id));
     rows.forEach((t) => (all ? sel.delete(t.id) : sel.add(t.id))); S.render(); return true;
   }
   if (e.target.closest("#tkbDelSel")) {
-    const ids = (S.tkbAll || []).filter((t) => t.email === pickGv && sel.has(t.id)).map((t) => t.id);
+    const ids = (S.tkbAll || []).filter((t) => t.email === pickGv && tkbInHk(t) && sel.has(t.id)).map((t) => t.id);
     if (ids.length) ask({ title: `Xoá ${ids.length} buổi dạy đã chọn?`, ok: "Xoá", cancel: "Giữ lại", danger: true }).then((ok) => ok && delIds(ids));
     return true;
   }
@@ -197,7 +199,7 @@ export function tkbClick(e) {
   if (e.target.closest("#tkbAllGo")) {
     const tu = $("tkbAllTu").value, den = $("tkbAllDen").value;
     if (tu && den && den < tu) { toast("\"Đến ngày\" phải sau \"Từ ngày\"."); return true; }
-    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv);
+    const rows = (S.tkbAll || []).filter((t) => t.email === pickGv && tkbInHk(t));
     ask({ title: `Đặt ngày cho ${rows.length} buổi dạy?`, text: tu || den ? `Áp dụng từ ${tu ? dmy(tu) : "đầu học kỳ"} đến ${den ? dmy(den) : "hết học kỳ"}.` : "Bỏ ngày: các buổi áp dụng cả học kỳ.", ok: "Áp dụng" })
       .then((ok) => ok && setDates(rows.map((t) => t.id), { tuNgay: tu, denNgay: den }));
     return true;

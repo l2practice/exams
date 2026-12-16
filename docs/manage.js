@@ -10,10 +10,11 @@ import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
   statusOf, canEditCa, notOpenYet, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
 } from "./core.js";
+import { tkbInHk } from "./tkb.js";
 
 const dmy = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 function sampleDates() { const a = new Date(); a.setDate(a.getDate() + 14); const b = new Date(a); b.setDate(b.getDate() + 4); return `${dmy(a)}\n${dmy(a)}-${dmy(b)}`; }
-const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
+const dotName = (id) => (S.dotsAll || S.dots).find((d) => d.id === id)?.name || "";
 const scopeLabel = () => (allScope() ? "Toàn khoa (cả 3 tổ)" : `Tổ ${TO_LABEL[manageTos()[0]]}`);
 
 // =====================================================================  1. Thống kê giảng viên
@@ -67,7 +68,7 @@ const skeleton = () => `<div class="kpis4">${[1, 2, 3, 4].map(() => `<div class=
 const statTabs = () => `<div class="seg stat-tabs"><button class="${S.statTab !== "day" ? "on" : ""}" data-stattab="thi">Giờ coi thi</button><button class="${S.statTab === "day" ? "on" : ""}" data-stattab="day">Giờ dạy</button></div>`;
 function dayStatsHtml() {
   const chuan = TIET_CHUAN(), tos = manageTos(), by = {};
-  (S.tkbAll || []).filter((t) => tos.includes(Number(t.to))).forEach((t) => (by[t.email] ||= []).push(t));
+  (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)) && tkbInHk(t)).forEach((t) => (by[t.email] ||= []).push(t));
   const rows = S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => { const list = by[t.email] || [], tiet = tietOf(list);
     return { name: t.name, to: t.to, buoi: list.length, tiet, thua: Math.max(0, tiet - chuan), thieu: Math.max(0, chuan - tiet) }; });
   const gs = S.daySort || { k: "tiet", dir: -1 };
@@ -284,7 +285,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
   const tos = manageTos();
   if (tos.some((t) => !Number.isInteger(need[t]) || need[t] < 0 || need[t] > 20)) throw new Error("Số giảng viên cần phải là số nguyên từ 0 đến 20.");
   if (combos.some((c) => !(c.need > 0)) && tos.every((t) => !(need[t] > 0))) throw new Error("Nhập số giảng viên cần (từ 1 trở lên) cho tổ của bạn.");
-  const dot = S.dots.find((d) => d.id === dotId);
+  const dot = (S.dotsAll || S.dots).find((d) => d.id === dotId);
   if (!dot) throw new Error("Chọn đợt thi.");
   const pastDays = allowPast ? [] : [...new Set(combos.map((c) => c.date).filter((d) => d < todayIso()))];   // nhập tay / quét AI; file có sẵn dấu "x" thì được ghi lại ca đã coi thi
   if (pastDays.length) throw new Error("Không thêm được ca vào ngày đã qua: " + pastDays.slice(0, 3).map((d) => fmtLong(d)).join("; ") + ". Hãy chọn ngày từ hôm nay trở đi.");
@@ -428,7 +429,7 @@ async function compress(file) {
 
 async function runScan(file) {
   $("scanErr").textContent = ""; $("scanMsg").textContent = "Đang xử lý ảnh…"; $("scanPreview").innerHTML = ""; scanRows = [];
-  const dot = S.dots.find((d) => d.id === $("addDot").value);
+  const dot = (S.dotsAll || S.dots).find((d) => d.id === $("addDot").value);
   try {
     if (!scriptUrl) throw new Error("no_url");
     const { b64, mime } = await compress(file);
@@ -499,7 +500,7 @@ const deadlineHtml = (d) => `<label class="dl"><span>Bắt đầu đăng ký</sp
 
 /** Xuất bảng phân công coi thi của một đợt theo mẫu của khoa. */
 async function exportDotXlsx(dotId) {
-  const dot = S.dots.find((x) => x.id === dotId); if (!dot) return;
+  const dot = (S.dotsAll || S.dots).find((x) => x.id === dotId); if (!dot) return;
   try { await exportExamXlsx({ dot, slots: (S.slotsBy[dotId] || []).filter((s) => s.active !== false && totalNeedOf(s) > 0), regs: S.regsBy[dotId] || [], roster: S.roster, cfg: S.cfg }); }
   catch { toast("Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại."); }
 }
@@ -527,7 +528,7 @@ async function saveOpenAt(dotId) {
 }
 
 async function setDotStatus(dotId, status) {
-  const d = S.dots.find((x) => x.id === dotId); if (!d) return;
+  const d = (S.dotsAll || S.dots).find((x) => x.id === dotId); if (!d) return;
   const open = status === "MO", remind = !open && statusOf(d) === "SOAN";   // lịch đã phân công xong ở nơi khác: GV chỉ xem và được nhắc
   if (remind) {
     if (!(await ask({ title: "Chỉ nhắc lịch, không mở đăng ký?", rows: [["Đợt thi", d.name]], ok: "Đồng ý", cancel: "Quay lại",
@@ -687,14 +688,14 @@ const knCell = (s) => (isOther(s) ? esc(slotWho(s)) : `<div class="kncell">${knP
 
 export function refreshAddList() {
   const box = $("addList"); if (!box) return;
-  const cur = S.dots.find((d) => d.id === $("slotDot")?.value);
-  for (const o of $("slotDot").options) { const d = S.dots.find((x) => x.id === o.value); if (d) o.textContent = `${d.name} (${STATUS_LABEL[statusOf(d)]})`; }   // trạng thái đổi realtime
+  const cur = (S.dotsAll || S.dots).find((d) => d.id === $("slotDot")?.value);
+  for (const o of $("slotDot").options) { const d = (S.dotsAll || S.dots).find((x) => x.id === o.value); if (d) o.textContent = `${d.name} (${STATUS_LABEL[statusOf(d)]})`; }   // trạng thái đổi realtime
   if (!$("dotAct").contains(document.activeElement)) $("dotAct").innerHTML = !cur ? "" : deadlineHtml(cur) + (statusOf(cur) === "MO" ? `<button class="danger" data-dotst="DONG">Đóng đăng ký</button>` : `<button class="primary" data-dotst="MO">Mở đăng ký cho giảng viên</button>` + (statusOf(cur) === "SOAN" ? ` <button data-dotst="DONG">Chỉ nhắc lịch (không mở đăng ký)</button>` : ""));
   if (document.activeElement && box.contains(document.activeElement)) return;
   const dotId = $("slotDot")?.value, tos = manageTos();
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
-  const editable = canEditCa(S.dots.find((d) => d.id === dotId));
+  const editable = canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId));
   const rows = slots.map((s) => `<tr>
     <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td><input class="field mon-in" data-mon="${esc(s.id)}" value="${esc(s.mon || "")}" maxlength="120" placeholder="Tên môn" aria-label="Môn thi"></td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""}> Vấn đáp</label></td>

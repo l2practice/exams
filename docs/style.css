@@ -1123,3 +1123,8 @@ table.xl.pc-lop td{white-space:normal}
 .pc-ng label{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;min-height:36px}
 .pc-ng input{width:20px;height:20px;accent-color:var(--p)}
 .pc-ng-sep{width:1px;align-self:stretch;background:var(--line);margin:0 4px}
+
+/* Lọc học kỳ trên thanh trên cùng */
+.hk-top{margin:0;display:inline-flex}.hk-top .sel{min-height:36px;padding:4px 30px 4px 10px;font-size:.88rem;width:auto;font-weight:600}
+@media(max-width:860px){.hk-top .sel{min-height:32px;font-size:.8rem;padding:2px 26px 2px 8px}}
+.hk-top .sel.on{background-color:var(--p);color:#fff;border-color:var(--p)}

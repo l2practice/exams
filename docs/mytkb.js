@@ -1,6 +1,6 @@
 // Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca coi thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
 import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, khoaTxt, nganhTxt, coSoTxt, fmtLong } from "./core.js";
-import { THU, thuOf, tkbOn, tkbEnd } from "./tkb.js";
+import { THU, thuOf, tkbOn, tkbEnd, tkbInHk } from "./tkb.js";
 
 // Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
 export const TIET = { 1: "07:00", 2: "07:50", 3: "08:40", 4: "09:35", 5: "10:25", 6: "13:00", 7: "13:50", 8: "14:40", 9: "15:35", 10: "16:25", 11: "17:30", 12: "18:20", 13: "19:10", 14: "20:00" };
@@ -76,7 +76,7 @@ function thiDetail(id) {
   const nameOf = (e) => S.roster.find((x) => x.email === e)?.name || e;
   const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
     .map((x) => nameOf(x.email)).sort((a, b) => a.localeCompare(b, "vi"));
-  const dot = S.dots.find((d) => d.id === r.dotId)?.name || "";
+  const dot = (S.dotsAll || S.dots).find((d) => d.id === r.dotId)?.name || "";
   ask({ title: `Coi thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đóng", cancel: null,
     rows: [["Ngày", fmtLong(r.date)], ["Giờ", `Bắt đầu ${ci.start} · có mặt lúc ${ci.arrive}`], ["Khoá", s ? khoaTxt(s) : ""], ["Ngành", s ? nganhTxt(s) : ""], ["Địa điểm", s ? coSoTxt(s) : ""], ["Môn", s?.mon || ""], ["Hình thức", s?.vanDap ? "Vấn đáp" : ""], ["Đợt", dot]],
     chips: same.length ? { label: `Coi thi cùng ca ${r.ca} (${same.length})`, names: same } : null });
@@ -97,7 +97,7 @@ function calHtml(src, views, top = "") {
   const nav = `<div class="cal-nav">${view === "list" ? "" : `<button data-cal="-1" aria-label="Trước">‹</button><button data-cal="0">Hôm nay</button><button data-cal="1" aria-label="Sau">›</button><b class="cal-range">${range}</b>`}
     <div class="seg">${views.map((v) => `<button class="${view === v ? "on" : ""}" data-calv="${v}">${label[v]}</button>`).join("")}</div></div>`;
   const wrap = (body) => `<div class="card flush cal-card">${top}${nav}${body}</div>`;
-  if (view === "list") return wrap(`<div class="cal-pad">${listHtml(src.tkb)}</div>`);
+  if (view === "list") return wrap(`<div class="cal-pad">${listHtml(src.tkb.filter(tkbInHk))}</div>`);
   if (view === "week") {
     if (!days.includes(selDay)) selDay = days.includes(today) ? today : days[0];
     const grid = `<div class="cal-wk">${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div>

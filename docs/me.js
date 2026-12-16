@@ -7,8 +7,8 @@ import { icon } from "./icons.js";
 import { tietOf, TIET_CHUAN, upcomingItems } from "./mytkb.js";
 import { scriptUrl } from "./firebase-config.js";
 
-const dotOf = (s) => S.dots.find((d) => d.id === s.dotId);
-const dotName = (id) => S.dots.find((d) => d.id === id)?.name || "";
+const dotOf = (s) => (S.dotsAll || S.dots).find((d) => d.id === s.dotId);
+const dotName = (id) => (S.dotsAll || S.dots).find((d) => d.id === id)?.name || "";
 const openFirst = (a, b) => (isRegOpen(b) - isRegOpen(a)) || (b.order || 0) - (a.order || 0);
 const slotKey = (a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || String(a.nganh).localeCompare(String(b.nganh));
 const myIds = () => new Set(S.myYear.map((r) => r.slotId));
@@ -87,7 +87,8 @@ function warnings(regs) {
 export function mineHtml(tab) {
   const today = todayIso(), prior = Number(S.me.prior || 0), min = S.cfg.minCa || 20;
   const regs = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), w = warnings(regs);
-  const past = tab === "past", list = regs.filter((r) => (past ? r.date < today : r.date >= today));
+  const vis = new Set(S.dots.map((d) => d.id)), inHk = (r) => !S.hk || vis.has(r.dotId) || !(S.dotsAll || []).some((d) => d.id === r.dotId);   // học kỳ đang xem
+  const past = tab === "past", list = regs.filter((r) => inHk(r) && (past ? r.date < today : r.date >= today));
   if (past) list.reverse();                                                        // đã coi thi: mới nhất lên đầu
   const nUp = regs.filter((r) => r.date >= today).length, nDone = regs.length - nUp + prior;
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
@@ -318,7 +319,7 @@ async function cancel(s, confirmed = false) {
 /** Huỷ được khi: đợt chưa qua hạn chót đăng ký và còn ít nhất 48 giờ trước ca. Trả lý do nếu không huỷ được. */
 function cancelBlock(s) {
   if (s.vanDap) return "Đây là môn vấn đáp, bạn cần tham gia để đủ số lượng, hoặc bạn có thể đổi với giảng viên khác.";
-  if (!isRegOpen(S.dots.find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người coi thi thay (đổi ca).";
+  if (!isRegOpen((S.dotsAll || S.dots).find((d) => d.id === s.dotId))) return "Đã qua hạn chót đăng ký nên không thể huỷ. Hãy nhờ người coi thi thay (đổi ca).";
   if (hoursToStart(s) < 48) return "Không thể huỷ trong vòng 48 giờ trước ca thi. Hãy nhờ người coi thi thay (đổi ca).";
   return "";
 }

@@ -2,7 +2,7 @@
 // Tổ trưởng lập cả năm → gửi dự kiến (có hạn góp ý) → GV đồng ý / có ý kiến ("pcgdFb") → chỉnh, gửi lại → lưu chính thức → xuất Excel in.
 // GV thấy bảng của cả tổ mình (để tự trao đổi đổi môn); các tổ không thấy nhau; quản trị / thư ký khoa thấy cả 3 tổ.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, khoaList, manageTos } from "./core.js";
+import { db, S, $, esc, toast, khoaList, manageTos, setHk } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { loadExcelJS, exportPcgdXlsx } from "./xlsx-export.js";
@@ -122,7 +122,7 @@ export function pcgdHtml() {
   const tos = tosVisible();
   const toSel = tos.length > 1 ? `<div class="seg">${tos.map((t) => `<button class="${t === to ? "on" : ""}" data-pcto="${t}">${TO_CHIP[t]}</button>`).join("")}</div>` : `<b>${esc(TO_NAME[to])}</b>`;
   // Lọc HK chỉ cho admin / tổ trưởng (trang quản trị) để xem thống kê; GV chỉ xem tổng cả năm
-  if (!mgView()) hkF = 0;
+  hkF = mgView() && S.hk <= 2 ? S.hk : 0;   // theo học kỳ trên thanh trên cùng (GV luôn xem tổng cả năm)
   const hkSel = mgView() ? `<div class="seg">${[0, 1, 2].map((h) => `<button class="${h === hkF ? "on" : ""}" data-pchk="${h}">${HKL[h]}</button>`).join("")}</div>` : "";
   const [stl, stc] = STATE[d.state] || STATE.soan;
   const top = `<div class="card pc-top"><div class="pc-row">${toSel}${hkSel}<span class="grow"></span><span class="pill ${stc}">${stl}${d.state === "dukien" && d.han ? ` · hạn góp ý ${dmy(d.han)}` : ""}</span></div>${ed ? stateBar(d) : ""}<div class="err" id="pcErr" role="alert"></div></div>`;
@@ -611,7 +611,7 @@ export function pcgdClick(e) {
   if (!t.closest("#pcPage") && !t.closest("#pageActs")) return false;
   const to = curTo(), d = docOf(to);
   if (t.dataset.pcto) { pickTo = Number(t.dataset.pcto); adding = ""; S.render(); return true; }
-  if (t.dataset.pchk !== undefined) { hkF = Number(t.dataset.pchk); S.render(); return true; }
+  if (t.dataset.pchk !== undefined) { setHk(Number(t.dataset.pchk)); return true; }
   if (t.dataset.pcsort) { const k = t.dataset.pcsort; sortDir = sortK === k ? -sortDir : 1; sortK = k; S.render(); return true; }
   if (t.dataset.pcview) { view = t.dataset.pcview; S.render(); return true; }
   if (t.dataset.pcpanel !== undefined) { panel = panel === t.dataset.pcpanel ? "" : t.dataset.pcpanel; S.render(); window.scrollTo({ top: 0 }); return true; }

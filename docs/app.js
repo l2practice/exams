@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope, applyHk, setHk } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, trackInput, trackBusy } from "./changes.js";
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
@@ -230,6 +230,8 @@ function render() {
     : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" || S.route === "me:rade" ? radeActs() : pc ? pcgdActs() : "";
   const rd = S.route === "mg:rade" || S.route === "me:rade";
   $("awDate").hidden = !(ov || rd || pc || S.route === "me:tkb"); if (pc) $("awDate").textContent = pcgdSubtitle(); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân"; if (rd) $("awDate").textContent = radeSubtitle();
+  if ($("awHk") && $("awHk").value !== String(S.hk || 0)) $("awHk").value = String(S.hk || 0);
+  $("awHk")?.classList.toggle("on", !!S.hk);   // đang lọc: tô màu để không quên
   $("awYearBadge").innerHTML = S.cfg.namHoc ? icon("calendar") + `<span>Năm học ${esc(S.cfg.namHoc)}</span>` : "";
   $("awAvatar").textContent = initials(S.me.name);
   $("awUserName").textContent = $("awUserName2").textContent = S.me.name || S.me.email;
@@ -273,6 +275,7 @@ document.addEventListener("keydown", (e) => {
   const nx = order[order.indexOf(e.target) + (e.shiftKey ? -1 : 1)];
   if (nx) { e.preventDefault(); nx.focus(); nx.select?.(); }
 });
+$("awHk").onchange = (e) => setHk(e.target.value);
 $("page").onchange = (e) => { if (pcgdChange(e) || teamTkbChange(e) || changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
 $("page").oninput = (e) => { trackInput(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
@@ -340,8 +343,9 @@ onAuthStateChanged(auth, async (u) => {
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký
   S.unsub.push(onSnapshot(collection(db, "dots"), (qs) => {
-    S.dots = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => (a.order || 0) - (b.order || 0));
-    const ids = new Set(S.dots.map((d) => d.id));
+    S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => (a.order || 0) - (b.order || 0));
+    applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
+    const ids = new Set(S.dotsAll.map((d) => d.id));
     for (const id of Object.keys(S.unsubDots)) if (!ids.has(id)) { S.unsubDots[id](); delete S.unsubDots[id]; delete S.slotsBy[id]; delete S.regsBy[id]; }
     for (const id of ids) if (!S.unsubDots[id]) subscribeDot(id);
     S.dotsLoaded = true;

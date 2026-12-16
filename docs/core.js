@@ -30,6 +30,23 @@ export const S = {
   render: () => {},                            // app.js gán hàm vẽ lại
 };
 
+// ---------------------------------------------------------------- Học kỳ đang xem (thanh trên cùng): 0 = cả năm học
+try { S.hk = Number(localStorage.getItem("gacthi.hk")) || 0; } catch { S.hk = 0; }
+/** Học kỳ của một đợt thi, đọc từ tên ("2026-2027_HK1_…", "Học kỳ II…", "hè"); 0 = không rõ (luôn hiện, vd đợt Vấn đáp). */
+export function dotHk(d) {
+  const t = String(`${d.name || ""} ${d.hocKy || ""}`).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+  const m = t.match(/(?:^|[^a-z])hk\s*(i{1,2}|[123])(?![a-z0-9])|hoc ky\s*(i{1,2}|[123])(?![a-z0-9])/);   // "_HK1_": dấu gạch dưới cũng là chữ với \b
+  if (m) { const v = m[1] || m[2]; return v === "i" ? 1 : v === "ii" ? 2 : Number(v); }
+  return /(?:^|[^a-z])he(?![a-z])/.test(t) ? 3 : 0;
+}
+/** Áp bộ lọc học kỳ lên danh sách đợt: S.dots chỉ gồm đợt của học kỳ đang xem (đợt không rõ học kỳ luôn có). */
+export const applyHk = () => { S.dots = (S.dotsAll || []).filter((d) => !S.hk || !dotHk(d) || dotHk(d) === S.hk); };
+export function setHk(h) {
+  S.hk = Number(h) || 0;
+  try { localStorage.setItem("gacthi.hk", String(S.hk)); } catch { /* bỏ qua */ }
+  applyHk(); S.render?.();
+}
+
 // ---- Vai trò (do admin đặt ở cột E của tab GiaoVien) ----
 export const isFaculty = () => !!(S.me?.admin || S.me?.mod);   // quản trị hoặc thư ký khoa: quản lý cả 3 tổ
 export const dualRole = () => !!((S.me?.admin || S.me?.mod) && S.me?.leadTo);   // quản trị / thư ký kiêm tổ trưởng ("x,tt1")

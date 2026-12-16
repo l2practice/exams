@@ -2,7 +2,7 @@
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo } from "./core.js";
+import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
@@ -155,6 +155,7 @@ export const radeSubtitle = () => (S.me?.admin || S.me?.mod ? "Xem và chỉnh s
 export const radeActs = () => (editTos().length ? `<button class="mini" id="rdAddOpen">${icon("listCheck")} Phân công nhanh</button><button id="rdDocx">${icon("download")} Xuất Word</button><button class="primary" id="rdOneOpen">+ Thêm môn</button>` : "");
 
 export function radeHtml() {
+  if (S.hk && S.hk !== hk) hk = S.hk;   // học kỳ đang xem trên thanh trên cùng
   const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" class="${tab === "all" ? "on" : ""}" data-rdtab="all">Toàn khoa</button><button role="tab" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
   const hkSel = `<div class="rd-f-hk"><label for="rdHk">Học kỳ</label><select class="sel field" id="rdHk">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div>`;
   return `<div id="radePage">${tabs}${tab === "mine" ? mineHtml(hkSel) : allHtml(hkSel)}</div>`;
@@ -365,7 +366,7 @@ const fail = (er) => { const e = $("rdErr"); if (e) e.textContent = "Chưa lưu 
 
 export function radeChange(e) {
   const t = e.target;
-  if (t.id === "rdHk") { hk = Number(t.value); S.render(); return true; }
+  if (t.id === "rdHk") { hk = Number(t.value); if (S.hk) setHk(hk); else S.render(); return true; }
   if (t.id?.startsWith("rdOne")) { one[t.id] = t.value; return true; }
   if (t.id === "rdSign") { store.set("gacthi.radeSign", t.value.trim()); return true; }
   if (t.dataset.rdf) { const f = filt(), k = t.dataset.rdf; f[k] = t.checked ? f[k].filter((x) => x !== t.value) : uniq([...f[k], t.value]); setFilt(f); S.render(); return true; }
