@@ -198,6 +198,10 @@ function tableHtml(g, rs) {
     ${pick(r, k + "Add", a.length ? "+ Thêm" : "Gõ tên…")}</div>`;
   const day = (r) => (r.ngayThi ? `<b>${dmy(r.ngayThi)}</b>${r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : r.vanDap && caOf(r) ? `<div class="small muted">Ca ${caOf(r)}</div>` : ""}`
     : r.thiNote ? `<span class="small">${esc(r.thiNote)}</span>` : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span><div class="small muted">theo lịch thi</div>` : `<span class="muted">—</span>`);
+  // Theo dõi nộp đề: tổ trưởng / quản lý tick ngay ở bảng (không cần bấm Sửa); người khác chỉ thấy trạng thái
+  const nop = (r) => (r.vanDap ? "" : can ? `<label class="rd-nop ${r.daNop ? "ok" : ""}"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}</label>`
+    : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : "");
+  const nNop = rs.filter((r) => !r.vanDap), dNop = nNop.filter((r) => r.daNop).length;
   const row = (r, i) => (ed ? `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b><div class="small muted">${esc(r.lop)}</div>
@@ -213,13 +217,13 @@ function tableHtml(g, rs) {
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
       <td class="c" data-l="Ngày thi">${day(r)}</td>
-      <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : ""}</td>
+      <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : ""}${nop(r)}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
       ${phonesOf(r) || noteOf(r) ? `<td class="small rd-note" data-l="Ghi chú">${phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("")}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td>` : "<td></td>"}</tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
-    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần</span>${act}</div>
+    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
     <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th><th rowspan="2" class="l">Tên học phần / lớp</th><th rowspan="2">Ngày thi</th><th rowspan="2">Họ tên GV ra đề</th><th colspan="2">Họ tên giám khảo</th><th rowspan="2">Ghi chú</th></tr><tr><th>GK1</th><th>GK2</th></tr></thead>
     <tbody>${rs.map(row).join("")}</tbody></table></div></section>`;
