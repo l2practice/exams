@@ -97,10 +97,10 @@ function subjects() {
   const m = new Map();
   const savedIds = new Set((S.rade || []).map((r) => r.id));
   (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
-    // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
+    // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, lớp ngành khác = tiếng Anh không chuyên → NNCB), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
     // Môn đã lưu phân công theo tổ GV (trước khi đổi cách xếp) thì giữ nguyên chỗ cũ, không tách đôi.
     const kh = khoaKey(t.lop, hk), idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
-    const toG = Number(t.to), toN = toG === 3 ? 3 : { STA: 1, NNA: 2 }[parseLop(t.lop)?.ng] || toG;
+    const toG = Number(t.to), ng = parseLop(t.lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
     const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
     if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
     m.get(id).lops.add(t.lop.trim());
