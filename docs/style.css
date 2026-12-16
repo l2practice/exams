@@ -728,6 +728,7 @@ button.link,button.ghost{background:transparent}
   .reg-list .rl-ca{grid-column:1}.reg-list .rl-ca .small{display:inline;margin-left:6px}
   .reg-list .rl-st{grid-column:2;grid-row:2;text-align:right}
   .reg-list .rl-mon{grid-column:1/-1}
+  .reg-list .rl-sub{grid-column:1/-1}.reg-list .rl-sub:empty{display:none}
   .reg-list .rl-cs{grid-column:1/-1;font-size:.88rem;color:var(--ink-2)}
   .reg-list .rl-act{grid-column:1/-1;text-align:left}
   .reg-list .rl-act button{width:100%;min-height:48px}

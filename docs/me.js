@@ -102,10 +102,11 @@ export function mineHtml(tab) {
     const act = past ? `<span class="pill ok">Đã coi thi</span>` : `${s ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người coi thi" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
     return `<tr class="${w.clash(r) && !past ? "is-clash" : ""}"><td class="rl-date"><b>${dmOf(r.date)}</b><div class="small">${esc(dowOf(r.date))}</div></td>
       <td class="rl-ca"><b>Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}${warn}</td>
-      <td class="rl-mon"><b>${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")}</b><div class="small">${esc([s?.mon, s ? coSoTxt(s) : ""].filter(Boolean).join(" · "))}</div></td>
+      <td class="rl-mon"><b>${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")}</b><div class="small">${esc(s ? coSoTxt(s) : "")}</div></td>
+      <td class="rl-sub">${s?.mon ? `<b>${esc(s.mon)}</b>` : ""}</td>
       <td class="rl-act">${act}</td></tr>`;
   }).join("");
-  const body = rows ? `<div class="tbl-wrap"><table class="list reg-list"><thead><tr><th>Ngày thi</th><th>Ca</th><th>Khoá · Ngành</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+  const body = rows ? `<div class="tbl-wrap"><table class="list reg-list"><thead><tr><th>Ngày thi</th><th>Ca</th><th>Khoá · Ngành</th><th>Môn thi</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     : `<div class="center muted">${past ? "Chưa có ca nào đã coi thi trên app." : "Chưa có ca nào sắp tới."}</div>`;
   return (past ? "" : kpis) + `<div class="card flush">${bar}${notes}${body}</div>`;
 }
