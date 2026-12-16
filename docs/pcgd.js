@@ -286,7 +286,9 @@ function gvCard(d, e, ed, own = false) {
   const foot = s.ext ? `<div class="xl-foot muted">${kq}</div>` : `<div class="xl-foot"><span>Tổng số tiết: <b>${fmt(s.U)}</b></span>
       <span>Định mức giảng dạy: ${ed ? gi("dmGd") : `<b>${fmt(m.dmGd)}</b>`}</span><span>Định mức năm: <b>${fmt(m.dmNam)}</b> <span class="small muted">(= ${fmt(m.dmGd)} + NCKH ${fmt(m.nckh)} + CT khác ${fmt(m.ctk)})</span></span><span>${kq}</span>
       ${s.gdThieu && s.rows.length ? `<span class="warn-t">Giảng dạy ${fmt(s.gd)} chưa đủ định mức giảng dạy ${fmt(m.dmGd)}</span>` : ""}</div>`;
-  const add = ed && adding === e ? addRowHtml(e) : ed ? `<button class="mini" data-pcadd="${esc(e)}">+ Thêm môn</button>` : "";
+  // Thêm môn dạy cho riêng GV này: nút / form ngay dưới dòng môn cuối của bảng
+  const addTr = !ed ? "" : adding === e ? `<tr class="xl-x pc-addtr"><td></td><td class="l" colspan="17">${addRowHtml(e)}</td></tr>`
+    : `<tr class="xl-x"><td></td><td class="l" colspan="17"><button class="mini" data-pcadd="${esc(e)}">+ Thêm môn dạy</button></td></tr>`;
   // Điện thoại (chỉ xem): mỗi môn một thẻ nhỏ thay cho bảng rộng
   const tiets = (r) => [r.lt ? `${r.lt} LT` : "", r.th ? `${r.th} TH` : "", r.bt ? `${r.bt} BT` : ""].filter(Boolean).join(" · ");
   const hsTxt = (r) => { const c = coefOf(r); return [c.lt && c.lt !== 1 ? `LT ×${hs(c.lt)}` : "", c.th && c.th !== 1 ? `TH ×${hs(c.th)}` : "", c.bt && c.bt !== 1 ? `BT ×${hs(c.bt)}` : ""].filter(Boolean).join(", "); };
@@ -303,8 +305,8 @@ function gvCard(d, e, ed, own = false) {
     ${mob}<div class="tbl-wrap ${ed ? "" : "xl-desk"}"><table class="xl"><thead>
       <tr><th rowspan="2">STT</th><th rowspan="2" class="l w-hp">Nhiệm vụ được giao<br><span>(giảng dạy, chức vụ, công tác khác)</span></th><th rowspan="2" class="w-lop">Lớp</th><th rowspan="2">Sĩ số</th><th colspan="3">Số tiết</th><th colspan="3">Hệ số lớp đông</th><th colspan="4">Số tiết thực hiện</th><th colspan="3">Thời gian thực hiện</th>${ed ? '<th rowspan="2"></th>' : ""}</tr>
       <tr><th>LT</th><th>TH</th><th>BT</th><th>LT</th><th>TH</th><th>BT</th><th>Giảng dạy</th><th>Miễn giảm</th><th>NCKH</th><th>CT khác</th><th>Học kỳ</th><th class="w-d">Từ ngày</th><th class="w-d">Đến ngày</th></tr></thead>
-      <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 17 : 16}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${exRows}${total}</tbody></table></div>
-    ${foot}${ed ? `<div class="pc-pad">${add}</div>` : ""}</section>`;
+      <tbody>${rs.map(row).join("") || `<tr><td class="xl-n">·</td><td colspan="${ed ? 17 : 16}" class="l muted">Chưa có môn${hkF ? ` trong ${HKL[hkF]}` : ""}.</td></tr>`}${addTr}${exRows}${total}</tbody></table></div>
+    ${foot}</section>`;
 }
 
 function addRowHtml(e) {
