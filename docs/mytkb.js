@@ -1,6 +1,6 @@
 // Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca coi thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
 import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, khoaTxt, nganhTxt, coSoTxt, fmtLong } from "./core.js";
-import { THU, thuOf } from "./tkb.js";
+import { THU, thuOf, tkbOn, tkbEnd } from "./tkb.js";
 
 // Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
 export const TIET = { 1: "07:00", 2: "07:50", 3: "08:40", 4: "09:35", 5: "10:25", 6: "13:00", 7: "13:50", 8: "14:40", 9: "15:35", 10: "16:25", 11: "17:30", 12: "18:20", 13: "19:10", 14: "20:00" };
@@ -9,7 +9,7 @@ const addMin = (hm, m) => { const [h, mm] = hm.split(":").map(Number), t = h * 6
 export const tietRange = (s) => { const n = String(s || "").match(/\d+/g)?.map(Number).filter((x) => TIET[x]) || []; return n.length ? [Math.min(...n), Math.max(...n)] : null; };
 export const tietTime = (s) => { const r = tietRange(s); return r ? `${TIET[r[0]]}–${addMin(TIET[r[1]], 45)}` : ""; };
 
-const active = (t, iso) => t.thu === thuOf(iso) && (!t.tuNgay || t.tuNgay <= iso) && (!t.denNgay || iso <= t.denNgay);
+
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
 const monday = (iso) => addDays(iso, -((new Date(iso + "T00:00:00").getDay() + 6) % 7));
 const dm = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d}/${m}`; };
@@ -29,7 +29,7 @@ export const tietOf = (rows) => rows.reduce((a, t) => a + tietCount(t) * session
 let showDay = true, showThi = true;                        // 2 ô tick ở trang Lịch dạy + coi thi (mặc định xem cả hai)
 const mine = () => ({ tkb: showDay ? S.tkbMine || [] : [], changes: S.changesMine || [], regs: showThi ? S.myYear || [] : [], team: false });
 function dayItems(iso, src = mine()) {
-  const teach = src.tkb.filter((t) => active(t, iso)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
+  const teach = src.tkb.filter((t) => tkbOn(t, iso, src.tkb)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
     .map((t) => ({ k: "day", t, team: src.team, ch: src.changes.filter((c) => (!src.team || c.email === t.email) && c.ngay <= iso && iso <= (c.denNgay || c.ngay) && c.hocPhan === t.hocPhan && c.lop === t.lop) }));
   const exams = src.regs.filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
   return [...teach, ...exams];
@@ -161,9 +161,10 @@ function buildIcs() {
     const r = tietRange(t.tiet); if (!r) return;
     let d = t.tuNgay && t.tuNgay > today ? t.tuNgay : monday(today);
     while (thuOf(d) !== t.thu) d = addDays(d, 1);
-    if (t.denNgay && d > t.denNgay) return;
+    const end = tkbEnd(t, S.tkbMine);
+    if (end && d > end) return;
     L.push("BEGIN:VEVENT", `UID:tkb-${t.id || i}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(d, TIET[r[0]])}`, `DTEND:${utc(d, addMin(TIET[r[1]], 45))}`,
-      `RRULE:FREQ=WEEKLY;${t.denNgay ? `UNTIL=${utc(t.denNgay, "23:59")}` : "COUNT=16"}`,
+      `RRULE:FREQ=WEEKLY;${end ? `UNTIL=${utc(end, "23:59")}` : "COUNT=16"}`,
       `SUMMARY:${txt(`${t.hocPhan} – ${t.lop}`)}`, `LOCATION:${txt(t.phong ? "Phòng " + t.phong : "")}`, `DESCRIPTION:${txt(`Tiết ${t.tiet}`)}`, "END:VEVENT");
   });
   (S.myYear || []).filter((r) => r.date >= today).forEach((r) => {

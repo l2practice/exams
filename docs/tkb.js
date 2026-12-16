@@ -10,7 +10,25 @@ const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").rep
 export const tkbKey = (t) => `${THU[t.thu]} · tiết ${t.tiet} · ${t.hocPhan} · ${t.lop} · ${t.phong || "—"}`;
 
 /** Các buổi dạy của tôi đúng thứ của ngày iso và còn hiệu lực ngày đó. */
-export const myTkbOn = (iso) => (S.tkbMine || []).filter((t) => t.thu === thuOf(iso) && (!t.tuNgay || t.tuNgay <= iso) && (!t.denNgay || iso <= t.denNgay))
+/** Học kỳ của một buổi, theo tháng BẮT ĐẦU dạy ("Từ ngày", chưa ghi thì ngày nhập vào app):
+ *  tháng 8–11 → HK I; tháng 12–6 → HK II (HK II có thể bắt đầu từ cuối tháng 12, khi HK I còn đang thi); tháng 7 → hè. */
+export function tkbHk(t) {
+  const d = t.tuNgay || (t.createdAt?.toDate ? t.createdAt.toDate().toISOString().slice(0, 10) : "");
+  if (!d) return 0;
+  const m = Number(d.slice(5, 7));
+  return m === 7 ? 3 : m >= 8 && m <= 11 ? 1 : 2;
+}
+/** Ngày cuối của buổi dạy: "Đến ngày"; không ghi thì dừng trước ngày GV đó bắt đầu học kỳ sau (TKB học kỳ mới đã nhập). */
+export function tkbEnd(t, all) {
+  if (t.denNgay) return t.denNgay;
+  const h = tkbHk(t), next = (all || []).filter((x) => x.email === t.email && x.tuNgay && x.tuNgay > (t.tuNgay || "") && tkbHk(x) !== h).map((x) => x.tuNgay).sort()[0];
+  if (!next) return "";
+  const d = new Date(next + "T00:00:00"); d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+/** Buổi t có dạy vào ngày iso không (all: các buổi cùng danh sách, để biết khi nào học kỳ sau bắt đầu). */
+export const tkbOn = (t, iso, all) => { if (t.thu !== thuOf(iso) || (t.tuNgay && t.tuNgay > iso)) return false; const e = tkbEnd(t, all); return !e || iso <= e; };
+export const myTkbOn = (iso) => (S.tkbMine || []).filter((t) => tkbOn(t, iso, S.tkbMine))
   .sort((a, b) => parseInt(a.tiet) - parseInt(b.tiet));
 
 const teachersMine = () => S.roster.filter((r) => allScope() || manageTos().includes(Number(r.to))).sort((a, b) => String(a.name).localeCompare(String(b.name), "vi"));

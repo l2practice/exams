@@ -4,7 +4,7 @@ import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from "
 import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf } from "./core.js";
 import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { peopleStats } from "./manage.js";
-import { thuOf } from "./tkb.js";
+import { tkbOn } from "./tkb.js";
 import { icon } from "./icons.js";
 
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -26,7 +26,7 @@ export function adminHtml() {
   const dl = openDots.map((d) => d.deadline?.toDate?.()).filter(Boolean).sort((a, b) => a - b)[0];
   const ppl = peopleStats([1, 2, 3]), short = ppl.filter((p) => p.short > 0).length;
   const ch = S.changesAll || [], ch7 = ch.filter((c) => Date.now() - changeDate(c) < 7 * 864e5).length;
-  const teachToday = (S.tkbAll || []).filter((t) => t.thu === thuOf(today) && (!t.tuNgay || t.tuNgay <= today) && (!t.denNgay || today <= t.denNgay));
+  const teachToday = (S.tkbAll || []).filter((t) => tkbOn(t, today, S.tkbAll));
   const tasks = S.tasks || [], done = tasks.filter((t) => t.done).length, late = tasks.filter((t) => !t.done && t.due && t.due < today).length;
 
   const tos = [1, 2, 3].map((to) => {
@@ -108,7 +108,7 @@ export function teamHomeHtml() {
   const by = {}; tkb.forEach((t) => (by[t.email] ||= []).push(t));
   const tiet = (e) => tietOf(by[e] || []), thua = ppl.filter((p) => tiet(p.email) > chuan).length;
   const ch = (S.changesAll || []).filter((c) => tos.includes(c.to)), ch7 = ch.filter((c) => Date.now() - changeDate(c) < 7 * 864e5).length;
-  const teachToday = tkb.filter((t) => t.thu === thuOf(today) && (!t.tuNgay || t.tuNgay <= today) && (!t.denNgay || today <= t.denNgay));
+  const teachToday = tkb.filter((t) => tkbOn(t, today, tkb));
   const radeN = (S.rade || []).filter((r) => tos.includes(Number(r.to))), radeOk = radeN.filter((r) => r.raDe).length;
   const sc = tos.length === 3 ? "all" : "to";
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => {

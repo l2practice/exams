@@ -5,6 +5,7 @@ import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs
 import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
+import { tkbHk } from "./tkb.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -14,11 +15,6 @@ const TO_CHIP = { 1: "SPA", 2: "NNA", 3: "NNCB" };
 const TITLE = { 1: "SƯ PHẠM", 2: "NGÔN NGỮ ANH", 3: "CƠ BẢN" };
 const store = { get: (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
 
-/** Khoảng ngày của học kỳ trong năm học "2026-2027": HK I 1/8–31/1, HK II 1/2–30/6, hè 1/7–31/8. */
-function hkRange(namHoc, h) {
-  const [y1, y2] = String(namHoc || "").split("-").map(Number);
-  return { 1: [`${y1}-08-01`, `${y2}-01-31`], 2: [`${y2}-02-01`, `${y2}-06-30`], 3: [`${y2}-07-01`, `${y2}-08-31`] }[h];
-}
 const hkNow = () => { const m = new Date().getMonth() + 1; return m >= 8 || m === 1 ? 1 : m <= 6 ? 2 : 3; };
 let hk = hkNow(), tab = "all";
 const editing = new Set();   // các bảng (tổ|khoá) đang mở chế độ sửa
@@ -90,8 +86,8 @@ const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
 
 /** Môn tự sinh từ TKB (quản lý mới tải TKB toàn khoa) + các phân công đã lưu. */
 function subjects() {
-  const [a, b] = hkRange(S.cfg.namHoc, hk) || ["", "9999"], m = new Map();
-  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && (!t.denNgay || t.denNgay >= a) && (!t.tuNgay || t.tuNgay <= b)).forEach((t) => {
+  const m = new Map();
+  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
     const to = Number(t.to), kh = khoaKey(t.lop, hk), id = `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
     if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
     m.get(id).lops.add(t.lop.trim());

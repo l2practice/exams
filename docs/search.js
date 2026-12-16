@@ -1,7 +1,7 @@
 // Tra cứu nhanh trên thanh trên cùng. Gõ tên người ("Diệp", "Lê Ngọc Diệp") → đủ thông tin của người đó: phân công giảng dạy,
 // ra đề & chấm thi, lịch coi thi, lịch dạy. Gõ ngày / ca / môn / lớp / phòng ("15/12 nói 3", "ca 3 16/12", "thứ 3 D104") → tra theo nội dung.
 import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manageTos, allScope, notOpenYet, isManager } from "./core.js";
-import { THU, thuOf } from "./tkb.js";
+import { THU, tkbOn } from "./tkb.js";
 import { tietTime } from "./mytkb.js";
 import { pcgdRows, tietOf, PC_HKL } from "./pcgd.js";
 
@@ -49,7 +49,7 @@ export function searchTkb(q, rows, year) {
   const words = t.replace(/\bca\s*[1-4]\b/, " ").split(/\s+/).filter(Boolean);
   if (!dates.length && !thu && !words.length) return [];
   return rows.filter((r) => (!thu || r.thu === thu)
-      && (!dates.length || dates.some((d) => r.thu === thuOf(d) && (!r.tuNgay || r.tuNgay <= d) && (!r.denNgay || d <= r.denNgay)))
+      && (!dates.length || dates.some((d) => tkbOn(r, d, rows)))
       && hasWords([r.name, r.hocPhan, r.lop, r.phong, r.phong ? "phong " + r.phong : ""].join(" "), words))
     .sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
 }
