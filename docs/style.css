@@ -686,6 +686,11 @@ button.ev:hover{filter:brightness(.97)}.cal-show{display:flex;gap:18px;flex-wrap
 .uname{display:flex;flex-direction:column;line-height:1.25;text-align:left}
 .uname b{font-size:.9rem}
 .uname small{font-size:.75rem;color:var(--ink-3);font-weight:500}
+.uname b,.uname small{white-space:nowrap}
+.topbar-right{flex-shrink:0}
+.qsearch{min-width:150px}
+.topbar .crumb{display:none}
+@media(max-width:1000px){.year-top{display:none}}
 .content{padding:30px 40px 48px}
 .page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
 .page-head h1{font-size:2.15rem;font-weight:800;letter-spacing:-.025em;color:var(--nv);line-height:1.15}
