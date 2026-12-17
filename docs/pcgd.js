@@ -489,18 +489,21 @@ function impPrevHtml(to) {
 // ---------------------------------------------------------------- Chương trình đào tạo (mỗi khoá – ngành một danh sách học phần)
 /** Bảng xem CTĐT: mọi khoá – ngành gộp một bảng; tìm (gõ là lọc ngay, không vẽ lại trang), lọc khoá / khối, bấm tiêu đề cột để sắp xếp. */
 const CT_COLS = [["khoa", "Khoá"], ["ma", "Mã HP"], ["ten", "Tên học phần", "l"], ["khoi", "Khối kiến thức", "l"], ["tc", "TC"], ["lt", "LT"], ["th", "TH"], ["bt", "BT"], ["tiet", "Tổng tiết"], ["hk", "HK"], ["loai", "Loại"], ["dv", "Đơn vị"]];
-const ctAll = () => (S.ctdt || []).flatMap((c) => (c.mon || []).map((m) => ({ ...m, khoa: c.id.replace("_", " "), kNum: Number(String(c.khoa || c.id).replace(/\D/g, "")) || 0, key: c.id, tiet: num(m.lt) + num(m.th) + num(m.bt) })));
+// "Khối kiến thức chung" và "Kiến thức chung" là một khối: bỏ chữ "Khối" để gộp; xếp chung → cơ sở ngành → chuyên ngành → thực tập → khoá luận
+const khoiN = (s) => String(s || "").trim().replace(/^khối\s+/i, "").replace(/^\p{L}/u, (c) => c.toUpperCase());
+const khoiR = (s) => { const k = norm(s), i = ["chung", "co so nganh", "chuyen nganh", "thuc tap", "khoa luan"].findIndex((x) => k.includes(x)); return i < 0 ? 9 : i; };
+const ctAll = () => (S.ctdt || []).flatMap((c) => (c.mon || []).map((m) => ({ ...m, khoi: khoiN(m.khoi), khoa: c.id.replace("_", " "), kNum: Number(String(c.khoa || c.id).replace(/\D/g, "")) || 0, key: c.id, tiet: num(m.lt) + num(m.th) + num(m.bt) })));
 const ctMatch = (m, q) => !q || norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")).includes(q);
 function ctTable(page = false) {
   const all = ctAll();
   if (!all.length) return "";
   const keys = [...new Set(all.map((m) => m.key))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   if (page && !keys.includes(ctF)) ctF = keys[keys.length - 1];
-  const cols = page ? CT_COLS.filter(([k]) => k !== "khoa") : CT_COLS, khois = [...new Set(all.map((m) => m.khoi).filter(Boolean))];
+  const cols = page ? CT_COLS.filter(([k]) => k !== "khoa") : CT_COLS, khois = [...new Set(all.filter((m) => !ctF || m.key === ctF).map((m) => m.khoi).filter(Boolean))].sort((a, b) => khoiR(a) - khoiR(b));
   const q = norm(ctQ);
   let rs = all.filter((m) => (!ctF || m.key === ctF) && (!ctKh || m.khoi === ctKh));
   const numK = ["tc", "lt", "th", "bt", "tiet", "hk"];
-  if (ctSort) rs = rs.slice().sort((a, b) => (ctSort === "khoa" ? a.kNum - b.kNum || a.khoa.localeCompare(b.khoa) : numK.includes(ctSort) ? num(a[ctSort]) - num(b[ctSort]) : String(a[ctSort] || "").localeCompare(String(b[ctSort] || ""), "vi", { numeric: true })) * ctDir);
+  if (ctSort) rs = rs.slice().sort((a, b) => (ctSort === "khoa" ? a.kNum - b.kNum || a.khoa.localeCompare(b.khoa) : ctSort === "khoi" ? khoiR(a.khoi) - khoiR(b.khoi) : numK.includes(ctSort) ? num(a[ctSort]) - num(b[ctSort]) : String(a[ctSort] || "").localeCompare(String(b[ctSort] || ""), "vi", { numeric: true })) * ctDir);
   const shown = rs.filter((m) => ctMatch(m, q));
   const th = ([k, l, c]) => `<th class="${c || ""}"><button class="pc-sort ${ctSort === k ? "on" : ""}" data-pcctsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${ctSort === k ? (ctDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   const v = (x) => (num(x) ? fmt(num(x)) : "");
