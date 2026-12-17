@@ -76,10 +76,8 @@ const shortName = (e) => {
   if (!dup || w.length < 2) return w[w.length - 1] || "";
   return SHORT[k] || `${w[w.length - 2][0].toUpperCase()}.${w[w.length - 1]}`;
 };
-/** Dòng đầu của Ghi chú: "Tên SĐT" của giám khảo 1 và 2 (chưa có giám khảo thì của GV ra đề). */
-const phoneLines = (r) => { const gk = uniq([...r.gk1s, ...r.gk2s]);
-  return (gk.length ? gk : r.raDes).filter((e) => phoneOf(e)).map((e) => `${shortName(e)} ${phoneOf(e)}`); };
-const phonesOf = (r) => phoneLines(r).join(", ");
+/** Dòng đầu của Ghi chú: "Tên SĐT" của GV ra đề (không ghi SĐT giám khảo). */
+const phoneLines = (r) => r.raDes.filter((e) => phoneOf(e)).map((e) => `${shortName(e)} ${phoneOf(e)}`);
 /** Ghi chú tự gõ, bỏ các SĐT đã hiện ở dòng trên (tránh in 2 lần). */
 const noteOf = (r) => { const known = phoneLines(r).map((x) => x.replace(/\D/g, ""));
   return String(r.ghiChu || "").replace(/(?:\+?84|0)\d{2,3}[ .]?\d{3}[ .]?\d{3,4}/g, (m) => (known.includes(m.replace(/\D/g, "")) ? "" : m)).replace(/^[\s,;·-]+|[\s,;·-]+$/g, "").replace(/\s*([,;])\s*(?=[,;]|$)/g, ""); };
@@ -201,9 +199,10 @@ function tableHtml(g, rs) {
     ${pick(r, k + "Add", a.length ? "+ Thêm" : "Gõ tên…")}</div>`;
   const day = (r) => (r.ngayThi ? `<b>${dmy(r.ngayThi)}</b>${r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : r.vanDap && caOf(r) ? `<div class="small muted">Ca ${caOf(r)}</div>` : ""}`
     : r.thiNote ? `<span class="small">${esc(r.thiNote)}</span>` : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span><div class="small muted">theo lịch thi</div>` : `<span class="muted">—</span>`);
-  // Theo dõi nộp đề (cả môn vấn đáp): tổ trưởng / quản lý tick ngay ở bảng (không cần bấm Sửa); người khác chỉ thấy trạng thái
-  const nop = (r) => (can ? `<label class="rd-nop ${r.daNop ? "ok" : ""}"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}</label>`
-    : r.daNop ? `<div class="small ok-t">✓ đã nộp đề</div>` : "");
+  // Theo dõi nộp đề (cả môn vấn đáp), ở cột Ghi chú: tổ trưởng / quản lý bấm để đổi; nộp rồi mới hiện SĐT GV ra đề
+  const nopTxt = (r) => `<span aria-hidden="true">${r.daNop ? "✓" : "○"}</span> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}`;
+  const nop = (r) => (r.raDefault && !r.daNop ? "" : can ? `<button type="button" class="rd-nop ${r.daNop ? "ok" : ""}" data-rdnop="${esc(r.id)}" title="Bấm để đổi trạng thái nộp đề">${nopTxt(r)}</button>`
+    : `<span class="rd-nop ${r.daNop ? "ok" : ""}">${nopTxt(r)}</span>`);
   const nNop = rs, dNop = nNop.filter((r) => r.daNop).length;
   const row = (r, i) => (ed ? `<tr>
       <td class="c">${i + 1}</td>
@@ -220,9 +219,9 @@ function tableHtml(g, rs) {
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
       <td class="c" data-l="Ngày thi">${day(r)}</td>
-      <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : ""}${nop(r)}</td>
+      <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : ""}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
-      ${phonesOf(r) || noteOf(r) ? `<td class="small rd-note" data-l="Ghi chú">${phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("")}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td>` : "<td></td>"}</tr>`);
+      <td class="small rd-note" data-l="Ghi chú">${nop(r)}${r.daNop ? phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("") : ""}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td></tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
@@ -429,6 +428,11 @@ export function radeClick(e) {
     const rs = subjects().filter((r) => `${r.to}|${r.khoa}` === g && (r.raDefault || !(S.rade || []).some((x) => x.id === r.id)));
     editing.delete(g); S.render();
     Promise.all(rs.map((r) => save(r.id, { raDes: r.raDes }, r))).then(() => toast(rs.length ? `Đã lưu bảng (${rs.length} học phần xác nhận GV ra đề).` : "Đã lưu.")).catch(fail);
+    return true;
+  }
+  if (t.dataset.rdnop) {
+    const r = subjects().find((x) => x.id === t.dataset.rdnop);
+    if (r) save(r.id, { daNop: !r.daNop }, r).catch(fail);
     return true;
   }
   if (t.dataset.rdgkdel) {
