@@ -126,7 +126,6 @@ const SKILL = ["nghe", "noi", "doc", "viet"];
 const hpRank = (h) => { const k = norm(h), i = SKILL.findIndex((x) => k === x || k.startsWith(x + " ")); return i < 0 ? 9 : i; };
 /** Khối kiến thức theo CTĐT (Phân công giảng dạy → Chương trình đào tạo): tìm môn trong CTĐT của khoá – ngành của lớp. */
 const KHOI = ["chung", "co so nganh", "chuyen nganh", "thuc tap", "khoa luan"];
-const khoiName = (s) => String(s || "").trim().replace(/^khối\s+/i, "").replace(/^\p{L}/u, (c) => c.toUpperCase());
 const khoiRank = (s) => { const k = norm(s), i = KHOI.findIndex((x) => k.includes(x)); return i >= 0 ? i : k ? 8 : 9; };
 const cmpKey = (s) => norm(s).replace(/[^a-z0-9]/g, "");
 function khoiOf(r) {
@@ -252,12 +251,8 @@ function tableHtml(g, rs) {
       <td class="c" data-l="Ra đề">${names(r.raDes)}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
       <td class="small rd-note" data-l="Ghi chú">${nop(r)}${r.daNop ? phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("") : ""}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td></tr>`);
-  // Chia theo khối kiến thức (khi CTĐT có ghi khối): một dòng tiêu đề mỗi khối
-  const anyK = rs.some((r) => r.khoi);
-  let lastK = null;
-  const body = rs.map((r, i) => { let h = "";
-    if (anyK && khoiName(r.khoi) !== lastK) { lastK = khoiName(r.khoi); h = `<tr class="rd-khoi"><td colspan="7">${esc(lastK || "Chưa có trong CTĐT")}</td></tr>`; }
-    return h + row(r, i); }).join("");
+  // rs đã xếp theo khối kiến thức (sortSubj), không cần dòng tiêu đề khối
+  const body = rs.map(row).join("");
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
