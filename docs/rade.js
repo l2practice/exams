@@ -177,8 +177,8 @@ function allHtml(hkSel) {
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
   const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
-  // GV ra đề chưa nộp: chỉ môn đã lưu (không tính "GV dạy, chưa xác nhận") và GV có email trong khoa
-  const chuaNop = mgr ? uniq(list.filter((r) => canEditTo(r.to) && !r.daNop && !r.raDefault).flatMap((r) => r.raDes.filter((e) => !isExt(e)))).length : 0;
+  // GV ra đề chưa nộp (GV có email trong khoa)
+  const chuaNop = mgr ? uniq(list.filter((r) => canEditTo(r.to) && !r.daNop).flatMap((r) => r.raDes.filter((e) => !isExt(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
     <button id="rdVd" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
@@ -201,7 +201,7 @@ function tableHtml(g, rs) {
     : r.thiNote ? `<span class="small">${esc(r.thiNote)}</span>` : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span><div class="small muted">theo lịch thi</div>` : `<span class="muted">—</span>`);
   // Theo dõi nộp đề (cả môn vấn đáp), ở cột Ghi chú: tổ trưởng / quản lý bấm để đổi; nộp rồi mới hiện SĐT GV ra đề
   const nopTxt = (r) => `<span aria-hidden="true">${r.daNop ? "✓" : "○"}</span> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}`;
-  const nop = (r) => (r.raDefault && !r.daNop ? "" : can ? `<button type="button" class="rd-nop ${r.daNop ? "ok" : ""}" data-rdnop="${esc(r.id)}" title="Bấm để đổi trạng thái nộp đề">${nopTxt(r)}</button>`
+  const nop = (r) => (can ? `<button type="button" class="rd-nop ${r.daNop ? "ok" : ""}" data-rdnop="${esc(r.id)}" title="Bấm để đổi trạng thái nộp đề">${nopTxt(r)}</button>`
     : `<span class="rd-nop ${r.daNop ? "ok" : ""}">${nopTxt(r)}</span>`);
   const nNop = rs, dNop = nNop.filter((r) => r.daNop).length;
   const row = (r, i) => (ed ? `<tr>
@@ -211,7 +211,7 @@ function tableHtml(g, rs) {
       <td class="rd-day"><input class="field" type="date" data-rade="${esc(r.id)}" data-k="ngayThi" value="${esc(r.ngayThi || "")}" aria-label="Ngày thi">
         <input class="field" type="text" list="rdNoteList" maxlength="60" data-rade="${esc(r.id)}" data-k="thiNote" value="${esc(r.thiNote || "")}" placeholder="Ca / hình thức" aria-label="Ca thi hoặc hình thức">
         ${r.vanDap ? `<select class="sel field rd-ca" data-rade="${esc(r.id)}" data-k="caThi" aria-label="Ca thi vấn đáp"><option value="0">Ca thi…</option>${[1, 2, 3, 4].map((c) => `<option value="${c}" ${caOf(r) === c ? "selected" : ""}>Ca ${c}</option>`).join("")}</select>` : ""}</td>
-      <td>${chips(r, "raDe", r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy, chưa lưu</div>` : ""}
+      <td>${chips(r, "raDe", r.raDes)}
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> Đã nộp đề</label></td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
       <td>${phoneLines(r).map((x) => `<div class="small rd-ph">${esc(x)}</div>`).join("")}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
@@ -219,7 +219,7 @@ function tableHtml(g, rs) {
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
       <td class="c" data-l="Ngày thi">${day(r)}</td>
-      <td class="c" data-l="Ra đề">${names(r.raDes)}${r.raDefault && r.raDes.length ? `<div class="small muted">GV dạy (chưa xác nhận)</div>` : ""}</td>
+      <td class="c" data-l="Ra đề">${names(r.raDes)}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
       <td class="small rd-note" data-l="Ghi chú">${nop(r)}${r.daNop ? phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("") : ""}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td></tr>`);
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
@@ -356,6 +356,8 @@ async function saveAll(items = pending) {
 }
 
 // ---------------------------------------------------------------- Lưu
+/** GV ra đề lấy từ TKB (GV dạy) mà chưa ghi vào phân công: ghi luôn trước khi gửi mail, để mail có đủ môn. */
+const saveDefaults = () => Promise.all(subjects().filter((r) => canEditTo(r.to) && r.raDefault && r.raDes.length).map((r) => save(r.id, { raDes: r.raDes }, r)));
 async function save(id, patch, row) {
   const r = row || subjects().find((x) => x.id === id);
   if (!r) return;
@@ -432,7 +434,7 @@ export function radeClick(e) {
   }
   if (t.dataset.rdnop) {
     const r = subjects().find((x) => x.id === t.dataset.rdnop);
-    if (r) save(r.id, { daNop: !r.daNop }, r).catch(fail);
+    if (r) save(r.id, { daNop: !r.daNop, ...(r.raDefault ? { raDes: r.raDes } : {}) }, r).catch(fail);
     return true;
   }
   if (t.dataset.rdgkdel) {
@@ -484,7 +486,7 @@ export function radeClick(e) {
     const scope = S.me?.admin || S.me?.mod ? "cả 3 tổ" : `tổ ${TO_CHIP[S.me?.leadTo] || ""}`;
     if (!confirm(`Gửi mail báo phân công ${HK[hk]} của ${scope} cho những thầy/cô MỚI được phân công?\n\nNgười đã nhận mail trước đó sẽ không nhận lại.`)) return true;
     t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
-    post("radeNotify", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
+    saveDefaults().then(() => post("radeNotify", { hk })).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi ${j.sent} mail.` : "Không có phân công mới cần báo."); })
       .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
@@ -493,7 +495,7 @@ export function radeClick(e) {
     const scope = S.me?.admin || S.me?.mod ? "cả 3 tổ" : `tổ ${TO_CHIP[S.me?.leadTo] || ""}`;
     if (!confirm(`Gửi mail nhắc nộp đề ${HK[hk]} (${scope}) cho các thầy/cô ra đề CHƯA nộp đề?\n\nMỗi người nhận một thư liệt kê các môn chưa nộp.`)) return true;
     t.disabled = true; const old = t.innerHTML; t.textContent = "Đang gửi…";
-    post("radeRemind", { hk }).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi mail nhắc ${j.sent} thầy/cô.` : "Không có ai chưa nộp đề."); })
+    saveDefaults().then(() => post("radeRemind", { hk })).then((j) => { if (!j.ok) throw new Error(j.error); toast(j.sent ? `Đã gửi mail nhắc ${j.sent} thầy/cô.` : "Không có ai chưa nộp đề."); })
       .catch((er) => { $("rdErr").textContent = "Chưa gửi được (" + er.message + "). Thử lại sau ít phút."; })
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
