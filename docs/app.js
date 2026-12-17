@@ -11,7 +11,7 @@ import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, track
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
-import { pcgdHtml, pcgdClick, pcgdChange, pcgdBusy, pcgdActs, pcgdSubtitle } from "./pcgd.js";
+import { pcgdHtml, pcgdClick, pcgdChange, pcgdBusy, pcgdActs, pcgdSubtitle, pcgdInput } from "./pcgd.js";
 import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml, radeActs, radeSubtitle } from "./rade.js";
 import { adminHtml, adminClick, adminChange, adminBusy, teamHomeHtml } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
@@ -277,7 +277,7 @@ document.addEventListener("keydown", (e) => {
 });
 $("awHk").onchange = (e) => setHk(e.target.value);
 $("page").onchange = (e) => { if (pcgdChange(e) || teamTkbChange(e) || changesChange(e) || tkbChange(e) || adminChange(e) || radeChange(e)) return; if (manageChange(e)) return; meChange(e); };
-$("page").oninput = (e) => { trackInput(e); };
+$("page").oninput = (e) => { trackInput(e); pcgdInput(e); };
 $("btnEndYear").onclick = () => endYearFromSettings();
 
 // =====================================================================  Cài đặt: đổi mật khẩu
