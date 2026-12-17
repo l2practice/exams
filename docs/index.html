@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261217-uname-1line">
+<link rel="stylesheet" href="style.css?v=20261217-help">
 </head>
 <body>
 
@@ -60,6 +60,13 @@
     </section>
 
   </div>
+  <button type="button" class="help-fab" id="btnHelp" aria-label="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">?</button>
+</div>
+
+<!-- Sổ tay hướng dẫn: mở từ nút ? ở màn đăng nhập -->
+<div class="help-ov" id="helpOv" role="dialog" aria-modal="true" aria-label="Hướng dẫn sử dụng" hidden>
+  <button type="button" class="help-x" id="btnHelpX" aria-label="Đóng hướng dẫn">✕</button>
+  <iframe id="helpFrame" title="Hướng dẫn sử dụng"></iframe>
 </div>
 
 <!-- Sau đăng nhập: thanh bên xanh đêm + nội dung -->

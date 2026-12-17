@@ -78,6 +78,14 @@ $("loginForm").onsubmit = async (e) => {
   } catch (err) { $("loading").hidden = true; store.del(LOGIN_AT); $("loginErr").textContent = authMsg(err.code); }
 };
 
+// Nút ? ở màn đăng nhập: mở sổ tay hướng dẫn (huong-dan/) trong lớp phủ, ✕ hoặc Esc để đóng
+const helpClose = () => { $("helpOv").hidden = true; document.removeEventListener("keydown", helpEsc); $("btnHelp").focus(); };
+const helpEsc = (e) => { if (e.key === "Escape") helpClose(); };
+$("btnHelp").onclick = () => {
+  if (!$("helpFrame").src) $("helpFrame").src = "huong-dan/index.html";
+  $("helpOv").hidden = false; document.addEventListener("keydown", helpEsc); $("btnHelpX").focus();
+};
+$("btnHelpX").onclick = helpClose;
 $("btnGoogle").onclick = async () => {
   $("loginErr").textContent = ""; $("loginInfo").textContent = "";
   store.set(LOGIN_AT, String(Date.now()));

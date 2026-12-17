@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sổ tay giảng viên</title>
+<meta name="claude:search" content="hướng dẫn sử dụng, giảng viên, lịch dạy, coi thi, đăng ký coi thi, ra đề, chấm thi, phân công giảng dạy, chương trình đào tạo, Khoa Ngoại ngữ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f7f6; --paper:#ffffff; --ink:#13302c; --ink2:#4b6460; --line:#dbe5e3;
+  --accent:#16706a; --accent-soft:#e2f2ef; --warn:#8a5a00; --warn-soft:#fff4dc;
+  --danger:#a33a2c; --danger-soft:#fbe9e6; --kbd:#eef3f2; --shadow:0 1px 2px rgba(0,0,0,.05),0 6px 24px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1716; --paper:#162321; --ink:#e4efec; --ink2:#a5bbb6; --line:#2a3a37;
+    --accent:#5cc7bb; --accent-soft:#1c3532; --warn:#f0c46a; --warn-soft:#3a2f17;
+    --danger:#f19a8b; --danger-soft:#3b201c; --kbd:#22302e; --shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1716; --paper:#162321; --ink:#e4efec; --ink2:#a5bbb6; --line:#2a3a37;
+  --accent:#5cc7bb; --accent-soft:#1c3532; --warn:#f0c46a; --warn-soft:#3a2f17;
+  --danger:#f19a8b; --danger-soft:#3b201c; --kbd:#22302e; --shadow:none;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Be Vietnam Pro",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent)}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center}
+.top b{font-size:16px;white-space:nowrap}
+.search{flex:1;max-width:520px;margin-left:auto;position:relative}
+.search input{width:100%;font:inherit;font-size:16px;padding:10px 40px 10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
+.search input:focus{outline:none;border-color:var(--accent)}
+.search button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--ink2);font-size:18px;cursor:pointer;padding:4px 8px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+nav.toc{position:sticky;top:76px;align-self:start;max-height:calc(100vh - 92px);overflow:auto;padding:24px 0;font-size:15px}
+nav.toc ol{list-style:none;margin:0;padding:0;counter-reset:c}
+nav.toc li a{display:block;padding:6px 10px;border-radius:8px;text-decoration:none;color:var(--ink2)}
+nav.toc li a:hover{background:var(--accent-soft);color:var(--ink)}
+nav.toc li a.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+nav.toc .n{display:inline-block;width:26px;color:var(--ink2);font-variant-numeric:tabular-nums}
+main{padding:24px 0 80px;min-width:0}
+.cover{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:36px 32px;box-shadow:var(--shadow);margin-bottom:32px}
+.cover small{letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:600;font-size:13px}
+.cover h1{font-size:38px;line-height:1.2;margin:8px 0 10px}
+.cover p{margin:0;color:var(--ink2);max-width:62ch}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font-size:15px;color:var(--ink2)}
+section.ch{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:28px 32px;margin-bottom:24px;box-shadow:var(--shadow)}
+section.ch[hidden]{display:none}
+.ch h2{font-size:26px;line-height:1.3;margin:0 0 6px;display:flex;gap:12px;align-items:baseline}
+.ch h2 .no{color:var(--accent);font-size:20px;font-variant-numeric:tabular-nums}
+.ch .lead{color:var(--ink2);margin:0 0 18px}
+.ch h3{font-size:19px;margin:26px 0 8px}
+figure{margin:18px 0 22px}
+figure img{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+figcaption{font-size:14px;color:var(--ink2);margin-top:8px}
+figure.phone{max-width:300px}
+ol.steps{padding-left:0;list-style:none;counter-reset:s;margin:10px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:4px 0 8px 44px}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:4px;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+:root[data-theme="dark"] ol.steps>li::before{color:#0f1716}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) ol.steps>li::before{color:#0f1716}}
+.tbl{overflow-x:auto;margin:12px 0 18px;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid var(--line)}
+th{background:var(--kbd);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap;font-weight:600}
+.btn{display:inline-block;padding:1px 9px;border-radius:7px;border:1px solid var(--line);background:var(--kbd);font-weight:600;font-size:.92em;white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] .btn.p{color:#0f1716}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.p{color:#0f1716}}
+.note,.warn,.tip{border-radius:12px;padding:12px 16px;margin:14px 0;font-size:16px}
+.note{background:var(--accent-soft)}
+.warn{background:var(--warn-soft)}
+.warn b:first-child,.note b:first-child{display:block}
+.tip{border:1px dashed var(--line)}
+.map{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:14px 0}
+.map a{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-decoration:none;color:var(--ink)}
+.map a:hover{border-color:var(--accent)}
+.map a span{display:block;font-size:14px;color:var(--ink2);line-height:1.5}
+.map .grp{grid-column:1/-1;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-top:6px}
+details.qa{border-bottom:1px solid var(--line);padding:10px 0}
+details.qa summary{cursor:pointer;font-weight:600;list-style:none}
+details.qa summary::before{content:"+";display:inline-block;width:22px;color:var(--accent);font-weight:700}
+details.qa[open] summary::before{content:"–"}
+details.qa p{margin:8px 0 4px 22px}
+.empty{display:none;text-align:center;color:var(--ink2);padding:40px 0}
+mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:20;padding:16px;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px}
+.toTop{position:fixed;right:16px;bottom:16px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:50%;width:46px;height:46px;font-size:20px;cursor:pointer;box-shadow:var(--shadow)}
+.menuBtn{display:none;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:15px;cursor:pointer}
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr;gap:0}
+  nav.toc{display:none;position:fixed;top:62px;left:0;right:0;max-height:70vh;background:var(--paper);border-bottom:1px solid var(--line);padding:12px 16px;z-index:6;box-shadow:var(--shadow)}
+  nav.toc.open{display:block}
+  .menuBtn{display:inline-block}
+  .top b{display:none}
+  section.ch,.cover{padding:22px 18px;border-radius:16px}
+  .cover h1{font-size:30px}
+  .ch h2{font-size:22px}
+  body{font-size:16.5px}
+  td:first-child{white-space:normal;min-width:110px}
+  th,td{padding:9px 10px}
+}
+.embed .top-in{padding-right:76px}
+@media print{
+  .top,nav.toc,.toTop{display:none}
+  .wrap{display:block}
+  section.ch{break-inside:auto;box-shadow:none}
+  figure{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <button class="menuBtn" id="menuBtn" aria-expanded="false">☰ Mục lục</button>
+  <b>Sổ tay giảng viên · Lịch dạy – Coi thi</b>
+  <div class="search"><input id="q" type="search" placeholder="Tìm tính năng: đổi ca, huỷ ca, đổi mật khẩu, nộp đề…" aria-label="Tìm trong sổ tay"><button id="qx" aria-label="Xoá tìm kiếm" hidden>✕</button></div>
+</div></div>
+
+<div class="wrap">
+<nav class="toc" id="toc" aria-label="Mục lục"><ol id="tocList"></ol></nav>
+<main id="main">
+
+<div class="cover" id="cover">
+  <small>Khoa Ngoại ngữ · Trường Đại học Đồng Nai</small>
+  <h1>Sổ tay hướng dẫn sử dụng<br>dành cho giảng viên</h1>
+  <p>Ứng dụng <b>Lịch dạy – Coi thi</b> gom lịch dạy, đổi giờ giảng, đăng ký coi thi, phân công giảng dạy, ra đề – chấm thi và chương trình đào tạo vào một nơi. Sổ tay đi lần lượt từng trang, từng nút, từ lúc đăng nhập tới khi tra cứu thông tin.</p>
+  <div class="meta"><span>📖 16 chương</span><span>🔎 Gõ vào ô tìm kiếm phía trên để tra nhanh</span><span>🖼 Bấm vào ảnh để phóng to</span></div>
+  <p class="tip" style="margin-top:16px">Ảnh minh hoạ dùng <b>dữ liệu mẫu</b> (giảng viên “Nguyễn Thị Minh An”, lớp, ngày thi đều là giả định). Màn hình của thầy cô sẽ hiện dữ liệu thật của mình.</p>
+</div>
+
+<!-- 1 -->
+<section class="ch" id="ban-do" data-t="Bản đồ ứng dụng">
+  <h2><span class="no">1</span>Bản đồ ứng dụng</h2>
+  <p class="lead">Màn hình chia làm 3 vùng: <b>thanh menu bên trái</b> (chọn trang), <b>thanh trên cùng</b> (tra cứu, năm học, học kỳ, tài khoản) và <b>vùng nội dung</b> ở giữa.</p>
+  <div class="map">
+    <a href="#tong-quan"><b>Tổng quan</b><span>Lịch gần nhất, tiến độ giờ dạy, chỉ tiêu coi thi</span></a>
+    <a href="#ctdt"><b>Chương trình đào tạo</b><span>Danh sách học phần theo khoá, ngành, khối kiến thức</span></a>
+    <div class="grp">Giảng dạy</div>
+    <a href="#phan-cong"><b>Phân công giảng dạy</b><span>Các lớp được giao, số tiết, góp ý phân công</span></a>
+    <a href="#lich"><b>Lịch dạy + coi thi</b><span>Lịch tuần / tháng, tải về điện thoại</span></a>
+    <a href="#doi-gio"><b>Đổi giờ giảng</b><span>Ghi lại đổi phòng, nghỉ, dạy bù, học online</span></a>
+    <div class="grp">Coi thi</div>
+    <a href="#dang-ky"><b>Đăng ký coi thi</b><span>Chọn ca còn chỗ trong đợt thi</span></a>
+    <a href="#doi-huy"><b>Đổi / huỷ ca</b><span>Nhờ người coi thay hoặc huỷ ca</span></a>
+    <a href="#thong-ke"><b>Thống kê, Lịch sử coi thi</b><span>Ca sắp tới, ca đã coi, thêm vào lịch</span></a>
+    <a href="#ra-de"><b>Ra đề &amp; chấm thi</b><span>Học phần mình ra đề, chấm thi; tình trạng nộp đề</span></a>
+    <div class="grp">Khác</div>
+    <a href="#tra-cuu"><b>Tra cứu nhanh</b><span>Tìm ca thi, lịch dạy, người ra đề theo ngày, môn, tên</span></a>
+    <a href="#cai-dat"><b>Cài đặt</b><span>Đổi mật khẩu, đăng xuất</span></a>
+    <a href="#hoi-dap"><b>Hỏi – đáp</b><span>Các tình huống hay gặp</span></a>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="ch" id="dang-nhap" data-t="Đăng nhập">
+  <h2><span class="no">2</span>Đăng nhập</h2>
+  <p class="lead">Có <b>2 cách</b> đăng nhập. Chọn một trong hai, cách nào cũng vào cùng một tài khoản.</p>
+  <figure><img src="img/01-login.jpg" alt="Màn hình đăng nhập" loading="lazy"><figcaption>Hình 2.1 · Màn hình đăng nhập: phía trên là ô Email, Mật khẩu (cách 1); phía dưới là nút Đăng nhập bằng Google (cách 2)</figcaption></figure>
+  <h3>Cách 1 · Nhập email và mật khẩu mặc định</h3>
+  <ol class="steps">
+    <li>Ô <b>Email</b>: gõ email thầy cô đã đăng ký với Khoa (thường là địa chỉ Gmail đang dùng).</li>
+    <li>Ô <b>Mật khẩu</b>: gõ <b>mật khẩu mặc định do Khoa cấp</b> (thư ký khoa gửi cho từng giảng viên). Bấm biểu tượng con mắt ở cuối ô để xem lại mình đã gõ đúng chưa.</li>
+    <li>Bấm <span class="btn p">Đăng nhập</span>.</li>
+    <li>Lần đầu vào, ứng dụng mở trang <b>Cài đặt</b> để thầy cô đổi sang mật khẩu riêng (xem mục bên dưới). Từ lần sau, dùng mật khẩu mới.</li>
+  </ol>
+  <h3>Cách 2 · Đăng nhập bằng Gmail</h3>
+  <p>Dùng khi email đăng ký với Khoa là một địa chỉ Gmail. Không cần nhớ mật khẩu riêng của ứng dụng.</p>
+  <ol class="steps">
+    <li>Bấm nút <span class="btn">G Đăng nhập bằng Google</span> (dưới chữ “hoặc”).</li>
+    <li>Cửa sổ Google hiện ra: chọn đúng tài khoản Gmail đã đăng ký với Khoa. Nếu chưa có trong danh sách, bấm <b>Sử dụng một tài khoản khác</b> rồi gõ Gmail và mật khẩu Gmail.</li>
+    <li>Google tự đưa thầy cô vào trang Tổng quan.</li>
+  </ol>
+  <div class="tip">Trình duyệt chặn cửa sổ bật lên (popup)? Cho phép popup cho trang này rồi bấm lại nút Google. Trên điện thoại, nên mở bằng Chrome hoặc Safari, không mở trong Zalo/Messenger.</div>
+  <h3>Các nút và tuỳ chọn</h3>
+  <div class="tbl"><table>
+    <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
+    <tr><td>Nhớ email</td><td>Đánh dấu thì lần sau ô Email tự điền sẵn. Bỏ dấu khi dùng máy chung.</td></tr>
+    <tr><td>Quên mật khẩu?</td><td>Gõ email trước rồi bấm. Hệ thống gửi thư đặt lại mật khẩu vào hộp thư đó (xem cả mục Thư rác/Spam).</td></tr>
+    <tr><td>Đăng nhập bằng Google</td><td>Cách 2 ở trên. Chỉ vào được nếu Gmail đó có trong danh sách giảng viên của Khoa.</td></tr>
+  </table></div>
+  <div class="warn"><b>Báo lỗi “… không có trong danh sách giảng viên”</b>Thầy cô đã gõ hoặc chọn một email (Gmail) mà Khoa chưa đăng ký. Bấm <span class="btn">Đăng xuất</span>, đăng nhập lại bằng email đúng, hoặc liên hệ thư ký khoa để được thêm.</div>
+  <h3>Lần đăng nhập đầu tiên bằng mật khẩu mặc định: đổi mật khẩu</h3>
+  <p>Khi còn dùng mật khẩu do Khoa cấp, ứng dụng mở thẳng trang <b>Cài đặt</b> và hiện dải nhắc <b>“Bạn đang dùng mật khẩu do Khoa cấp”</b>. Hãy đổi ngay để người khác không đăng ký ca thay mình.</p>
+  <figure><img src="img/02-doimk.jpg" alt="Trang đổi mật khẩu lần đầu" loading="lazy"><figcaption>Hình 2.2 · Dải nhắc đổi mật khẩu và khung Đổi mật khẩu</figcaption></figure>
+  <ol class="steps">
+    <li>Ô <b>Mật khẩu hiện tại</b>: gõ mật khẩu Khoa cấp.</li>
+    <li>Ô <b>Mật khẩu mới (từ 6 ký tự)</b> và <b>Nhập lại mật khẩu mới</b>: gõ giống nhau.</li>
+    <li>Bấm <span class="btn p">Lưu mật khẩu mới</span>. Dải nhắc biến mất.</li>
+  </ol>
+</section>
+
+<!-- 3 -->
+<section class="ch" id="thanh-tren" data-t="Thanh trên cùng và menu">
+  <h2><span class="no">3</span>Thanh trên cùng và menu bên trái</h2>
+  <p class="lead">Thanh trên cùng luôn hiện ở mọi trang.</p>
+  <figure><img src="img/04-menu-v2.jpg" alt="Thanh trên cùng với menu tài khoản đang mở" loading="lazy"><figcaption>Hình 3.1 · Thanh trên cùng, menu tài khoản đang mở</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Thành phần</th><th>Tác dụng</th></tr>
+    <tr><td>Ô Tra cứu</td><td>Tìm ca thi, lịch dạy, phân công ra đề theo ngày, môn, lớp, phòng hoặc tên GV. Xem <a href="#tra-cuu">Chương 13</a>.</td></tr>
+    <tr><td>Năm học 2026-2027</td><td>Năm học hệ thống đang dùng (chỉ để xem).</td></tr>
+    <tr><td>Ô chọn Học kỳ</td><td><b>Cả năm học</b>, <b>Học kỳ I</b>, <b>Học kỳ II</b>, <b>Học kỳ hè</b>. Lọc dữ liệu ở các trang theo học kỳ đã chọn.</td></tr>
+    <tr><td>Tên và tổ (góc phải)</td><td>Bấm để mở menu tài khoản: <span class="btn">Cài đặt</span>, <span class="btn">Đăng xuất</span>.</td></tr>
+  </table></div>
+  <h3>Menu bên trái</h3>
+  <div class="tbl"><table>
+    <tr><th>Mục</th><th>Dùng để</th></tr>
+    <tr><td>Tổng quan</td><td>Trang chủ sau khi đăng nhập.</td></tr>
+    <tr><td>Chương trình đào tạo</td><td>Xem học phần của từng khoá, ngành.</td></tr>
+    <tr><td>GIẢNG DẠY</td><td>Phân công giảng dạy · Lịch dạy + coi thi · Đổi giờ giảng.</td></tr>
+    <tr><td>COI THI</td><td>Đăng ký coi thi · Thống kê coi thi · Lịch sử coi thi · Ra đề &amp; chấm thi.</td></tr>
+    <tr><td>Cài đặt / Thoát</td><td>Ở cuối menu: đổi mật khẩu, đăng xuất.</td></tr>
+  </table></div>
+</section>
+
+<!-- 4 -->
+<section class="ch" id="tong-quan" data-t="Tổng quan">
+  <h2><span class="no">4</span>Tổng quan</h2>
+  <p class="lead">Trang đầu tiên sau khi đăng nhập. Nhìn một lần biết ngay hôm nay và mấy tuần tới mình có việc gì.</p>
+  <figure><img src="img/03-tongquan.jpg" alt="Trang Tổng quan" loading="lazy"><figcaption>Hình 4.1 · Trang Tổng quan</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Khối</th><th>Nội dung và nút</th></tr>
+    <tr><td>Đăng ký coi thi</td><td>Nút xanh góc phải: đi thẳng tới trang đăng ký.</td></tr>
+    <tr><td>Lịch gần nhất</td><td>Buổi dạy hoặc ca coi thi sắp tới gần nhất: ngày, giờ, lớp, phòng. Với ca coi thi có thêm giờ <b>có mặt</b>. Nút <span class="btn">Xem lịch cá nhân</span>.</td></tr>
+    <tr><td>Giảng dạy</td><td>Số tiết đã được phân / tiết chuẩn, thanh tiến độ, “Còn … tiết để đủ chuẩn” hoặc “Thừa … tiết”, số buổi mỗi tuần. <b>Xem lịch ›</b> mở trang Lịch dạy.</td></tr>
+    <tr><td>Chỉ tiêu coi thi</td><td>Số ca đã nhận / định mức cả năm. Thanh màu: <b>đã coi thi</b> (đậm), <b>sắp tới</b> (nhạt), <b>còn thiếu</b> (xám). <b>Xem thống kê ›</b> mở trang Thống kê.</td></tr>
+    <tr><td>Lịch sắp tới</td><td>Các buổi dạy và ca thi trong 3 tuần tới, nhãn <b>Giảng dạy</b> / <b>Coi thi</b> / <b>Vấn đáp</b>. <b>Xem tất cả ›</b>.</td></tr>
+    <tr><td>Đợt thi đang nhận đăng ký</td><td>Tên đợt và hạn chót đăng ký. <b>→ Xem ca còn chỗ</b> mở trang đăng ký.</td></tr>
+  </table></div>
+</section>
+
+<!-- 5 -->
+<section class="ch" id="ctdt" data-t="Chương trình đào tạo">
+  <h2><span class="no">5</span>Chương trình đào tạo</h2>
+  <p class="lead">Danh sách học phần của từng khoá – ngành (ví dụ K15 Sư phạm tiếng Anh), chia theo khối kiến thức. Dùng để tra mã học phần, số tín chỉ, số tiết, học kỳ.</p>
+  <figure><img src="img/05-ctdt.jpg" alt="Trang Chương trình đào tạo" loading="lazy"><figcaption>Hình 5.1 · Bảng chương trình đào tạo</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
+    <tr><td>Nút chọn chương trình</td><td>Hàng nút trên cùng (K13 STA, K14 STA, K15 STA…): bấm để xem chương trình đó.</td></tr>
+    <tr><td>Ô tìm</td><td>Gõ tên hoặc mã học phần, bảng lọc ngay khi gõ (không cần dấu: “noi” tìm được “Nói”).</td></tr>
+    <tr><td>Ô chọn Khoá – ngành</td><td>Chỉ hiện học phần của một khoá – ngành.</td></tr>
+    <tr><td>Ô chọn Khối</td><td>Chỉ hiện một khối kiến thức: chung, cơ sở ngành, chuyên ngành, thực tập, khoá luận.</td></tr>
+    <tr><td>Bấm tiêu đề cột</td><td>Sắp xếp theo cột đó (Mã HP, Tên, Khối, TC, LT, TH, Tổng tiết, HK…). Bấm lần nữa để đảo chiều.</td></tr>
+    <tr><td>Dòng đếm</td><td>“N học phần · X tín chỉ” của các dòng đang hiện.</td></tr>
+  </table></div>
+</section>
+
+<!-- 6 -->
+<section class="ch" id="phan-cong" data-t="Phân công giảng dạy">
+  <h2><span class="no">6</span>Phân công giảng dạy</h2>
+  <p class="lead">Bảng phân công năm học của tổ do tổ trưởng lập. Thầy cô xem phần của mình, góp ý trong vòng góp ý, và ghi thời gian dạy từng môn.</p>
+  <figure><img src="img/06-pcgd.jpg" alt="Phân công giảng dạy, tab Của tôi" loading="lazy"><figcaption>Hình 6.1 · Tab Của tôi</figcaption></figure>
+  <h3>Các tab</h3>
+  <div class="tbl"><table>
+    <tr><th>Tab</th><th>Nội dung</th></tr>
+    <tr><td>Của tôi</td><td>Các lớp học phần được giao, số tiết LT/TH/BT, hệ số lớp đông, NCKH, công tác khác, tổng số tiết so với định mức (“Còn thiếu …” hoặc “Vượt …”).</td></tr>
+    <tr><td>Cả tổ</td><td>Bảng tổng của mọi GV trong tổ.</td></tr>
+    <tr><td>Chi tiết cả tổ</td><td>Từng lớp học phần của từng GV.</td></tr>
+    <tr><td>Theo lớp</td><td>Gom theo lớp: lớp đó học những môn nào, ai dạy.</td></tr>
+  </table></div>
+  <h3>Việc thầy cô có thể làm ở tab Của tôi</h3>
+  <div class="tbl"><table>
+    <tr><th>Ô / nút</th><th>Tác dụng</th></tr>
+    <tr><td>Từ ngày, Đến ngày</td><td>Ghi ngày bắt đầu – kết thúc từng môn. Số buổi và số tiết tính theo khoảng ngày này (không ghi thì tính 15 tuần).</td></tr>
+    <tr><td>Sĩ số</td><td>Sửa nếu sĩ số thực tế khác. Hệ số lớp đông tự tính lại.</td></tr>
+    <tr><td>Đồng ý / Có ý kiến</td><td>Chỉ hiện khi tổ trưởng gửi bản <b>dự kiến</b> để góp ý. <span class="btn p">Đồng ý</span> nếu không có gì cần đổi; <span class="btn">Có ý kiến</span> → gõ ý kiến → <span class="btn">Gửi</span>.</td></tr>
+  </table></div>
+  <div class="note"><b>Trạng thái bảng</b>“Dự kiến” = đang lấy ý kiến. “Chính thức” = đã chốt; muốn thay đổi hãy liên hệ tổ trưởng.</div>
+</section>
+
+<!-- 7 -->
+<section class="ch" id="lich" data-t="Lịch dạy + coi thi">
+  <h2><span class="no">7</span>Lịch dạy + coi thi</h2>
+  <p class="lead">Lịch cá nhân ghép từ thời khoá biểu, ca coi thi đã đăng ký và những lần đổi giờ giảng đã ghi.</p>
+  <figure><img src="img/07-lich-tuan.jpg" alt="Lịch dạy dạng tuần" loading="lazy"><figcaption>Hình 7.1 · Xem theo tuần</figcaption></figure>
+  <figure><img src="img/08-lich-thang.jpg" alt="Lịch dạy dạng tháng" loading="lazy"><figcaption>Hình 7.2 · Xem theo tháng</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
+    <tr><td>☑ Lịch dạy / ☑ Lịch coi thi</td><td>Bỏ dấu để ẩn bớt loại lịch đó.</td></tr>
+    <tr><td>‹ Hôm nay ›</td><td>Lùi / về hôm nay / tới tuần hoặc tháng kế.</td></tr>
+    <tr><td>Tuần · Tháng</td><td>Đổi cách xem.</td></tr>
+    <tr><td>Tải lịch (.ics)</td><td>Tải tệp lịch để mở bằng Google Calendar, Lịch trên iPhone, Outlook.</td></tr>
+    <tr><td>Màu ô</td><td>Xanh dương: <b>giảng dạy</b>. Xanh lá: <b>coi thi</b> (“VĐ” là vấn đáp). Cam: <b>đổi lịch</b> (đổi phòng, nghỉ, online…). Buổi nghỉ bị gạch mờ.</td></tr>
+  </table></div>
+  <div class="tip">Lịch dạy lấy từ thời khoá biểu Khoa đã nhập. Thấy sai giờ, phòng, lớp thì báo thư ký khoa.</div>
+</section>
+
+<!-- 8 -->
+<section class="ch" id="doi-gio" data-t="Đổi giờ giảng">
+  <h2><span class="no">8</span>Đổi giờ giảng</h2>
+  <p class="lead">Ghi lại khi đổi phòng, nghỉ dạy bù sau, về sớm, học online… để Khoa tổng hợp báo cáo. <b>Không cần chờ duyệt.</b></p>
+  <figure><img src="img/10-doigio-form.jpg" alt="Form ghi nhận đổi giờ giảng" loading="lazy"><figcaption>Hình 8.1 · Chọn loại “Nghỉ, dạy bù sau” và điền form</figcaption></figure>
+  <ol class="steps">
+    <li>Chọn loại thay đổi (bảng dưới).</li>
+    <li>Chọn <b>Ngày áp dụng</b>. Ứng dụng tự điền Học phần, Lớp, Tiết, Phòng theo thời khoá biểu ngày đó. Nếu hôm đó có nhiều buổi, bấm chọn đúng buổi.</li>
+    <li>Nghỉ nhiều buổi liền thì ghi thêm <b>Đến ngày</b>.</li>
+    <li>Điền ô chi tiết (nếu có), <b>Lý do</b>, phần <b>Dạy bù</b> (nếu có).</li>
+    <li>Bấm <span class="btn p">Ghi nhận</span>. Bản ghi hiện ở mục <b>Tôi đã ghi</b> và trên lịch (màu cam).</li>
+  </ol>
+  <div class="tbl"><table>
+    <tr><th>Loại</th><th>Ô cần điền thêm</th></tr>
+    <tr><td>Đổi phòng</td><td>Phòng mới (vd D104).</td></tr>
+    <tr><td>Nghỉ, dạy bù sau</td><td>Phần Dạy bù: Ngày dạy bù, Hình thức (Trực tiếp/Online), Phòng dạy bù; hoặc đánh dấu <b>Chưa có lịch, báo sau</b>.</td></tr>
+    <tr><td>Về sớm / lùi giờ</td><td>Về sớm bao nhiêu / dạy giờ nào.</td></tr>
+    <tr><td>Học online</td><td>Link phòng học online.</td></tr>
+    <tr><td>Đổi lịch / dạy bù</td><td>Nội dung đổi, và phần Dạy bù.</td></tr>
+    <tr><td>Khác</td><td>Nội dung.</td></tr>
+  </table></div>
+  <p>Ghi nhầm thì bấm <span class="btn">Xoá (ghi nhầm)</span> ở bản ghi đó trong mục <b>Tôi đã ghi</b>. Bấm <span class="btn">Huỷ</span> để đóng form mà không lưu.</p>
+</section>
+
+<!-- 9 -->
+<section class="ch" id="dang-ky" data-t="Đăng ký coi thi">
+  <h2><span class="no">9</span>Đăng ký coi thi</h2>
+  <p class="lead">Chọn ca còn chỗ trong đợt thi đang mở. Đợt thi đặt tên theo mẫu <b>Học kỳ_Ngành_Khoá</b>, ví dụ <i>HK1_Sư phạm_K13-14-15</i>.</p>
+  <h3>Chọn đợt thi</h3>
+  <p>Hàng ô <b>Chọn đợt thi</b> ở đầu trang: mỗi ô ghi hạn chót và số ca của bạn trong đợt. Ô đang xem có dấu <b>✔ Đang xem</b>. Đợt có nhãn <b>Đang mở đăng ký</b> mới đăng ký được.</p>
+  <h3>Cách xem dạng Bảng</h3>
+  <figure><img src="img/11-dk-bang.jpg" alt="Đăng ký coi thi dạng bảng" loading="lazy"><figcaption>Hình 9.1 · Dạng Bảng: mỗi cột là một ca, dòng “Bạn” là của thầy cô</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Ký hiệu</th><th>Ý nghĩa</th></tr>
+    <tr><td>Đầu cột</td><td>Thứ, ngày · Ca, giờ bắt đầu · Môn thi · Khoá, ngành · số người đã nhận / cần (đỏ = đủ, xanh = còn chỗ).</td></tr>
+    <tr><td>+ (ô viền nét đứt)</td><td>Còn chỗ: bấm để đăng ký ca này.</td></tr>
+    <tr><td>✔ (ô xanh đậm)</td><td>Ca của bạn: bấm để đổi người hoặc huỷ.</td></tr>
+    <tr><td>Đủ</td><td>Ca đã đủ người.</td></tr>
+    <tr><td>VĐ</td><td>Ca vấn đáp: tổ trưởng phân công, không tự đăng ký.</td></tr>
+    <tr><td>–</td><td>Không đăng ký được (trùng giờ, đợt đã đóng, ca đã bắt đầu). Rê chuột để xem lý do.</td></tr>
+    <tr><td>X</td><td>Ca của giảng viên khác.</td></tr>
+    <tr><td>Cột Cộng</td><td>Tổng số ca mỗi người trong đợt.</td></tr>
+  </table></div>
+  <h3>Cách xem dạng Danh sách</h3>
+  <figure><img src="img/12-dk-ds.jpg" alt="Đăng ký coi thi dạng danh sách" loading="lazy"><figcaption>Hình 9.2 · Dạng Danh sách</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
+    <tr><td>Bảng / Danh sách</td><td>Đổi cách xem. Ứng dụng nhớ lựa chọn cho lần sau.</td></tr>
+    <tr><td>☐ Chỉ ca còn chỗ</td><td>(Dạng Danh sách) ẩn các ca đã đủ.</td></tr>
+    <tr><td>Tình trạng</td><td><b>Còn N chỗ</b> · <b>Đã đăng ký</b> · <b>Đã đủ</b> · <b>Trùng giờ</b> · <b>Vấn đáp: tổ trưởng phân công</b>.</td></tr>
+    <tr><td><span class="btn p">Đăng ký</span></td><td>Mở hộp xác nhận.</td></tr>
+    <tr><td><span class="btn">Đổi / Huỷ</span></td><td>Ca của bạn: nhờ người khác coi thay hoặc huỷ.</td></tr>
+  </table></div>
+  <h3>Xác nhận đăng ký</h3>
+  <figure><img src="img/13-dk-xacnhan.jpg" alt="Hộp xác nhận đăng ký" loading="lazy"><figcaption>Hình 9.3 · Hộp Xác nhận đăng ký</figcaption></figure>
+  <p>Kiểm tra <b>Ngày</b>, <b>Ca</b>, giờ <b>Có mặt tại HĐ thi</b> (trước giờ thi 15 phút), Khoá – Ngành, Môn, số người, và <b>ca gần nhất trước / sau</b> của mình. Nếu cùng ngày hoặc sát ngày với ca khác, hộp sẽ cảnh báo. Bấm <span class="btn p">Đăng ký</span> để nhận ca, hoặc <span class="btn">Huỷ</span> để thôi.</p>
+  <div class="warn"><b>Quy định cần nhớ</b>
+    Mỗi giờ chỉ coi một ca (không trùng giờ).<br>
+    Chỉ đăng ký được khi đợt còn mở và ca chưa bắt đầu.<br>
+    Ca <b>vấn đáp</b> do tổ trưởng phân công; giảng viên không tự đăng ký hay huỷ, chỉ được <b>đổi người coi thi</b>.</div>
+</section>
+
+<!-- 10 -->
+<section class="ch" id="doi-huy" data-t="Đổi ca, huỷ ca">
+  <h2><span class="no">10</span>Đổi ca, huỷ ca coi thi</h2>
+  <p class="lead">Bấm ô ✔ ở dạng Bảng, hoặc nút <span class="btn">Đổi / Huỷ</span> ở dạng Danh sách hay trang Thống kê.</p>
+  <figure><img src="img/14-doi-huy.jpg" alt="Hộp Ca coi thi của bạn" loading="lazy"><figcaption>Hình 10.1 · Hộp “Ca coi thi của bạn”</figcaption></figure>
+  <h3>Nhờ người khác coi thi thay (đổi ca)</h3>
+  <ol class="steps">
+    <li>Ở ô <b>Chọn giảng viên…</b>, chọn người sẽ coi thay. Danh sách chỉ có người <b>rảnh</b> giờ đó; người cùng tổ đứng đầu.</li>
+    <li>Bấm <span class="btn p">Đổi ca cho người này</span>. Ca chuyển sang tên người đó.</li>
+  </ol>
+  <div class="tip">Nên trao đổi với đồng nghiệp trước khi chuyển ca.</div>
+  <h3>Huỷ ca</h3>
+  <p>Bấm <span class="btn" style="color:var(--danger)">Huỷ ca này</span>. Nút bị mờ khi không được huỷ, kèm lý do bên dưới:</p>
+  <div class="tbl"><table>
+    <tr><th>Trường hợp</th><th>Xử lý</th></tr>
+    <tr><td>Đã qua hạn chót đăng ký</td><td>Không huỷ được. Nhờ người coi thay (đổi ca).</td></tr>
+    <tr><td>Còn dưới 48 giờ tới ca thi</td><td>Không huỷ được. Nhờ người coi thay.</td></tr>
+    <tr><td>Ca vấn đáp</td><td>Không có nút huỷ, chỉ có <b>Đổi người coi thi</b>.</td></tr>
+  </table></div>
+</section>
+
+<!-- 11 -->
+<section class="ch" id="thong-ke" data-t="Thống kê và Lịch sử coi thi">
+  <h2><span class="no">11</span>Thống kê và Lịch sử coi thi</h2>
+  <p class="lead">Mọi ca coi thi của thầy cô trong năm học.</p>
+  <figure><img src="img/15-thongke.jpg" alt="Trang Thống kê coi thi" loading="lazy"><figcaption>Hình 11.1 · Thống kê coi thi, tab Sắp tới</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Phần / nút</th><th>Tác dụng</th></tr>
+    <tr><td>3 ô số</td><td><b>Ca đã coi thi</b> · <b>Ca sắp tới</b> · <b>Ca còn thiếu</b> so với định mức năm.</td></tr>
+    <tr><td>Sắp tới (N) / Đã coi thi (N)</td><td>Hai tab. Menu <b>Lịch sử coi thi</b> mở thẳng tab Đã coi thi.</td></tr>
+    <tr><td>Thêm tất cả vào lịch</td><td>Đưa mọi ca sắp tới vào Google Calendar hoặc tải tệp .ics, có nhắc trước 12 giờ.</td></tr>
+    <tr><td>Thêm vào lịch</td><td>Như trên, cho từng ca.</td></tr>
+    <tr><td>Đổi / Huỷ · Đổi người coi thi</td><td>Mở hộp ở <a href="#doi-huy">Chương 10</a>.</td></tr>
+    <tr><td>Cảnh báo vàng</td><td>Báo khi có ca trùng giờ, hoặc nhiều ca trong một ngày.</td></tr>
+  </table></div>
+  <figure><img src="img/16-lichsu.jpg" alt="Lịch sử coi thi" loading="lazy"><figcaption>Hình 11.2 · Lịch sử: các ca đã coi, nhãn “Đã coi thi”</figcaption></figure>
+</section>
+
+<!-- 12 -->
+<section class="ch" id="ra-de" data-t="Ra đề và chấm thi">
+  <h2><span class="no">12</span>Ra đề &amp; chấm thi</h2>
+  <p class="lead">Phân công ra đề và giám khảo (GK1, GK2) cho từng học phần. Giảng viên chỉ xem; tổ trưởng phân công và đánh dấu đã nộp đề.</p>
+  <h3>Tab Của tôi</h3>
+  <figure><img src="img/17b-rade-cuatoi.jpg" alt="Ra đề và chấm thi, tab Của tôi" loading="lazy"><figcaption>Hình 12.1 · Học phần mình ra đề hoặc chấm</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Cột</th><th>Ý nghĩa</th></tr>
+    <tr><td>Môn · Lớp</td><td>Học phần, lớp; dòng “Chấm cùng” là giám khảo còn lại.</td></tr>
+    <tr><td>Vai trò</td><td><b>Ra đề</b>, <b>Giám khảo</b> (có thể cả hai).</td></tr>
+    <tr><td>Hạn nộp đề / Ngày thi</td><td>Hạn nộp đề cho tổ trưởng, ngày thi.</td></tr>
+    <tr><td>Tình trạng</td><td>Người ra đề: <b>Đã nộp</b> / <b>Chưa nộp</b>. Giám khảo: <b>Đã có đề</b> / <b>Chờ đề</b>. Áp dụng cả môn vấn đáp.</td></tr>
+  </table></div>
+  <h3>Tab Toàn khoa</h3>
+  <figure><img src="img/17-rade.jpg" alt="Ra đề và chấm thi, tab Toàn khoa" loading="lazy"><figcaption>Hình 12.2 · Bảng phân công toàn khoa</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Tuỳ chọn</th><th>Tác dụng</th></tr>
+    <tr><td>Học kỳ</td><td>Học kỳ cần xem.</td></tr>
+    <tr><td>Tổ (SPA, NNA, NNCB)</td><td>Đánh dấu tổ muốn xem. <b>Bỏ chọn</b> để bỏ hết.</td></tr>
+    <tr><td>Khoá học (K13… Lớp mở thêm)</td><td>Như trên, theo khoá.</td></tr>
+    <tr><td>Bảng từng lớp</td><td>Môn xếp theo khối kiến thức; Nghe – Nói – Đọc – Viết đứng cạnh nhau. Tên mình được tô vàng.</td></tr>
+    <tr><td>Ghi chú</td><td><b>○ Chưa nộp đề</b> (vàng) hoặc <b>✓ Đã nộp đề</b> (xanh). Số điện thoại người ra đề chỉ hiện khi đã nộp.</td></tr>
+    <tr><td>Dòng xám</td><td>Môn do khoa khác dạy, ghi “Khoa khác chịu trách nhiệm”.</td></tr>
+  </table></div>
+  <div class="note"><b>Nhận thư</b>Khi tổ trưởng phân công, thầy cô nhận email báo. Nếu chưa nộp đề, tổ trưởng có thể gửi email nhắc.</div>
+</section>
+
+<!-- 13 -->
+<section class="ch" id="tra-cuu" data-t="Tra cứu nhanh">
+  <h2><span class="no">13</span>Tra cứu nhanh</h2>
+  <p class="lead">Ô <b>Tra cứu</b> trên thanh trên cùng tìm cùng lúc trong lịch coi thi, lịch dạy và phân công ra đề.</p>
+  <figure><img src="img/18-tracuu.jpg" alt="Kết quả tra cứu Nói 3" loading="lazy"><figcaption>Hình 13.1 · Gõ “Nói 3”: kết quả chia theo nhóm</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Gõ</th><th>Tìm được</th></tr>
+    <tr><td>15/12</td><td>Các ca thi và buổi dạy ngày 15/12.</td></tr>
+    <tr><td>ca 3 16/12</td><td>Ca 3 ngày 16/12, kèm tên người coi thi.</td></tr>
+    <tr><td>Nói 3</td><td>Ca thi, lịch dạy, người ra đề – giám khảo môn Nói 3.</td></tr>
+    <tr><td>Tên GV (vd “Bình”)</td><td>Lịch coi thi, lịch dạy, ra đề của người đó.</td></tr>
+    <tr><td>thứ 3 D104</td><td>Buổi dạy thứ Ba ở phòng D104.</td></tr>
+  </table></div>
+  <p>Nút lọc <b>Tất cả</b> · <b>Lịch coi thi</b> · <b>Lịch dạy</b> · <b>Ra đề &amp; chấm thi</b> thu hẹp kết quả. Bấm ✕ trong ô để xoá. Gõ không dấu cũng được.</p>
+</section>
+
+<!-- 14 -->
+<section class="ch" id="cai-dat" data-t="Cài đặt">
+  <h2><span class="no">14</span>Cài đặt</h2>
+  <p class="lead">Mở từ menu tên ở góc phải hoặc mục <b>Cài đặt</b> cuối menu trái.</p>
+  <figure><img src="img/19-caidat.jpg" alt="Trang Cài đặt" loading="lazy"><figcaption>Hình 14.1 · Đổi mật khẩu</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Nút</th><th>Tác dụng</th></tr>
+    <tr><td>Lưu mật khẩu mới</td><td>Đổi mật khẩu (cần mật khẩu hiện tại; mật khẩu mới từ 6 ký tự, gõ hai lần giống nhau).</td></tr>
+    <tr><td>Quay lại</td><td>Về trang Tổng quan.</td></tr>
+    <tr><td>Đăng xuất</td><td>Thoát tài khoản. Nên làm khi dùng máy chung.</td></tr>
+  </table></div>
+  <div class="tip">Đăng nhập bằng Google mà chưa từng đặt mật khẩu? Dùng <b>Quên mật khẩu?</b> ở màn hình đăng nhập để đặt.</div>
+</section>
+
+<!-- 15 -->
+<section class="ch" id="dien-thoai" data-t="Dùng trên điện thoại">
+  <h2><span class="no">15</span>Dùng trên điện thoại</h2>
+  <p class="lead">Mở cùng địa chỉ trên trình duyệt điện thoại. Menu chính nằm ở <b>thanh dưới cùng</b>; nút ☰ góc trên mở đủ menu.</p>
+  <figure class="phone"><img src="img/20-dienthoai.jpg" alt="Giao diện điện thoại" loading="lazy"><figcaption>Hình 15.1 · Tổng quan trên điện thoại</figcaption></figure>
+  <p>Thanh dưới: Tổng quan · Phân công · Lịch · Giờ giảng · Đăng ký · Coi thi · Ra đề. Bảng rộng (đăng ký, phân công) vuốt ngang để xem hết.</p>
+  <div class="tip">Thêm vào màn hình chính: Safari → nút Chia sẻ → <b>Thêm vào MH chính</b>; Chrome → ⋮ → <b>Thêm vào màn hình chính</b>.</div>
+</section>
+
+<!-- 16 -->
+<section class="ch" id="hoi-dap" data-t="Hỏi đáp và tra nhanh">
+  <h2><span class="no">16</span>Hỏi – đáp và bảng tra nhanh</h2>
+  <h3>Tôi muốn…</h3>
+  <div class="tbl"><table>
+    <tr><th>Việc cần làm</th><th>Vào đâu</th></tr>
+    <tr><td>Đăng ký ca coi thi</td><td>Coi thi › Đăng ký coi thi › chọn đợt › bấm + hoặc Đăng ký</td></tr>
+    <tr><td>Nhờ người khác coi thay</td><td>Bấm ô ✔ hoặc Đổi / Huỷ › Chọn giảng viên › Đổi ca cho người này</td></tr>
+    <tr><td>Huỷ ca coi thi</td><td>Đổi / Huỷ › Huỷ ca này (trước hạn chót và trước ca 48 giờ)</td></tr>
+    <tr><td>Biết mình còn thiếu bao nhiêu ca</td><td>Tổng quan › Chỉ tiêu coi thi, hoặc Thống kê coi thi</td></tr>
+    <tr><td>Đưa lịch vào điện thoại</td><td>Lịch dạy + coi thi › Tải lịch (.ics); hoặc Thống kê › Thêm tất cả vào lịch</td></tr>
+    <tr><td>Báo nghỉ / đổi phòng</td><td>Giảng dạy › Đổi giờ giảng</td></tr>
+    <tr><td>Xem mình dạy những lớp nào, đủ giờ chưa</td><td>Giảng dạy › Phân công giảng dạy › Của tôi</td></tr>
+    <tr><td>Xem mình ra đề môn nào</td><td>Coi thi › Ra đề &amp; chấm thi › Của tôi</td></tr>
+    <tr><td>Tra mã học phần, số tín chỉ</td><td>Chương trình đào tạo</td></tr>
+    <tr><td>Ai coi thi ca 2 ngày 22/12?</td><td>Ô Tra cứu: gõ “ca 2 22/12”</td></tr>
+    <tr><td>Đổi mật khẩu</td><td>Tên góc phải › Cài đặt</td></tr>
+  </table></div>
+  <h3>Câu hỏi thường gặp</h3>
+  <details class="qa"><summary>Tôi không thấy nút Đăng ký ở ca còn chỗ?</summary><p>Ca đó có thể trùng giờ với ca khác của thầy cô, đợt thi đã đóng, ca đã bắt đầu, hoặc là ca vấn đáp. Rê chuột lên ô “–” (dạng Bảng) để xem lý do.</p></details>
+  <details class="qa"><summary>Ca vấn đáp sao tôi không tự đăng ký được?</summary><p>Ca vấn đáp do tổ trưởng phân công theo môn và lớp. Thầy cô chỉ có thể đổi với giảng viên khác bằng nút <b>Đổi người coi thi</b>.</p></details>
+  <details class="qa"><summary>Tôi lỡ đăng ký nhầm, huỷ thế nào?</summary><p>Bấm ô ✔ hoặc <b>Đổi / Huỷ</b> › <b>Huỷ ca này</b>. Nếu đã qua hạn chót hoặc còn dưới 48 giờ tới ca thi thì phải nhờ người coi thay.</p></details>
+  <details class="qa"><summary>Lịch dạy hiện sai phòng hoặc thiếu lớp?</summary><p>Lịch lấy từ thời khoá biểu Khoa nhập. Nếu chỉ thay đổi một vài buổi, ghi ở <b>Đổi giờ giảng</b>. Nếu sai cả học kỳ, báo thư ký khoa sửa thời khoá biểu.</p></details>
+  <details class="qa"><summary>Ghi đổi giờ giảng có cần ai duyệt không?</summary><p>Không. Bản ghi dùng để Khoa tổng hợp báo cáo. Ghi nhầm thì bấm <b>Xoá (ghi nhầm)</b>.</p></details>
+  <details class="qa"><summary>Số tiết ở Tổng quan khác số tôi tự tính?</summary><p>Số tiết tính theo khoảng <b>Từ ngày – Đến ngày</b> của từng môn trong Phân công giảng dạy (không ghi ngày thì tính 15 tuần), có nhân hệ số lớp đông. Hãy ghi đủ ngày và sĩ số thực tế.</p></details>
+  <details class="qa"><summary>Tôi đã nộp đề mà vẫn hiện “Chưa nộp”?</summary><p>Tổ trưởng đánh dấu khi nhận được đề. Hãy báo tổ trưởng kiểm tra.</p></details>
+  <details class="qa"><summary>Không nhận được thư đặt lại mật khẩu?</summary><p>Xem mục Thư rác/Spam, Quảng cáo. Kiểm tra đã gõ đúng email Khoa đăng ký. Vẫn không có thì liên hệ thư ký khoa.</p></details>
+  <details class="qa"><summary>Màn hình không cập nhật tính năng mới?</summary><p>Tải lại trang có xoá bộ nhớ đệm: Ctrl + Shift + R (Windows) hoặc Cmd + Shift + R (Mac). Trên điện thoại, đóng hẳn trình duyệt rồi mở lại.</p></details>
+</section>
+
+<p class="empty" id="empty">Không tìm thấy mục nào khớp. Thử từ khác, ví dụ “huỷ”, “mật khẩu”, “vấn đáp”.</p>
+</main>
+</div>
+
+<div class="zoom" id="zoom" role="dialog" aria-label="Ảnh phóng to"><img alt=""></div>
+<button class="toTop" id="toTop" aria-label="Lên đầu trang">↑</button>
+
+<script>
+(function(){
+  if (window.top !== window) document.documentElement.classList.add("embed");
+  var secs=[].slice.call(document.querySelectorAll("section.ch")), toc=document.getElementById("tocList");
+  toc.innerHTML=secs.map(function(s,i){return '<li><a href="#'+s.id+'" data-id="'+s.id+'"><span class="n">'+(i+1)+'</span>'+s.dataset.t+'</a></li>';}).join("");
+  var links=[].slice.call(toc.querySelectorAll("a")), nav=document.getElementById("toc"), mb=document.getElementById("menuBtn");
+  mb.onclick=function(){var o=nav.classList.toggle("open");mb.setAttribute("aria-expanded",o);};
+  links.forEach(function(a){a.addEventListener("click",function(){nav.classList.remove("open");mb.setAttribute("aria-expanded","false");});});
+  if("IntersectionObserver" in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){links.forEach(function(a){a.classList.toggle("on",a.dataset.id===e.target.id);});}});},{rootMargin:"-30% 0px -60% 0px"});
+    secs.forEach(function(s){io.observe(s);});
+  }
+  // tìm: bỏ dấu tiếng Việt
+  var norm=function(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[đĐ]/g,"d").toLowerCase();};
+  var texts=secs.map(function(s){return norm(s.textContent);});
+  var q=document.getElementById("q"), qx=document.getElementById("qx"), empty=document.getElementById("empty"), cover=document.getElementById("cover");
+  function run(){
+    var ws=norm(q.value).split(/\s+/).filter(Boolean), n=0;
+    qx.hidden=!ws.length; cover.hidden=!!ws.length;
+    secs.forEach(function(s,i){var ok=ws.every(function(w){return texts[i].indexOf(w)>=0;}); s.hidden=!ok; links[i].parentNode.hidden=!ok; if(ok)n++;});
+    empty.style.display=n?"none":"block";
+  }
+  q.addEventListener("input",run);
+  qx.onclick=function(){q.value="";run();q.focus();};
+  document.addEventListener("keydown",function(e){if(e.key==="/"&&document.activeElement!==q){e.preventDefault();q.focus();} if(e.key==="Escape"){zoom.classList.remove("on");}});
+  var zoom=document.getElementById("zoom"), zi=zoom.querySelector("img");
+  document.querySelectorAll("figure img").forEach(function(im){im.addEventListener("click",function(){zi.src=im.src;zi.alt=im.alt;zoom.classList.add("on");});});
+  zoom.onclick=function(){zoom.classList.remove("on");};
+  document.getElementById("toTop").onclick=function(){window.scrollTo({top:0,behavior:"smooth"});};
+})();
+</script>
+</body>
+</html>
