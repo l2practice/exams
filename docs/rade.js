@@ -6,6 +6,7 @@ import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk } from ".
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
+import { pcgdRows } from "./pcgd.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -107,8 +108,7 @@ function subjects() {
   });
   const saved = new Map((S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).map((r) => [r.id, r]));
   saved.forEach((r, id) => { if (!m.has(id)) m.set(id, { id, to: Number(r.to), khoa: r.khoa || khoaKey(r.lop || "", hk), hocPhan: r.hocPhan, lops: new Set(), day: new Set(), em: new Set() }); });
-  const order = khOpts();
-  return [...m.values()].map((s) => {
+  return sortSubj([...m.values()].map((s) => {
     const sv = saved.get(s.id) || {}, r = { ...sv, ...s };
     r.lop = s.lops.size ? lopTxt([...s.lops], s.khoa) : sv.lop || "";
     r.gvDay = s.day.size ? [...s.day].join(", ") : sv.gvDay || "";
@@ -119,7 +119,24 @@ function subjects() {
     delete r.em;
     if (sv.vanDap === undefined) r.vanDap = isVanDap(r.hocPhan);
     return r;
-  }).sort((x, y) => x.to - y.to || order.indexOf(x.khoa) - order.indexOf(y.khoa) || x.hocPhan.localeCompare(y.hocPhan, "vi"));
+  }));
+}
+/** Thứ tự môn trong bảng: bộ kỹ năng Nghe – Nói – Đọc – Viết đứng đầu, liền nhau; rồi các môn khác theo tên; môn khoa khác dạy cuối bảng. */
+const SKILL = ["nghe", "noi", "doc", "viet"];
+const hpRank = (h) => { const k = norm(h), i = SKILL.findIndex((x) => k === x || k.startsWith(x + " ")); return i < 0 ? 9 : i; };
+const sortSubj = (a) => { const order = khOpts();
+  return a.sort((x, y) => x.to - y.to || order.indexOf(x.khoa) - order.indexOf(y.khoa) || !!x.ngoai - !!y.ngoai || hpRank(x.hocPhan) - hpRank(y.hocPhan) || x.hocPhan.localeCompare(y.hocPhan, "vi", { numeric: true })); };
+/** Môn do GV khoa khác dạy (GV "ngoài khoa" trong Phân công giảng dạy): chỉ để xem lớp học đủ bao nhiêu môn, không phân công ra đề / chấm. */
+function ngoaiOf(list) {
+  const have = new Set(list.map((r) => `${r.to}|${r.khoa}|${norm(r.hocPhan)}`)), m = new Map();
+  pcgdRows().filter((r) => isExt(r.gv) && Number(r.hk) === hk && r.hp && r.lop).forEach((r) => {
+    const ng = parseLop(r.lop)?.ng || "", to = { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || (ng ? 3 : Number(r.to) || 3);
+    const kh = khoaKey(r.lop, hk), k = `${to}|${kh}|${norm(r.hp)}`;
+    if (have.has(k)) return;
+    if (!m.has(k)) m.set(k, { id: "ngoai|" + k, ngoai: true, to, khoa: kh, hocPhan: String(r.hp).trim(), lops: new Set(), raDes: [], gk1s: [], gk2s: [] });
+    const x = m.get(k); x.lops.add(String(r.lop).trim()); if (!x.raDes.includes(r.gv)) x.raDes.push(r.gv);
+  });
+  return [...m.values()].map((x) => ({ ...x, lop: lopTxt([...x.lops], x.khoa) }));
 }
 
 /** Ngày thi tự tìm: các ca thi trong năm có tên môn khớp học phần. */
@@ -172,7 +189,7 @@ function allHtml(hkSel) {
   const filters = `<div class="card rd-filter">${hkSel}
     <div class="rd-f-grp"><div class="rd-f-h"><b>Tổ</b>${allBtn("to", [1, 2, 3])}</div><div class="fchips">${[1, 2, 3].map((t) => chip("to", t, TO_CHIP[t])).join("")}</div></div>
     <div class="rd-f-grp"><div class="rd-f-h"><b>Khoá học</b>${allBtn("kh", opts)}</div><div class="fchips">${opts.map((k) => chip("kh", k, khLabel(k))).join("")}</div></div></div>`;
-  const shown = list.filter((r) => !f.to.includes(String(r.to)) && !f.kh.includes(r.khoa));
+  const shown = sortSubj([...list, ...ngoaiOf(list)]).filter((r) => !f.to.includes(String(r.to)) && !f.kh.includes(r.khoa));
   const groups = new Map();
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
@@ -203,8 +220,11 @@ function tableHtml(g, rs) {
   const nopTxt = (r) => `<span aria-hidden="true">${r.daNop ? "✓" : "○"}</span> ${r.daNop ? "Đã nộp đề" : "Chưa nộp đề"}`;
   const nop = (r) => (can ? `<button type="button" class="rd-nop ${r.daNop ? "ok" : ""}" data-rdnop="${esc(r.id)}" title="Bấm để đổi trạng thái nộp đề">${nopTxt(r)}</button>`
     : `<span class="rd-nop ${r.daNop ? "ok" : ""}">${nopTxt(r)}</span>`);
-  const nNop = rs, dNop = nNop.filter((r) => r.daNop).length;
-  const row = (r, i) => (ed ? `<tr>
+  const nNop = rs.filter((r) => !r.ngoai), dNop = nNop.filter((r) => r.daNop).length;
+  const ngRow = (r, i) => `<tr class="rd-ngoai"><td class="c">${i + 1}</td><td class="rd-hp"><b>${esc(r.hocPhan)}</b><div class="small muted">${esc(r.lop)}</div></td>
+      <td class="c" data-l="Ngày thi">${day(r)}</td><td class="c" data-l="GV dạy">${r.raDes.map((e) => esc(nameOf(e))).join("<br>")}</td>
+      <td class="c" data-l="GK1"><span class="muted">—</span></td><td class="c" data-l="GK2"><span class="muted">—</span></td><td class="small rd-note" data-l="Ghi chú"><span class="muted">Khoa khác chịu trách nhiệm</span></td></tr>`;
+  const row = (r, i) => (r.ngoai ? ngRow(r, i) : ed ? `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b><div class="small muted">${esc(r.lop)}</div>
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="vanDap" ${r.vanDap ? "checked" : ""}> Vấn đáp</label></td>
@@ -225,7 +245,7 @@ function tableHtml(g, rs) {
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
-    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
+    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
     <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th><th rowspan="2" class="l">Tên học phần / lớp</th><th rowspan="2">Ngày thi</th><th rowspan="2">Họ tên GV ra đề</th><th colspan="2">Họ tên giám khảo</th><th rowspan="2">Ghi chú</th></tr><tr><th>GK1</th><th>GK2</th></tr></thead>
     <tbody>${rs.map(row).join("")}</tbody></table></div></section>`;

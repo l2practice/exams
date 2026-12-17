@@ -1132,3 +1132,4 @@ table.xl.pc-lop td{white-space:normal}
 td .rd-nop{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;padding:5px 12px;min-height:0;border:1px solid #d9a441;border-radius:999px;background:#fff7e6;color:#8a5a00;font:inherit;font-size:.95em;font-weight:600;cursor:pointer;box-shadow:none}
 td span.rd-nop{cursor:default}
 td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
+.rd-ngoai td{background:var(--bg-2,#f6f7f8)}.rd-ngoai .rd-hp b{font-weight:600;color:var(--ink-2,#555)}
