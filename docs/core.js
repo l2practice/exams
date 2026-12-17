@@ -32,6 +32,8 @@ export const S = {
 
 // ---------------------------------------------------------------- Học kỳ đang xem (thanh trên cùng): 0 = cả năm học
 try { S.hk = Number(localStorage.getItem("gacthi.hk")) || 0; } catch { S.hk = 0; }
+// Điện thoại: không có ô chọn học kỳ, luôn xem cả năm học (không ghi đè lựa chọn đã lưu trên máy tính)
+try { if (matchMedia("(max-width: 860px)").matches) S.hk = 0; } catch { /* bỏ qua */ }
 /** Học kỳ của một đợt thi, đọc từ tên ("2026-2027_HK1_…", "Học kỳ II…", "hè"); 0 = không rõ (luôn hiện, vd đợt Vấn đáp). */
 export function dotHk(d) {
   const t = String(`${d.name || ""} ${d.hocKy || ""}`).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();

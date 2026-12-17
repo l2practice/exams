@@ -6,9 +6,9 @@ import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { peopleStats } from "./manage.js";
 import { tkbOn } from "./tkb.js";
 import { icon } from "./icons.js";
+import { agendaHtml } from "./agenda.js";
 
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
-const greet = () => { const h = new Date().getHours(); return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối"; };
 const changeDate = (c) => c.createdAt?.toDate ? c.createdAt.toDate() : new Date();
 let day = "";                                                 // ngày đang xem ở khung việc cần làm
 
@@ -52,7 +52,7 @@ export function adminHtml() {
   const tRow = (t) => `<li><label class="check"><input type="checkbox" data-tdone="${esc(t.id)}" ${t.done ? "checked" : ""}><span class="${t.done ? "muted strike" : ""}">${esc(t.title)}</span></label>
     <button class="link" data-tdel="${esc(t.id)}" aria-label="Xoá việc">✕</button></li>`;
 
-  return `<div class="ad-hero"><p>${greet()}, ${esc(S.me.name || "")} · ${esc(fmtLong(today))}${S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : ""}</p></div>
+  return `${agendaHtml(S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : "")}
   <div class="mods">
     ${card("mg:slots", "pink", "calendarCheck", "Coi thi", "Ca thi & phân công", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt coi thi`)}
     ${card("mg:slots", "blue", "hourglass", "Đợt đăng ký", "Mở / đóng, hạn chót", `${openDots.length} đợt đang mở`, dl ? `Hạn gần nhất ${dl.toLocaleDateString("vi-VN")}` : "Không có hạn chót")}
@@ -121,7 +121,7 @@ export function teamHomeHtml() {
   const rows = ppl.slice().sort((a, b) => a.name.localeCompare(b.name, "vi")).map((p) => { const t = tiet(p.email);
     return `<tr><td>${esc(p.name)}</td><td><b>${p.total}</b> / ${min}</td><td>${p.short ? `<span class="pill warn">thiếu ${p.short}</span>` : `<span class="pill ok">Đủ</span>`}</td>
       <td><b>${t}</b> / ${chuan}</td><td>${t > chuan ? `<span class="pill ok">+${t - chuan}</span>` : ""}</td></tr>`; }).join("");
-  return `<div class="ad-hero"><p>${greet()}, ${esc(S.me.name || "")} · ${esc(fmtLong(today))} · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}</p></div>
+  return `${agendaHtml(` · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}`)}
   <div class="mods">
     ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ ca coi thi`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0, sc)}
     ${card("mg:team", "cream", "calendar", "Lịch dạy", `Chuẩn ${chuan} tiết/năm`, `${teachToday.length} buổi dạy hôm nay`, `${thua} GV thừa giờ · ${tkb.length} buổi/tuần`, undefined, sc)}

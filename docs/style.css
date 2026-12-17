@@ -1158,3 +1158,32 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .rd-t th .rd-sort-ic{font-size:.75em;opacity:.45}
 .rd-t th .rd-sort.on{color:var(--nv)}
 .rd-t th .rd-sort.on .rd-sort-ic{opacity:1}
+/* Điện thoại: tên ứng dụng một hàng, bỏ ô chọn học kỳ (luôn xem cả năm học) */
+@media(max-width:860px){
+  .hk-top{display:none}
+  .m-brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* Lời chào + Hôm nay / Ngày mai */
+.ag .ag-days{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;margin-top:12px}
+.ag-day{border-radius:16px;padding:12px 14px}
+.ag-day h3{margin:0 0 6px;font-size:.95rem;font-weight:700}
+.ag-day ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ag-today{background:#fff;box-shadow:0 1px 3px rgba(20,63,58,.08);border:1px solid var(--line)}
+.ag-today h3{color:var(--nv);font-size:1.05rem}
+.ag-tmr{background:rgba(255,255,255,.45)}
+.ag-tmr h3{color:var(--ink-3)}
+.ag-it{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:7px 10px 7px 12px;border-radius:10px;border-left:4px solid var(--p);background:var(--soft,#f2f7f6)}
+.ag-it:hover{filter:brightness(.97)}
+.ag-it:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.ag-it b{display:block;font-weight:700;color:var(--ink);font-size:.95rem}
+.ag-it span{display:block;font-size:.82rem;color:var(--ink-3)}
+.ag-day.ag-today .ag-it b{font-size:1rem}
+.ag-it.ag-k-day{border-left-color:#3b78c2}
+.ag-it.ag-k-thi{border-left-color:var(--p)}
+.ag-it.ag-k-rade{border-left-color:#7a5cc4}
+.ag-it.ag-k-warn{border-left-color:#d38a12;background:#fff6e5}
+.ag-it.ag-k-todo{border-left-color:#d38a12;background:transparent;border:1px dashed #e2b866;border-left:4px solid #d38a12}
+.ag-tmr .ag-it{background:transparent;padding-top:4px;padding-bottom:4px}
+.ag-tmr .ag-it b{font-weight:600;color:var(--ink-2);font-size:.9rem}
+.ag-none{margin:0;color:var(--ink-3);font-size:.9rem}
+@media(max-width:860px){.ag .ag-days{grid-template-columns:1fr}.ad-hero.ag{padding:14px 12px}.ag-day{padding:10px}}

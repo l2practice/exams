@@ -374,7 +374,7 @@ onAuthStateChanged(auth, async (u) => {
   // Ra đề & chấm thi: mọi GV xem phân công toàn khoa trong năm học; "của tôi" = môn mình ra đề / chấm
   S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    S.radeMine = S.rade.filter((r) => r.raDe === email || (r.raDes || []).includes(email) || r.gk1 === email || r.gk2 === email || (r.gks || []).includes(email));
+    S.radeMine = S.rade.filter((r) => r.raDe === email || (r.raDes || []).includes(email) || r.gk1 === email || r.gk2 === email || (r.gks || []).includes(email) || (r.gk1s || []).includes(email) || (r.gk2s || []).includes(email));
     S.render();
   }));
   // Phân công giảng dạy: quản trị / thư ký thấy cả 3 tổ; tổ trưởng và GV chỉ thấy tổ mình (luật Firestore ép như vậy)
