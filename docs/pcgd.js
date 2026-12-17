@@ -111,7 +111,8 @@ export const ctOf = (k) => (S.ctdt || []).find((c) => c.id === k)?.mon || [];
 export const pcgdSubtitle = () => (mgView() ? "Lập phân công cả năm, gửi dự kiến để GV góp ý, rồi lưu chính thức và xuất Excel."
   : "Phân công giảng dạy năm học của tổ. Xem phần của mình rồi bấm Đồng ý hoặc ghi ý kiến.");
 export const pcgdActs = () => {
-  const to = curTo(); if (!to || !canEdit(to)) return "";
+  const to = curTo(); if (!to) return "";
+  if (!canEdit(to)) return `<button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button>`;   // GV: chỉ xem CTĐT
   return `<button class="primary" data-pcpanel="paste">${icon("listCheck")} Dán nhanh</button><button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button><button class="mini" data-pcpanel="imp">${icon("download")} Nhập từ Excel</button><button id="pcXlsx">${icon("download")} Xuất Excel</button>`;
 };
 
@@ -131,7 +132,7 @@ export function pcgdHtml() {
   if (ed && !["sum", "detail", "lop"].includes(view)) view = "sum";
   const tabs = `<div class="rd-tabs" role="tablist">${(ed ? [["sum", "Bảng tổng kết"], ["detail", "Chi tiết từng GV"], ["lop", "Theo lớp"]] : [["mine", "Của tôi"], ["sum", "Cả tổ"], ["detail", "Chi tiết cả tổ"], ["lop", "Theo lớp"]]).map(([k, l]) => `<button role="tab" class="${view === k ? "on" : ""}" data-pcview="${k}">${l}</button>`).join("")}</div>`;
   const body = view === "mine" ? mineHtml(d) : view === "detail" ? peopleOf(d).map((e) => gvCard(d, e, ed && !lock)).join("") + (ed && !lock ? otherPick(d) : "") : view === "lop" ? lopHtml(d) : sumHtml(d, ed);
-  return `<div id="pcPage">${top}${ed && (panel === "paste" || panel === "imp") && lock ? `<section class="card rd-add"><div class="rd-add-h"><h3>Bảng đang khoá</h3><button class="mini" data-pcpanel="">Đóng</button></div><p>Phân công đã <b>lưu chính thức</b> nên không thêm được. Bấm <b>Mở lại để sửa</b> ở trên, nhập xong thì bấm Lưu chính thức lại.</p></section>` : ""}${ed && !lock && panel === "paste" ? pasteHtml(to) : ""}${ed && !lock && panel === "imp" ? impHtml(to) : ""}${ed && panel === "ct" ? ctHtml() : ""}${tabs}${body}
+  return `<div id="pcPage">${top}${ed && (panel === "paste" || panel === "imp") && lock ? `<section class="card rd-add"><div class="rd-add-h"><h3>Bảng đang khoá</h3><button class="mini" data-pcpanel="">Đóng</button></div><p>Phân công đã <b>lưu chính thức</b> nên không thêm được. Bấm <b>Mở lại để sửa</b> ở trên, nhập xong thì bấm Lưu chính thức lại.</p></section>` : ""}${ed && !lock && panel === "paste" ? pasteHtml(to) : ""}${ed && !lock && panel === "imp" ? impHtml(to) : ""}${panel === "ct" ? (ed ? ctHtml() : ctView()) : ""}${tabs}${body}
     <datalist id="pcLopList">${[...new Set((d.rows || []).map((r) => r.lop).filter(Boolean))].sort().map((l) => `<option value="${esc(l)}">`).join("")}</datalist>
     <datalist id="pcGvList">${S.roster.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist></div>`;
 }
@@ -510,6 +511,7 @@ function ctTable() {
       <span class="small muted" id="pcCtN">${shown.length} học phần · ${fmt(shown.reduce((a, m) => a + num(m.tc), 0))} tín chỉ</span></div>
     <div class="tbl-wrap pc-ct-tbl"><table class="list"><thead><tr>${CT_COLS.map(th).join("")}</tr></thead><tbody>${rs.map(row).join("")}</tbody></table></div></div>`;
 }
+const ctView = () => `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>${ctTable() || `<p class="muted">Khoa chưa nhập chương trình đào tạo.</p>`}</section>`;
 /** Gõ ô tìm: ẩn / hiện dòng ngay, không vẽ lại trang (giữ con trỏ trong ô). */
 export function pcgdInput(e) {
   const t = e.target; if (t.id !== "pcCtQ") return false;
