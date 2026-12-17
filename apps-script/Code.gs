@@ -882,16 +882,29 @@ function radeVdSync(req) {
   try { return Object.assign({ ok: true }, syncVanDap(cfg, all)); } finally { lock.releaseLock(); }
 }
 function vdNorm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim(); }
-/** Đợt chứa các ca vấn đáp tự tạo: "chỉ nhắc lịch" (GV không tự đăng ký), mỗi học kỳ một đợt.
- *  Tên theo cách đặt của khoa: <năm học>_HK<n>_Vấn đáp (vd 2026-2027_HK1_Vấn đáp). Đợt cũ "VD-<năm học>" (trước khi tách HK) vẫn dùng cho HK1. */
-function ensureVdDot(cfg, hk) {
-  hk = Number(hk) || 1;
-  const dots = readDots(), old = 'VD-' + cfg.namHoc, ma = hk === 1 && dots.some((d) => d.ma === old) ? old : `VD-${cfg.namHoc}-HK${hk}`;
-  if (dots.some((d) => d.ma === ma)) return ma;
-  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), name = `${cfg.namHoc}_HK${hk}_Vấn đáp`, hocKy = name.toUpperCase();
+/** Đợt chứa ca vấn đáp tự tạo: chính đợt thi của học kỳ – ngành – khoá đó (tên đặt theo mẫu "Năm học_HKn_Ngành_Khoá",
+ *  vd 2026-2027_HK1_Sư phạm_K13-14-15), để sau này thêm các môn thi viết vào cùng đợt. Ca vấn đáp vẫn do tổ trưởng phân công
+ *  (GV không tự đăng ký được), ca thi viết thì GV đăng ký như thường. Chưa có đợt khớp thì tạo đợt "chỉ nhắc lịch" theo đúng mẫu tên. */
+const VD_NG = { 1: { ten: 'Sư phạm', keys: ['su pham', 'spa', 'sta'] }, 2: { ten: 'Ngôn ngữ Anh', keys: ['ngon ngu anh', 'nna'] }, 3: { ten: 'Cơ bản', keys: ['co ban', 'nncb'] } };
+function vdDotFor(cfg, dots, hk, to, khoa) {
+  hk = Number(hk) || 1; const ng = VD_NG[to] || VD_NG[3];
+  const hkOk = (p) => { const t = vdNorm(p).replace(/\s/g, ''); return t === 'hk' + hk || t === 'hk' + ['', 'i', 'ii', 'iii'][hk]; };
+  let best = null, score = 0;
+  dots.filter((d) => d.namHoc === cfg.namHoc && !/^VD-/.test(d.ma)).forEach((d) => {
+    const p = String(d.ten).split('_');
+    if (!hkOk(p[1] || '') || !ng.keys.some((k) => vdNorm(p[2]).includes(k))) return;
+    const ks = (String(p[3] || '').match(/\d{2}/g) || []).map(Number);
+    const sc = ks.includes(khoa) ? 2 : !ks.length ? 1 : 0;   // khớp đúng khoá > đợt không ghi khoá
+    if (sc > score) { best = d; score = sc; }
+  });
+  if (best) return best.ma;
+  const name = `${cfg.namHoc}_HK${hk}_${ng.ten}${khoa ? '_K' + khoa : ''}`;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), hocKy = name.toUpperCase();
+  const ma = `${cfg.namHoc}-HK${hk}--VD${Utilities.formatDate(now, TZ, 'yyMMddHHmmss')}${to}${khoa}`;
   const order = Math.max(0, sh.getLastRow() - 1) + 1;
-  sh.appendRow([ma, name, hocKy, 'MO', now, '', cfg.namHoc]);
+  sh.appendRow([ma, name, hocKy, 'MO', now, '', cfg.namHoc]);   // hạn chót = lúc tạo: chỉ nhắc lịch; thêm môn thi viết thì đặt hạn chót mới rồi mở đăng ký
   fsCommit([{ path: 'dots/' + ma, data: { name, hocKy, status: 'MO', open: true, deadline: now, namHoc: cfg.namHoc, order } }]);
+  dots.push({ ma, ten: name, namHoc: cfg.namHoc });
   return ma;
 }
 function syncVanDap(cfg, teachers) {
@@ -900,7 +913,7 @@ function syncVanDap(cfg, teachers) {
   const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc);
   const monOf = (s) => String(s.mon || '').split(/[,;+]/).map(vdNorm).filter(Boolean);
   const want = new Map();   // slotId → Set(email)
-  const vdDots = {}; let created = 0, added = 0, removed = 0, overlap = 0;
+  const vdDots = readDots(); let created = 0, added = 0, removed = 0, overlap = 0;
   fsQuery('rade', 'namHoc', cfg.namHoc).forEach((r) => {
     const vd = r.vanDap === undefined ? /\b(noi|speaking|van dap)\b/.test(vdNorm(r.hocPhan)) : r.vanDap === true;
     const ca = Number(r.caThi) || Number((String(r.thiNote || '').match(/ca\s*([1-4])\b/i) || [])[1] || 0);
@@ -910,10 +923,14 @@ function syncVanDap(cfg, teachers) {
     const ems = gks.map((e) => String(e || '').trim().toLowerCase()).filter((e) => byEmail.has(e));
     const key = `${date}|${ca}|${vdNorm(r.hocPhan)}`, mk = vdNorm(r.hocPhan);
     let s = slots.find((x) => x.radeKey === key) || slots.find((x) => x.active !== false && x.vanDap === true && x.date === date && Number(x.ca) === ca && monOf(x).includes(mk));
+    const to = Number(r.to), khoa = Number(String(r.khoa || '').replace(/\D/g, '')) || 0, nganh = { 1: 'SPA', 2: 'NNA' }[to] || 'CHUNG';
+    if (s && s.rade && ems.length) {   // ca tự tạo đang nằm ở đợt khác (vd đợt "Vấn đáp (tự động)" cũ): chuyển sang đợt học kỳ – ngành – khoá
+      const vdDot = vdDotFor(cfg, vdDots, r.hk, to, khoa);
+      if (s.dotId !== vdDot) { s.dotId = vdDot; s.moved = true; }
+    }
     if (!s) {
       if (!ems.length) return;
-      const vdDot = vdDots[r.hk] || (vdDots[r.hk] = ensureVdDot(cfg, r.hk));
-      const to = Number(r.to), khoa = Number(String(r.khoa || '').replace(/\D/g, '')) || 0, nganh = { 1: 'SPA', 2: 'NNA' }[to] || 'CHUNG';
+      const vdDot = vdDotFor(cfg, vdDots, r.hk, to, khoa);
       const id = `${vdDot}-${date.replace(/-/g, '')}-c${ca}-k${khoa}-${nganh}`;
       s = byId.get(id);
       if (!s) {
@@ -931,7 +948,9 @@ function syncVanDap(cfg, teachers) {
   });
   want.forEach((ems, sid) => {
     const s = byId.get(sid), need = Object.assign({ t1: 0, t2: 0, t3: 0 }, s.need || {});
-    let changed = !!s.isNew;
+    let changed = !!s.isNew || !!s.moved;
+    if (s.moved) regs.filter((r) => r.slotId === sid).forEach((r) => { r.dotId = s.dotId;
+      put.push({ path: 'regs/' + r._id, data: { dotId: s.dotId } }, { path: 'claims/' + (r.claimId || `${sid}_t${r.to}_${r.k}`), data: { dotId: s.dotId } }); });
     ems.forEach((e) => {
       if (regs.some((r) => r.slotId === sid && r.email === e)) return;
       if (regs.some((r) => r.email === e && r.date === s.date && Number(r.ca) === Number(s.ca))) { overlap++; return; }   // đã có ca khác cùng giờ: tính 1 ca
@@ -956,7 +975,7 @@ function syncVanDap(cfg, teachers) {
     });
     if (s.rade && !regs.some((r) => r.slotId === sid)) { if (!s.isNew) put.push({ delete: true, path: 'slots/' + sid }); return; }
     if (!changed) return;
-    put.push({ path: 'slots/' + sid, data: s.isNew ? { dotId: s.dotId, namHoc: s.namHoc, date: s.date, ca: s.ca, khoa: s.khoa, nganh: s.nganh, mon: s.mon, note: '', vanDap: true, need, rade: true, radeKey: s.radeKey, active: true } : { need } });
+    put.push({ path: 'slots/' + sid, data: s.isNew ? { dotId: s.dotId, namHoc: s.namHoc, date: s.date, ca: s.ca, khoa: s.khoa, nganh: s.nganh, mon: s.mon, note: '', vanDap: true, need, rade: true, radeKey: s.radeKey, active: true } : Object.assign({ need }, s.moved ? { dotId: s.dotId } : {}) });
   });
   // Ca tự tạo không còn môn nào trỏ tới và không còn ai → xoá
   slots.filter((s) => s.rade && !s.isNew && !want.has(s._id) && !regs.some((r) => r.slotId === s._id)).forEach((s) => put.push({ delete: true, path: 'slots/' + s._id }));

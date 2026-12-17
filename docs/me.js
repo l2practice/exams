@@ -258,7 +258,7 @@ function gridFor(d, mine, pass) {
 
     if (S.pending[s.id] === "reg") return `<td class="mine"><span class="cell mine pending" title="Đang đăng ký…">✔</span></td>`;
     if (S.pending[s.id] === "cancel") return `<td><span class="cell na pending" title="Đang xử lý…">…</span></td>`;
-    if (has) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="Đổi hoặc huỷ ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
+    if (has) return `<td class="mine"><button class="cell mine" data-exchange="${esc(s.id)}" aria-label="${s.vanDap ? "Đổi người coi thi" : "Đổi hoặc huỷ"} ca ${s.ca} ngày ${dmOf(s.date)}">✔</button></td>`;
     const why = reason(s, cnts);
     return why ? `<td class="na" title="${esc(why)}"><span class="cell na">${why === "Đã đủ" ? "Đủ" : s.vanDap ? "VĐ" : "–"}</span></td>` : `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;
   }).join("");
