@@ -225,8 +225,8 @@ function allHtml(hkSel) {
     <datalist id="rdNoteList">${notes().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 
-function tableHtml(g, rs) {
-  const [to, kh] = g.split("|"), can = canEditTo(to), ed = can && editing.has(g), me = S.me.email, tails = tailsOf(rs, kh);
+function tableHtml(g, rs, ro = false) {
+  const [to, kh] = g.split("|"), can = !ro && canEditTo(to), ed = can && editing.has(g), me = S.me.email, tails = tailsOf(rs, kh);
   const nm = (e) => `<span class="${e === me ? "rd-me" : ""}">${esc(nameOf(e))}</span>${isExt(e) ? `<div class="small muted">ngoài khoa</div>` : ""}`;
   const names = (a) => (a.length ? a.map(nm).join("<br>") : `<span class="muted">—</span>`);
   const pick = (r, k, ph, val = "") => `<input class="field gvpick" type="text" list="rdGvList" data-rade="${esc(r.id)}" data-k="${k}" value="${esc(val)}" placeholder="${ph}" autocomplete="off">`;
@@ -266,7 +266,7 @@ function tableHtml(g, rs) {
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
-    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
+    <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}${dl && !ed ? `<span class="small muted">· Hạn nộp đề ${dmy(dl)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
     <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th>${sth("hp", "Tên học phần / lớp", ' rowspan="2" class="l"')}${sth("ngay", "Ngày thi", ' rowspan="2"')}${sth("ra", "Họ tên GV ra đề", ' rowspan="2"')}<th colspan="2">Họ tên giám khảo</th>${sth("nop", "Ghi chú", ' rowspan="2"')}</tr><tr>${sth("gk1", "GK1")}${sth("gk2", "GK2")}</tr></thead>
     <tbody>${body}</tbody></table></div></section>`;
@@ -555,22 +555,15 @@ export function radeClick(e) {
 
 // ---------------------------------------------------------------- GV: việc của tôi
 function mineHtml(hkSel) {
-  const me = S.me.email;
-  const mine = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).sort((a, b) => (a.hanNop || "9").localeCompare(b.hanNop || "9"));
-  const sel = `<div class="card rd-filter">${hkSel}</div><h3 class="sec-h">Phân công của tôi</h3>`;
-  if (!mine.length) return sel + (notYet() ? notYetBox() : `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`);
-  return sel + `<div class="card flush"><div class="tbl-wrap"><table class="list rade-mine"><thead><tr><th>Môn · Lớp</th><th>Vai trò</th><th>Hạn nộp đề</th><th>Ngày thi</th><th>Tình trạng</th></tr></thead><tbody>
-    ${mine.map((r) => { const [g1, g2] = gkLists(r), gks = uniq([...g1, ...g2]), isGk = gks.includes(me), ras = r.raDes || [r.raDe].filter(Boolean), isRa = ras.includes(me);
-      const others = [ras.filter((e) => e !== me).length ? (isRa ? "Ra đề cùng: " : "Ra đề: ") + ras.filter((e) => e !== me).map(nameOf).join(", ") : "", gks.filter((e) => e !== me).length ? (isGk ? "Chấm cùng: " : "Giám khảo: ") + gks.filter((e) => e !== me).map(nameOf).join(", ") : ""].filter(Boolean).join(" · ");
-      const st = isRa ? `<span class="pill ${r.daNop ? "ok" : "warn"}">${r.daNop ? "Đã nộp" : "Chưa nộp"}</span>`
-        : `<span class="pill ${r.daNop ? "ok" : ""}">${r.daNop ? "Đã có đề" : "Chờ đề"}</span>`;
-      const day = r.ngayThi ? dmy(r.ngayThi) + (r.thiNote ? ` (${r.thiNote})` : "") : r.thiNote || examDays(r.hocPhan) || "—";
-      return `<tr><td class="rm-mon"><b>${esc(r.hocPhan)}</b><div class="small">${esc(TO_CHIP[r.to] || "")} · ${esc(r.lop || "")}</div>${others ? `<div class="small muted">${esc(others)}</div>` : ""}</td>
-      <td class="rm-role">${isRa ? `<span class="pill info">Ra đề</span> ` : ""}${isGk ? `<span class="pill">${r.vanDap ? "Giám khảo vấn đáp" : "Giám khảo"}</span>` : ""}</td>
-      <td class="rm-dl"><span class="rm-lbl">Hạn nộp đề: </span>${r.hanNop ? dmy(r.hanNop) : "—"}</td>
-      <td class="rm-day"><span class="rm-lbl">Ngày thi: </span>${esc(day)}</td>
-      <td class="rm-st">${st}</td></tr>`; }).join("")}
-  </tbody></table></div></div>`;
+  const me = S.me.email, sel = `<div class="card rd-filter">${hkSel}</div>`;
+  if (notYet()) return sel + notYetBox();
+  // Cùng bảng như Toàn khoa, chỉ giữ các môn có tên mình (ra đề hoặc giám khảo), chỉ xem
+  const rs = subjects().filter((r) => [...r.raDes, ...r.gk1s, ...r.gk2s].includes(me));
+  const head = `<div class="rd-sec"><h3>Phân công của tôi</h3><span class="small muted">${rs.length} học phần</span></div>`;
+  if (!rs.length) return sel + head + `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`;
+  const groups = new Map();
+  rs.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
+  return sel + head + [...groups].map(([g, x]) => tableHtml(g, x, true)).join("");
 }
 
 // ---------------------------------------------------------------- Xuất Word theo mẫu "Bảng phân công GV ra đề, chấm thi": mỗi tổ một file, gồm mọi khoá
