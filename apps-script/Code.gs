@@ -520,7 +520,10 @@ function setDotStatus(req) {
     const end = dl || dots[i].hanChot;
     if (status === 'MO' && end && end.getTime() <= Date.now()) return { ok: false, error: 'deadline' };
     const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), data = {};
-    if (name) { sh.getRange(dots[i].order + 1, 2).setValue(name); data.name = name; }
+    if (name) {   // tên mới; cột "Học kỳ (in trên mẫu)" = năm học_tên, in hoa
+      const hocKy = (name.indexOf(cfg.namHoc) === 0 ? name : `${cfg.namHoc}_${name}`).toUpperCase();
+      sh.getRange(dots[i].order + 1, 2, 1, 2).setValues([[name, hocKy]]); Object.assign(data, { name, hocKy });
+    }
     if (status) { sh.getRange(dots[i].order + 1, 4).setValue(status); Object.assign(data, { status, open: status === 'MO' }); }
     if (dl) { sh.getRange(dots[i].order + 1, 5).setValue(dl); data.deadline = dl; }
     if (hasOpen) { if (oa && end && oa.getTime() >= end.getTime()) return { ok: false, error: 'openAt' }; data.openAt = oa; }
@@ -882,24 +885,24 @@ function radeVdSync(req) {
   try { return Object.assign({ ok: true }, syncVanDap(cfg, all)); } finally { lock.releaseLock(); }
 }
 function vdNorm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim(); }
-/** Đợt chứa ca vấn đáp tự tạo: chính đợt thi của học kỳ – ngành – khoá đó (tên đặt theo mẫu "Năm học_HKn_Ngành_Khoá",
- *  vd 2026-2027_HK1_Sư phạm_K13-14-15), để sau này thêm các môn thi viết vào cùng đợt. Ca vấn đáp vẫn do tổ trưởng phân công
+/** Đợt chứa ca vấn đáp tự tạo: chính đợt thi của học kỳ – ngành – khoá đó (tên đặt theo mẫu "HKn_Ngành_Khoá",
+ *  vd HK1_Sư phạm_K13-14-15; có năm học ở đầu cũng được), để sau này thêm các môn thi viết vào cùng đợt. Ca vấn đáp vẫn do tổ trưởng phân công
  *  (GV không tự đăng ký được), ca thi viết thì GV đăng ký như thường. Chưa có đợt khớp thì tạo đợt "chỉ nhắc lịch" theo đúng mẫu tên. */
 const VD_NG = { 1: { ten: 'Sư phạm', keys: ['su pham', 'spa', 'sta'] }, 2: { ten: 'Ngôn ngữ Anh', keys: ['ngon ngu anh', 'nna'] }, 3: { ten: 'Cơ bản', keys: ['co ban', 'nncb'] } };
 function vdDotFor(cfg, dots, hk, to, khoa) {
   hk = Number(hk) || 1; const ng = VD_NG[to] || VD_NG[3];
   const hkOk = (p) => { const t = vdNorm(p).replace(/\s/g, ''); return t === 'hk' + hk || t === 'hk' + ['', 'i', 'ii', 'iii'][hk]; };
   let best = null, score = 0;
-  dots.filter((d) => d.namHoc === cfg.namHoc && !/^VD-/.test(d.ma)).forEach((d) => {
-    const p = String(d.ten).split('_');
-    if (!hkOk(p[1] || '') || !ng.keys.some((k) => vdNorm(p[2]).includes(k))) return;
-    const ks = (String(p[3] || '').match(/\d{2}/g) || []).map(Number);
+  dots.filter((d) => d.namHoc === cfg.namHoc).forEach((d) => {
+    const all = String(d.ten).split('_'), i = all.findIndex(hkOk), p = i < 0 ? [] : all.slice(i);   // "HK1_Sư phạm_K13-14-15" (có hay không có năm học ở đầu)
+    if (!p.length || !ng.keys.some((k) => vdNorm(p[1]).includes(k))) return;
+    const ks = (String(p[2] || '').match(/\d{2}/g) || []).map(Number);
     const sc = ks.includes(khoa) ? 2 : !ks.length ? 1 : 0;   // khớp đúng khoá > đợt không ghi khoá
     if (sc > score) { best = d; score = sc; }
   });
   if (best) return best.ma;
-  const name = `${cfg.namHoc}_HK${hk}_${ng.ten}${khoa ? '_K' + khoa : ''}`;
-  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), hocKy = name.toUpperCase();
+  const name = `HK${hk}_${ng.ten}${khoa ? '_K' + khoa : ''}`;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), hocKy = `${cfg.namHoc}_${name}`.toUpperCase();
   const ma = `${cfg.namHoc}-HK${hk}--VD${Utilities.formatDate(now, TZ, 'yyMMddHHmmss')}${to}${khoa}`;
   const order = Math.max(0, sh.getLastRow() - 1) + 1;
   sh.appendRow([ma, name, hocKy, 'MO', now, '', cfg.namHoc]);   // hạn chót = lúc tạo: chỉ nhắc lịch; thêm môn thi viết thì đặt hạn chót mới rồi mở đăng ký
