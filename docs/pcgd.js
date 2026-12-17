@@ -112,7 +112,7 @@ export const pcgdSubtitle = () => (mgView() ? "Lập phân công cả năm, gử
   : "Phân công giảng dạy năm học của tổ. Xem phần của mình rồi bấm Đồng ý hoặc ghi ý kiến.");
 export const pcgdActs = () => {
   const to = curTo(); if (!to) return "";
-  if (!canEdit(to)) return `<button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button>`;   // GV: chỉ xem CTĐT
+  if (!canEdit(to)) return "";   // GV xem CTĐT ở trang riêng (Cá nhân → Chương trình đào tạo)
   return `<button class="primary" data-pcpanel="paste">${icon("listCheck")} Dán nhanh</button><button class="mini" data-pcpanel="ct">${icon("listCheck")} Chương trình đào tạo</button><button class="mini" data-pcpanel="imp">${icon("download")} Nhập từ Excel</button><button id="pcXlsx">${icon("download")} Xuất Excel</button>`;
 };
 
@@ -491,10 +491,12 @@ function impPrevHtml(to) {
 const CT_COLS = [["khoa", "Khoá"], ["ma", "Mã HP"], ["ten", "Tên học phần", "l"], ["khoi", "Khối kiến thức", "l"], ["tc", "TC"], ["lt", "LT"], ["th", "TH"], ["bt", "BT"], ["tiet", "Tổng tiết"], ["hk", "HK"], ["loai", "Loại"], ["dv", "Đơn vị"]];
 const ctAll = () => (S.ctdt || []).flatMap((c) => (c.mon || []).map((m) => ({ ...m, khoa: c.id.replace("_", " "), kNum: Number(String(c.khoa || c.id).replace(/\D/g, "")) || 0, key: c.id, tiet: num(m.lt) + num(m.th) + num(m.bt) })));
 const ctMatch = (m, q) => !q || norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")).includes(q);
-function ctTable() {
+function ctTable(page = false) {
   const all = ctAll();
   if (!all.length) return "";
-  const keys = [...new Set(all.map((m) => m.key))].sort(), khois = [...new Set(all.map((m) => m.khoi).filter(Boolean))];
+  const keys = [...new Set(all.map((m) => m.key))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+  if (page && !keys.includes(ctF)) ctF = keys[keys.length - 1];
+  const cols = page ? CT_COLS.filter(([k]) => k !== "khoa") : CT_COLS, khois = [...new Set(all.map((m) => m.khoi).filter(Boolean))];
   const q = norm(ctQ);
   let rs = all.filter((m) => (!ctF || m.key === ctF) && (!ctKh || m.khoi === ctKh));
   const numK = ["tc", "lt", "th", "bt", "tiet", "hk"];
@@ -502,14 +504,24 @@ function ctTable() {
   const shown = rs.filter((m) => ctMatch(m, q));
   const th = ([k, l, c]) => `<th class="${c || ""}"><button class="pc-sort ${ctSort === k ? "on" : ""}" data-pcctsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${ctSort === k ? (ctDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   const v = (x) => (num(x) ? fmt(num(x)) : "");
-  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}><td class="c">${esc(m.khoa)}</td><td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td><td class="small">${esc(m.khoi || "")}</td>
+  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td><td class="small">${esc(m.khoi || "")}</td>
     <td class="c">${v(m.tc)}</td><td class="c">${v(m.lt)}</td><td class="c">${v(m.th)}</td><td class="c">${v(m.bt)}</td><td class="c"><b>${v(m.tiet)}</b></td><td class="c">${m.hk || ""}</td><td class="c small">${esc(m.loai || "")}</td><td class="c small">${esc(m.dv || "")}</td></tr>`;
   return `<div class="pc-ct-view"><div class="pc-ct-f">
       <input class="field" type="search" id="pcCtQ" value="${esc(ctQ)}" placeholder="Tìm học phần, mã, khối, đơn vị…" aria-label="Tìm trong CTĐT">
-      <select class="field" id="pcCtF" aria-label="Lọc khoá – ngành"><option value="">Tất cả khoá – ngành</option>${keys.map((k) => `<option value="${k}" ${k === ctF ? "selected" : ""}>${k.replace("_", " ")}</option>`).join("")}</select>
+      ${page ? "" : `<select class="field" id="pcCtF" aria-label="Lọc khoá – ngành"><option value="">Tất cả khoá – ngành</option>${keys.map((k) => `<option value="${k}" ${k === ctF ? "selected" : ""}>${k.replace("_", " ")}</option>`).join("")}</select>`}
       ${khois.length ? `<select class="field" id="pcCtKh" aria-label="Lọc khối kiến thức"><option value="">Tất cả khối</option>${khois.map((k) => `<option ${k === ctKh ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>` : ""}
       <span class="small muted" id="pcCtN">${shown.length} học phần · ${fmt(shown.reduce((a, m) => a + num(m.tc), 0))} tín chỉ</span></div>
-    <div class="tbl-wrap pc-ct-tbl"><table class="list"><thead><tr>${CT_COLS.map(th).join("")}</tr></thead><tbody>${rs.map(row).join("")}</tbody></table></div></div>`;
+    <div class="tbl-wrap pc-ct-tbl"><table class="list"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${rs.map(row).join("")}</tbody></table></div></div>`;
+}
+/** Trang "Chương trình đào tạo" (vùng Cá nhân, ai cũng xem): chọn khoá – ngành, xem bảng học phần. */
+export function ctdtPageHtml() {
+  const ids = [...new Set((S.ctdt || []).filter((c) => (c.mon || []).length).map((c) => c.id))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
+  if (!ids.length) return `<div class="card"><p class="muted">Khoa chưa nhập chương trình đào tạo.</p></div>`;
+  if (!ids.includes(ctF)) ctF = ids[ids.length - 1];
+  const c = (S.ctdt || []).find((x) => x.id === ctF) || {};
+  const pick = `<div class="pc-ct-pick" role="tablist">${ids.map((k) => `<button role="tab" class="${k === ctF ? "on" : ""}" data-pcctpick="${k}">${esc(k.replace("_", " "))}<span class="small muted"> · ${(S.ctdt.find((x) => x.id === k).mon || []).length} HP</span></button>`).join("")}</div>`;
+  return `<div id="pcPage"><section class="card rd-add"><h3 style="margin:0 0 4px">Chương trình đào tạo ${esc(ctF.replace("_", " "))}${c.phienBan ? ` <span class="small muted">· phiên bản ${esc(c.phienBan)}</span>` : ""}</h3>
+    <p class="small muted" style="margin:0 0 10px">Chọn khoá – ngành để xem. Gõ vào ô tìm để lọc, bấm tên cột để sắp xếp.</p>${pick}${ctTable(true)}</section></div>`;
 }
 const ctView = () => `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>${ctTable() || `<p class="muted">Khoa chưa nhập chương trình đào tạo.</p>`}</section>`;
 /** Gõ ô tìm: ẩn / hiện dòng ngay, không vẽ lại trang (giữ con trỏ trong ô). */
@@ -657,6 +669,7 @@ export function pcgdChange(e) {
 export function pcgdClick(e) {
   const t = e.target.closest("button"); if (!t) return false;
   if (!t.closest("#pcPage") && !t.closest("#pageActs")) return false;
+  if (t.dataset.pcctpick) { ctF = t.dataset.pcctpick; ctKh = ""; ctQ = ""; S.render(); return true; }
   if (t.dataset.pcctsort) { const k = t.dataset.pcctsort; ctDir = ctSort === k ? -ctDir : 1; ctSort = k; S.render(); return true; }
   const to = curTo(), d = docOf(to);
   if (t.dataset.pcto) { pickTo = Number(t.dataset.pcto); adding = ""; S.render(); return true; }

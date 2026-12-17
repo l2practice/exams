@@ -11,7 +11,7 @@ import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, track
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
-import { pcgdHtml, pcgdClick, pcgdChange, pcgdBusy, pcgdActs, pcgdSubtitle, pcgdInput } from "./pcgd.js";
+import { pcgdHtml, pcgdClick, pcgdChange, pcgdBusy, pcgdActs, pcgdSubtitle, pcgdInput, ctdtPageHtml } from "./pcgd.js";
 import { radeHtml, radeClick, radeChange, radeBusy, radeMineHtml, radeActs, radeSubtitle } from "./rade.js";
 import { adminHtml, adminClick, adminChange, adminBusy, teamHomeHtml } from "./admin.js";
 import { overviewHtml, mineHtml, registerHtml, meClick, meChange } from "./me.js";
@@ -114,6 +114,7 @@ const ROUTES = {
   "mg:home": { label: "Tổng quan tổ", short: "Tổng quan", title: "Tổng quan tổ", icon: "overview" },
   "ad:home": { label: "Tổng quan khoa", short: "Tổng quan", title: "Tổng quan khoa", icon: "overview" },
   "me:overview": { label: "Tổng quan", short: "Tổng quan", title: "Tổng quan", icon: "home" },
+  "me:ctdt": { label: "Chương trình đào tạo", short: "CTĐT", title: "Chương trình đào tạo", icon: "book" },
   "me:register": { label: "Đăng ký coi thi", short: "Đăng ký", title: "Đăng ký coi thi", icon: "calendarCheck" },
   "me:mine": { label: "Thống kê coi thi", short: "Coi thi", title: "Thống kê coi thi", icon: "listCheck" },
   "me:history": { label: "Lịch sử coi thi", short: "Lịch sử", title: "Lịch sử coi thi", icon: "history" },
@@ -176,7 +177,7 @@ function navHtml() {
   const sub = (t) => `<div class="nav-lbl">${esc(t)}</div>`;
   const ALL_LBL = { "mg:tkb": "Tạo TKB", "mg:team": "Lịch dạy cả khoa" };   // vùng cả khoa
   const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
-  const personal = full("me:overview", "nav-in") + (S.me.to ? sub("Giảng dạy") + full("me:pcgd", "nav-in") + full("me:tkb", "nav-in") : "") + full("me:changes", "nav-in")
+  const personal = full("me:overview", "nav-in") + full("me:ctdt", "nav-in") + (S.me.to ? sub("Giảng dạy") + full("me:pcgd", "nav-in") + full("me:tkb", "nav-in") : "") + full("me:changes", "nav-in")
     + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không coi thi
   // Mỗi vùng là một nhóm thu gọn; nhóm đang xem tự mở
   const areas = [];
@@ -246,7 +247,7 @@ function render() {
   }
 
   const page = $("page");
-  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy()) || ((S.route === "mg:rade" || S.route === "me:rade") && radeBusy()) || (S.route === "mg:changes" && trackBusy()) || (pc && pcgdBusy())) return;   // đang gõ form: không vẽ lại
+  if ((S.route === "me:changes" && changesBusy()) || (S.route === "mg:tkb" && tkbBusy()) || (S.route === "ad:home" && adminBusy()) || ((S.route === "mg:rade" || S.route === "me:rade") && radeBusy()) || (S.route === "mg:changes" && trackBusy()) || ((pc || S.route === "me:ctdt") && pcgdBusy())) return;   // đang gõ form: không vẽ lại
   if (S.route === "mg:add") {                       // trang có ô nhập: không vẽ lại cả trang khi dữ liệu realtime đổi
     if (!$("addForm") || (!$("addDot") && S.dots.some((d) => ["SOAN", "MO"].includes(statusOf(d))))) page.innerHTML = addHtml();
     refreshAddPeriods();
@@ -258,7 +259,7 @@ function render() {
     return;
   }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
-  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml, "mg:pcgd": pcgdHtml, "me:pcgd": pcgdHtml, "me:tkb": myTkbHtml, "mg:team": teamTkbHtml, "mg:home": teamHomeHtml, "mg:changes": trackHtml }[S.route]();
+  page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml, "mg:pcgd": pcgdHtml, "me:pcgd": pcgdHtml, "me:ctdt": ctdtPageHtml, "me:tkb": myTkbHtml, "mg:team": teamTkbHtml, "mg:home": teamHomeHtml, "mg:changes": trackHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
 }
 S.render = render;

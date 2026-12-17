@@ -1137,3 +1137,4 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .pc-ct-view{margin:10px 0 16px}.pc-ct-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.pc-ct-f .field{width:auto;min-width:180px}.pc-ct-f input[type=search]{flex:1 1 260px}
 .pc-ct-tbl{max-height:60vh;overflow:auto}.pc-ct-tbl thead th{position:sticky;top:0;z-index:1}.pc-ct-tbl tr[hidden]{display:none}
 .pc-ct-imp{margin-top:8px}.pc-ct-imp>summary{cursor:pointer;padding:6px 0}
+.pc-ct-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.pc-ct-pick button{border-radius:999px;padding:8px 16px;font-weight:600}.pc-ct-pick button.on{background:var(--accent,#0f6b57);color:#fff;border-color:transparent}.pc-ct-pick button.on .muted{color:#e6f2ee}
