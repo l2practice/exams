@@ -135,6 +135,15 @@ function khoiOf(r) {
 }
 const sortSubj = (a) => { const order = khOpts(); a.forEach((r) => (r.khoi = khoiOf(r)));
   return a.sort((x, y) => x.to - y.to || order.indexOf(x.khoa) - order.indexOf(y.khoa) || khoiRank(x.khoi) - khoiRank(y.khoi) || !!x.ngoai - !!y.ngoai || hpRank(x.hocPhan) - hpRank(y.hocPhan) || x.hocPhan.localeCompare(y.hocPhan, "vi", { numeric: true })); };
+// Bấm tiêu đề cột để xếp lại môn trong từng bảng (bấm lần 2 đảo chiều, lần 3 về thứ tự mặc định theo khối). Xuất Word theo đúng thứ tự này.
+let colSort = { k: "", dir: 1 };
+const SORT_KEY = { hp: (r) => r.hocPhan, ngay: (r) => r.ngayThi || "", ra: (r) => nameOf(r.raDes[0]), gk1: (r) => nameOf(r.gk1s[0]), gk2: (r) => nameOf(r.gk2s[0]), nop: (r) => (r.ngoai ? "" : r.daNop ? "1" : "0") };
+const lastWord = (n) => String(n || "").trim().split(/\s+/).pop();   // xếp tên GV theo tên (chữ cuối), như danh sách tiếng Việt
+const colSorted = (rs) => {
+  const f = SORT_KEY[colSort.k]; if (!f) return rs;
+  const key = (r) => { const v = f(r); return colSort.k === "ra" || colSort.k.startsWith("gk") ? `${lastWord(v)} ${v}` : v; };
+  return rs.map((r, i) => [r, key(r), i]).sort((a, b) => (!a[1]) - (!b[1]) || colSort.dir * a[1].localeCompare(b[1], "vi", { numeric: true }) || a[2] - b[2]).map((x) => x[0]);   // ô trống luôn xuống cuối
+};
 /** Môn do GV khoa khác dạy (GV "ngoài khoa" trong Phân công giảng dạy): chỉ để xem lớp học đủ bao nhiêu môn, không phân công ra đề / chấm. */
 function ngoaiOf(list) {
   const have = new Set(list.map((r) => `${r.to}|${r.khoa}|${norm(r.hocPhan)}`)), m = new Map();
@@ -251,14 +260,15 @@ function tableHtml(g, rs) {
       <td class="c" data-l="Ra đề">${names(r.raDes)}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
       <td class="small rd-note" data-l="Ghi chú">${nop(r)}${r.daNop ? phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("") : ""}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td></tr>`);
-  // rs đã xếp theo khối kiến thức (sortSubj), không cần dòng tiêu đề khối
-  const body = rs.map(row).join("");
+  // rs đã xếp theo khối kiến thức (sortSubj); bấm tiêu đề cột thì xếp lại theo cột đó
+  const sth = (k, label, attrs = "") => { const on = colSort.k === k; return `<th${attrs} aria-sort="${on ? (colSort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="rd-sort ${on ? "on" : ""}" data-rdsort="${k}" title="Bấm để xếp theo cột này">${label}<span class="rd-sort-ic" aria-hidden="true">${on ? (colSort.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`; };
+  const body = colSorted(rs).map(row).join("");
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
     <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
-    <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th><th rowspan="2" class="l">Tên học phần / lớp</th><th rowspan="2">Ngày thi</th><th rowspan="2">Họ tên GV ra đề</th><th colspan="2">Họ tên giám khảo</th><th rowspan="2">Ghi chú</th></tr><tr><th>GK1</th><th>GK2</th></tr></thead>
+    <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th>${sth("hp", "Tên học phần / lớp", ' rowspan="2" class="l"')}${sth("ngay", "Ngày thi", ' rowspan="2"')}${sth("ra", "Họ tên GV ra đề", ' rowspan="2"')}<th colspan="2">Họ tên giám khảo</th>${sth("nop", "Ghi chú", ' rowspan="2"')}</tr><tr>${sth("gk1", "GK1")}${sth("gk2", "GK2")}</tr></thead>
     <tbody>${body}</tbody></table></div></section>`;
 }
 
@@ -538,6 +548,7 @@ export function radeClick(e) {
       .finally(() => { t.disabled = false; t.innerHTML = old; });
     return true;
   }
+  if (t.dataset.rdsort) { const k = t.dataset.rdsort; colSort = colSort.k !== k ? { k, dir: 1 } : colSort.dir > 0 ? { k, dir: -1 } : { k: "", dir: 1 }; S.render(); return true; }
   if (t.id === "rdDocx") { exportAll().catch((er) => toast("Chưa xuất được: " + er.message)); return true; }
   return false;
 }
@@ -597,8 +608,8 @@ async function exportDocx(to, list) {
   ];
   const groups = new Map(); list.forEach((r) => { if (!groups.has(r.khoa)) groups.set(r.khoa, []); groups.get(r.khoa).push(r); });
   const body = [];
-  for (const [kh, rs] of groups) {
-    const tails = tailsOf(rs, kh);
+  for (const [kh, rs0] of groups) {
+    const rs = colSorted(rs0), tails = tailsOf(rs, kh);
     body.push(p(`${TO_CHIP[to]} ${khLabel(kh)}${tails ? ` (${tails})` : ""}`, { bold: true, align: AlignmentType.LEFT, before: 200, after: 80 }));
     body.push(new Table({ width: dxa(14800), columnWidths: W, layout: TableLayoutType.FIXED, rows: [...headRows(), ...rs.map((r, i) => new TableRow({ height: { value: 820, rule: HeightRule.ATLEAST }, cantSplit: true, children: [
       cell(String(i + 1)), cell(kh.startsWith("K") ? r.hocPhan : [r.hocPhan, r.lop].filter(Boolean).join(" – "), { align: AlignmentType.LEFT }),
