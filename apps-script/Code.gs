@@ -511,7 +511,8 @@ function setDotStatus(req) {
   if (dl && (isNaN(dl) || dl.getTime() <= Date.now())) return { ok: false, error: 'deadline_past' };
   const hasOpen = 'openAt' in req, oa = req.openAt ? new Date(req.openAt) : null;   // giờ bắt đầu đăng ký; "" = mở ngay
   if (oa && isNaN(oa)) return { ok: false, error: 'openAt' };
-  if (!status && !dl && !hasOpen) return { ok: false, error: 'status' };
+  const name = String(req.name || '').trim().replace(/\s+/g, ' ').slice(0, 80);   // đổi tên đợt (mã đợt giữ nguyên)
+  if (!status && !dl && !hasOpen && !name) return { ok: false, error: 'status' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const dots = readDots(), i = dots.findIndex((d) => d.ma === ma);
@@ -519,6 +520,7 @@ function setDotStatus(req) {
     const end = dl || dots[i].hanChot;
     if (status === 'MO' && end && end.getTime() <= Date.now()) return { ok: false, error: 'deadline' };
     const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), data = {};
+    if (name) { sh.getRange(dots[i].order + 1, 2).setValue(name); data.name = name; }
     if (status) { sh.getRange(dots[i].order + 1, 4).setValue(status); Object.assign(data, { status, open: status === 'MO' }); }
     if (dl) { sh.getRange(dots[i].order + 1, 5).setValue(dl); data.deadline = dl; }
     if (hasOpen) { if (oa && end && oa.getTime() >= end.getTime()) return { ok: false, error: 'openAt' }; data.openAt = oa; }

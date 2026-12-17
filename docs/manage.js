@@ -266,7 +266,7 @@ export function slotsHtml() {
   const dots = [...S.dots].sort((a, b) => (b.order || 0) - (a.order || 0));
   if (!dots.length) return `<div class="card center muted">Chưa có đợt thi nào.</div>`;
   return `<div id="slotsPage"><div class="toolbar"><label for="slotDot" style="margin:0">Đợt thi</label>
-    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><span id="dotAct"></span><button id="btnXlsx">${icon("download")} Tải Excel (mẫu phân công)</button></div>
+    <select class="sel" id="slotDot">${dots.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(STATUS_LABEL[statusOf(d)])})</option>`).join("")}</select><button id="btnDotName" class="mini" title="Đổi tên đợt thi đang chọn">${icon("pencil")} Đổi tên</button><span id="dotAct"></span><button id="btnXlsx">${icon("download")} Tải Excel (mẫu phân công)</button></div>
     <div id="addList"></div></div>`;
 }
 
@@ -525,6 +525,18 @@ async function saveOpenAt(dotId) {
     if (!j.ok) throw new Error(j.error);
     toast(when && when > new Date() ? "GV sẽ thấy đợt này từ " + when.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "numeric" }) : "GV thấy và đăng ký được ngay.");
   } catch (e) { toast(({ openAt: "Giờ bắt đầu phải trước hạn chót.", forbidden: "Chỉ quản lý được đặt giờ.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa lưu được. Thử lại."); }
+}
+
+async function renameDot(dotId) {
+  const d = (S.dotsAll || S.dots).find((x) => x.id === dotId); if (!d) return;
+  const name = (prompt("Tên mới cho đợt thi:", d.name) || "").trim().replace(/\s+/g, " ");
+  if (!name || name === d.name) return;
+  if (name.length > 80) return toast("Tên đợt dài quá (tối đa 80 ký tự).");
+  try {
+    const j = await post("dotStatus", { dotId, name });
+    if (!j.ok) throw new Error(j.error);
+    toast("Đã đổi tên đợt thành: " + name);
+  } catch (e) { toast(({ forbidden: "Chỉ quản lý được đổi tên đợt.", auth: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại." })[e.message] || "Chưa đổi được (" + e.message + "). Thử lại sau ít phút."); }
 }
 
 async function setDotStatus(dotId, status) {
@@ -824,6 +836,7 @@ export function manageClick(e) {
   if (e.target.closest("#btnAiKeyDel")) { try { localStorage.removeItem(AI_KEY); } catch { /* bỏ qua */ } showAiKey(false); return true; }
   if (e.target.closest("#btnAssignGo")) { runAssign(); return true; }
   if (e.target.closest("#btnImpUrl")) { const u = $("impUrl").value.trim(); if (/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) runImport(u); else $("scanErr").textContent = "Dán link Google Sheet (bắt đầu bằng https://docs.google.com/spreadsheets/)."; return true; }
+  if (e.target.closest("#btnDotName")) { renameDot($("slotDot").value); return true; }
   if (e.target.closest("#btnXlsx")) { exportDotXlsx($("slotDot").value); return true; }
   if (e.target.closest("[data-dotdl]")) { saveDeadline($("slotDot").value); return true; }
   if (e.target.closest("[data-dotopen]")) { saveOpenAt($("slotDot").value); return true; }
