@@ -529,7 +529,7 @@ async function saveOpenAt(dotId) {
 
 async function renameDot(dotId) {
   const d = (S.dotsAll || S.dots).find((x) => x.id === dotId); if (!d) return;
-  const name = (prompt("Tên mới cho đợt thi:", d.name) || "").trim().replace(/\s+/g, " ");
+  const name = (prompt(`Tên mới cho đợt thi.\nĐặt theo mẫu: Năm học_Học kỳ_Ngành_Khoá (vd ${S.cfg.namHoc || "2026-2027"}_HK1_Sư phạm_K13-14-15)`, d.name) || "").trim().replace(/\s+/g, " ");
   if (!name || name === d.name) return;
   if (name.length > 80) return toast("Tên đợt dài quá (tối đa 80 ký tự).");
   try {

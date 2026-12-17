@@ -882,14 +882,16 @@ function radeVdSync(req) {
   try { return Object.assign({ ok: true }, syncVanDap(cfg, all)); } finally { lock.releaseLock(); }
 }
 function vdNorm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim(); }
-/** Đợt chứa các ca vấn đáp tự tạo: "chỉ nhắc lịch" (GV không tự đăng ký), tạo một lần mỗi năm học. */
-function ensureVdDot(cfg) {
-  const ma = 'VD-' + cfg.namHoc;
-  if (readDots().some((d) => d.ma === ma)) return ma;
-  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), name = 'Vấn đáp (tự động)';
+/** Đợt chứa các ca vấn đáp tự tạo: "chỉ nhắc lịch" (GV không tự đăng ký), mỗi học kỳ một đợt.
+ *  Tên theo cách đặt của khoa: <năm học>_HK<n>_Vấn đáp (vd 2026-2027_HK1_Vấn đáp). Đợt cũ "VD-<năm học>" (trước khi tách HK) vẫn dùng cho HK1. */
+function ensureVdDot(cfg, hk) {
+  hk = Number(hk) || 1;
+  const dots = readDots(), old = 'VD-' + cfg.namHoc, ma = hk === 1 && dots.some((d) => d.ma === old) ? old : `VD-${cfg.namHoc}-HK${hk}`;
+  if (dots.some((d) => d.ma === ma)) return ma;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH.DOT), now = new Date(), name = `${cfg.namHoc}_HK${hk}_Vấn đáp`, hocKy = name.toUpperCase();
   const order = Math.max(0, sh.getLastRow() - 1) + 1;
-  sh.appendRow([ma, name, 'VẤN ĐÁP', 'MO', now, '', cfg.namHoc]);
-  fsCommit([{ path: 'dots/' + ma, data: { name, hocKy: 'VẤN ĐÁP', status: 'MO', open: true, deadline: now, namHoc: cfg.namHoc, order } }]);
+  sh.appendRow([ma, name, hocKy, 'MO', now, '', cfg.namHoc]);
+  fsCommit([{ path: 'dots/' + ma, data: { name, hocKy, status: 'MO', open: true, deadline: now, namHoc: cfg.namHoc, order } }]);
   return ma;
 }
 function syncVanDap(cfg, teachers) {
@@ -898,7 +900,7 @@ function syncVanDap(cfg, teachers) {
   const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc);
   const monOf = (s) => String(s.mon || '').split(/[,;+]/).map(vdNorm).filter(Boolean);
   const want = new Map();   // slotId → Set(email)
-  let vdDot = '', created = 0, added = 0, removed = 0, overlap = 0;
+  const vdDots = {}; let created = 0, added = 0, removed = 0, overlap = 0;
   fsQuery('rade', 'namHoc', cfg.namHoc).forEach((r) => {
     const vd = r.vanDap === undefined ? /\b(noi|speaking|van dap)\b/.test(vdNorm(r.hocPhan)) : r.vanDap === true;
     const ca = Number(r.caThi) || Number((String(r.thiNote || '').match(/ca\s*([1-4])\b/i) || [])[1] || 0);
@@ -910,7 +912,7 @@ function syncVanDap(cfg, teachers) {
     let s = slots.find((x) => x.radeKey === key) || slots.find((x) => x.active !== false && x.vanDap === true && x.date === date && Number(x.ca) === ca && monOf(x).includes(mk));
     if (!s) {
       if (!ems.length) return;
-      vdDot = vdDot || ensureVdDot(cfg);
+      const vdDot = vdDots[r.hk] || (vdDots[r.hk] = ensureVdDot(cfg, r.hk));
       const to = Number(r.to), khoa = Number(String(r.khoa || '').replace(/\D/g, '')) || 0, nganh = { 1: 'SPA', 2: 'NNA' }[to] || 'CHUNG';
       const id = `${vdDot}-${date.replace(/-/g, '')}-c${ca}-k${khoa}-${nganh}`;
       s = byId.get(id);
