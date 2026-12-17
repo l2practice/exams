@@ -6,7 +6,7 @@ import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk } from ".
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
-import { pcgdRows } from "./pcgd.js";
+import { pcgdRows, ctOf, lopKey } from "./pcgd.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -124,8 +124,18 @@ function subjects() {
 /** Thứ tự môn trong bảng: bộ kỹ năng Nghe – Nói – Đọc – Viết đứng đầu, liền nhau; rồi các môn khác theo tên; môn khoa khác dạy cuối bảng. */
 const SKILL = ["nghe", "noi", "doc", "viet"];
 const hpRank = (h) => { const k = norm(h), i = SKILL.findIndex((x) => k === x || k.startsWith(x + " ")); return i < 0 ? 9 : i; };
-const sortSubj = (a) => { const order = khOpts();
-  return a.sort((x, y) => x.to - y.to || order.indexOf(x.khoa) - order.indexOf(y.khoa) || !!x.ngoai - !!y.ngoai || hpRank(x.hocPhan) - hpRank(y.hocPhan) || x.hocPhan.localeCompare(y.hocPhan, "vi", { numeric: true })); };
+/** Khối kiến thức theo CTĐT (Phân công giảng dạy → Chương trình đào tạo): tìm môn trong CTĐT của khoá – ngành của lớp. */
+const KHOI = ["chung", "co so nganh", "chuyen nganh", "thuc tap", "khoa luan"];
+const khoiName = (s) => String(s || "").trim().replace(/^khối\s+/i, "").replace(/^\p{L}/u, (c) => c.toUpperCase());
+const khoiRank = (s) => { const k = norm(s), i = KHOI.findIndex((x) => k.includes(x)); return i >= 0 ? i : k ? 8 : 9; };
+const cmpKey = (s) => norm(s).replace(/[^a-z0-9]/g, "");
+function khoiOf(r) {
+  const k = cmpKey(r.hocPhan), keys = uniq([...[...(r.lops || [])].map(lopKey), `${r.khoa}_${{ 1: "STA", 2: "NNA" }[r.to] || ""}`]);
+  for (const key of keys) { const m = ctOf(key).find((x) => cmpKey(x.ten) === k); if (m) return m.khoi || ""; }
+  return "";
+}
+const sortSubj = (a) => { const order = khOpts(); a.forEach((r) => (r.khoi = khoiOf(r)));
+  return a.sort((x, y) => x.to - y.to || order.indexOf(x.khoa) - order.indexOf(y.khoa) || khoiRank(x.khoi) - khoiRank(y.khoi) || !!x.ngoai - !!y.ngoai || hpRank(x.hocPhan) - hpRank(y.hocPhan) || x.hocPhan.localeCompare(y.hocPhan, "vi", { numeric: true })); };
 /** Môn do GV khoa khác dạy (GV "ngoài khoa" trong Phân công giảng dạy): chỉ để xem lớp học đủ bao nhiêu môn, không phân công ra đề / chấm. */
 function ngoaiOf(list) {
   const have = new Set(list.map((r) => `${r.to}|${r.khoa}|${norm(r.hocPhan)}`)), m = new Map();
@@ -242,13 +252,19 @@ function tableHtml(g, rs) {
       <td class="c" data-l="Ra đề">${names(r.raDes)}</td>
       <td class="c" data-l="GK1">${names(r.gk1s)}</td><td class="c" data-l="GK2">${names(r.gk2s)}</td>
       <td class="small rd-note" data-l="Ghi chú">${nop(r)}${r.daNop ? phoneLines(r).map((x) => `<div class="rd-ph">${esc(x)}</div>`).join("") : ""}${noteOf(r) ? `<div>${esc(noteOf(r))}</div>` : ""}</td></tr>`);
+  // Chia theo khối kiến thức (khi CTĐT có ghi khối): một dòng tiêu đề mỗi khối
+  const anyK = rs.some((r) => r.khoi);
+  let lastK = null;
+  const body = rs.map((r, i) => { let h = "";
+    if (anyK && khoiName(r.khoi) !== lastK) { lastK = khoiName(r.khoi); h = `<tr class="rd-khoi"><td colspan="7">${esc(lastK || "Chưa có trong CTĐT")}</td></tr>`; }
+    return h + row(r, i); }).join("");
   const dl = uniq(rs.map((r) => r.hanNop))[0] || "";
   const act = !can ? `<span class="pill">Chỉ xem</span>` : `<button class="primary" data-rdedit="${esc(g)}">${icon(ed ? "checkCircle" : "pencil")} ${ed ? "Xong" : "Sửa phân công"}</button>`;
   return `<section class="card flush rd-tb ${ed ? "is-ed" : ""}">
     <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
     <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th><th rowspan="2" class="l">Tên học phần / lớp</th><th rowspan="2">Ngày thi</th><th rowspan="2">Họ tên GV ra đề</th><th colspan="2">Họ tên giám khảo</th><th rowspan="2">Ghi chú</th></tr><tr><th>GK1</th><th>GK2</th></tr></thead>
-    <tbody>${rs.map(row).join("")}</tbody></table></div></section>`;
+    <tbody>${body}</tbody></table></div></section>`;
 }
 
 const FMT = "Khoá | Học phần | Lớp | Ngày thi | GV ra đề | GK1 | GK2 | Ghi chú";

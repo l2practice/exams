@@ -103,9 +103,9 @@ export function normLop(s) {
   const m = t.match(/^DH\s*(\d{2})\s*([A-Z]{3})\s*[-_ ]?\s*([A-H]{1,2}|N\d)$/i);
   return m ? `DH${m[1]}${m[2].toUpperCase()}-${m[3].toUpperCase()}` : t;
 }
-const lopKey = (s) => { const m = normLop(s).match(/^DH(\d{2})([A-Z]{3})/); return m ? `K${m[1]}_${m[2]}` : ""; };
+export const lopKey = (s) => { const m = normLop(s).match(/^DH(\d{2})([A-Z]{3})/); return m ? `K${m[1]}_${m[2]}` : ""; };
 const hkOf = (s) => { const t = norm(s).replace(/\s+/g, ""); return /^hk(1|i)$/.test(t) ? 1 : /^hk(2|ii)$/.test(t) ? 2 : 0; };
-const ctOf = (k) => (S.ctdt || []).find((c) => c.id === k)?.mon || [];
+export const ctOf = (k) => (S.ctdt || []).find((c) => c.id === k)?.mon || [];
 
 // ---------------------------------------------------------------- Vẽ trang
 export const pcgdSubtitle = () => (mgView() ? "Lập phân công cả năm, gửi dự kiến để GV góp ý, rồi lưu chính thức và xuất Excel."
@@ -517,7 +517,7 @@ async function readCtXlsx(file) {
   const ExcelJS = await loadExcelJS(), wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await file.arrayBuffer());
   const val = (c) => { const v = c.value; return v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v; };
-  const COL = { khoa: /ap dung|^khoa$|khoa hoc/, nganh: /^nganh/, ma: /^ma (hoc phan|hp)/, ten: /^ten (hoc phan|hp)|^hoc phan$/, tc: /tin chi|^tc$/, lt: /^(tiet )?lt\b|ly thuyet/, th: /^(tiet )?th\b|thuc hanh|th\/tn/, bt: /^(tiet )?bt\b|bai tap|bt\/tl|thao luan/, hk: /^hoc ky|^hk$/, loai: /^loai/, nhom: /nhom tu chon/, dv: /don vi/, pb: /phien ban/ };
+  const COL = { khoi: /^khoi\b|kien thuc/, khoa: /ap dung|^khoa$|khoa hoc/, nganh: /^nganh/, ma: /^ma (hoc phan|hp)/, ten: /^ten (hoc phan|hp)|^hoc phan$/, tc: /tin chi|^tc$/, lt: /^(tiet )?lt\b|ly thuyet/, th: /^(tiet )?th\b|thuc hanh|th\/tn/, bt: /^(tiet )?bt\b|bai tap|bt\/tl|thao luan/, hk: /^hoc ky|^hk$/, loai: /^loai/, nhom: /nhom tu chon/, dv: /don vi/, pb: /phien ban/ };
   const map = {}; const by = {}; const bad = [];
   let ws = null, head = 0;
   wb.eachSheet((w) => { if (ws) return; for (let r = 1; r <= Math.min(w.rowCount, 10); r++) { const t = []; for (let c = 1; c <= w.columnCount; c++) t.push(norm(val(w.getCell(r, c)))); if (t.some((x) => COL.ten.test(x)) && t.some((x) => COL.khoa.test(x))) { ws = w; head = r; t.forEach((x, i) => { for (const k in COL) if (!map[k] && x && COL[k].test(x)) { map[k] = i + 1; break; } }); return; } } });
@@ -528,7 +528,7 @@ async function readCtXlsx(file) {
     const khoas = String(g("khoa") || "").match(/\d{2}/g) || [], nganh = String(g("nganh") || "").trim().toUpperCase();
     if (!ten && !khoas.length) continue;
     if (!ten || !khoas.length || !/^[A-Z]{3}$/.test(nganh)) { bad.push(r); continue; }
-    const m = { ma: String(g("ma") || "").trim(), ten, tc: num(g("tc")), lt: num(g("lt")), th: num(g("th")), bt: num(g("bt")), hk: num(String(g("hk") || "").replace(/\D/g, "")), loai: String(g("loai") || "").trim(), nhom: String(g("nhom") || "").trim(), dv: String(g("dv") || "").trim() };
+    const m = { ma: String(g("ma") || "").trim(), ten, tc: num(g("tc")), lt: num(g("lt")), th: num(g("th")), bt: num(g("bt")), hk: num(String(g("hk") || "").replace(/\D/g, "")), loai: String(g("loai") || "").trim(), khoi: String(g("khoi") || "").replace(/\s+/g, " ").trim(), nhom: String(g("nhom") || "").trim(), dv: String(g("dv") || "").trim() };
     khoas.forEach((k) => {
       const key = `K${Number(k)}_${nganh}`, grp = (by[key] ||= { key, pb: String(g("pb") || ""), mon: [], noTiet: [] });
       if (grp.mon.some((x) => norm(x.ten) === norm(ten))) return;   // cùng môn xếp nhiều học kỳ (GDTC, tự chọn): giữ lần đầu
