@@ -129,7 +129,7 @@ function personHtml(p) {
   const HKR = { 1: "HK I", 2: "HK II", 3: "HK hè" };
   const rdHtml = rd.length ? sec("Ra đề & chấm thi", `${rd.length} học phần`, rd.map(({ r, roles, ra, g1, g2 }) => `<div class="qr"><div><b>${esc(r.hocPhan)}</b> · ${esc(TO_CHIP[r.to] || "")}${r.lop ? ` ${esc(r.lop)}` : ""} · ${HKR[r.hk] || ""} · <mark>${roles.join(", ")}</mark></div>
       <div class="small">${r.ngayThi ? `Thi ${dmy(r.ngayThi)}${r.thiNote ? ` (${esc(r.thiNote)})` : ""}` : r.thiNote ? esc(r.thiNote) : "Chưa có ngày thi"}${r.hanNop ? ` · Hạn nộp đề ${dmy(r.hanNop)}` : ""}${r.daNop ? " · ✓ đã nộp đề" : ""}</div>
-      <div class="qr-who small">Ra đề: ${me(ra)} · GK1: ${me(g1)} · GK2: ${me(g2)}</div></div>`).join("")) : "";
+      <div class="qr-who small"><b>Ra đề:</b> ${me(ra)}<br><b>GK1:</b> ${me(g1)}<br><b>GK2:</b> ${me(g2)}</div></div>`).join("")) : "";
   // 3) Lịch coi thi (mọi đợt của năm học)
   const slots = new Map(S.dots.flatMap((d) => visibleSlots(d.id).map((s) => [s.id, { ...s, dotName: d.name }])));
   const ct = S.dots.flatMap((d) => S.regsBy[d.id] || []).filter((r) => r.email === e && slots.has(r.slotId)).map((r) => slots.get(r.slotId)).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
@@ -170,7 +170,7 @@ function render() {
   const radeHtml = rade.length ? `<div class="small qr-h"><b>Ra đề & chấm thi</b> · ${rade.length} học phần${rade.length > 30 ? " (hiện 30 đầu)" : ""}</div>` + rade.slice(0, 30).map(({ r, p, hit, kh }) => `<div class="qr">
       <div><b>${esc(r.hocPhan)}</b> · ${esc(TO_CHIP[r.to] || "")} ${esc(kh)}${r.lop ? ` · ${esc(r.lop)}` : ""} · ${HKL[r.hk] || ""}</div>
       <div class="small">${r.ngayThi ? `Thi ${r.ngayThi.split("-").reverse().join("/")}${r.thiNote ? ` (${esc(r.thiNote)})` : ""}` : r.thiNote ? esc(r.thiNote) : "Chưa có ngày thi"}${r.hanNop ? ` · Hạn nộp đề ${r.hanNop.split("-").reverse().join("/")}` : ""}${r.daNop ? " · ✓ đã nộp đề" : ""}</div>
-      <div class="qr-who">Ra đề: ${ppl(p.ra, hit)}${p.ra.map(phone).filter(Boolean).length ? ` <span class="small muted">(${esc([...new Set(p.ra.map(phone).filter(Boolean))].join(", "))})</span>` : ""} · GK1: ${ppl(p.g1, hit)} · GK2: ${ppl(p.g2, hit)}</div></div>`).join("") : "";
+      <div class="qr-who"><b>Ra đề:</b> ${ppl(p.ra, hit)}${p.ra.map(phone).filter(Boolean).length ? ` <span class="small muted">(${esc([...new Set(p.ra.map(phone).filter(Boolean))].join(", "))})</span>` : ""}<br><b>GK1:</b> ${ppl(p.g1, hit)}<br><b>GK2:</b> ${ppl(p.g2, hit)}</div></div>`).join("") : "";
   // 3 loại tra cứu: lịch coi thi và thời khoá biểu (lịch dạy); bấm nút để chỉ xem một loại
   const mode = (qMode === "thi" && !list.length) || (qMode === "day" && !tkb.length) || (qMode === "rade" && !rade.length) ? "all" : qMode;
   const tabs = `<div class="qtabs">${[["all", "Tất cả"], ["thi", `Lịch coi thi (${list.length})`], ["day", `Lịch dạy (${tkb.length})`], ["rade", `Ra đề & chấm thi (${rade.length})`]].map(([k, l]) => `<button type="button" class="${mode === k ? "on" : ""}" data-qmode="${k}">${l}</button>`).join("")}</div>`;
