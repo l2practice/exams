@@ -8,12 +8,14 @@ const dm = (iso) => iso.slice(8).replace(/^0/, "") + "/" + iso.slice(5, 7).repla
 const greet = () => { const h = new Date().getHours(); return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối"; };
 const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 
-/** Môn ra đề / chấm thi của tôi trong năm học hiện tại. */
+/** Môn ra đề / chấm thi của tôi trong năm học hiện tại. Chỉ tính khi tổ trưởng / quản trị đã gửi mail báo phân công cho mình
+ *  (phân công còn đang soạn, vd HK II chưa xong, thì không nhắc). */
 function myRade() {
   const me = S.me.email;
-  return (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).map((r) => ({ ...r,
-    isRa: (r.raDes || [r.raDe]).includes(me),
-    isGk: [...(r.gk1s || []), ...(r.gk2s || []), ...(r.gks || []), r.gk1, r.gk2].includes(me) }));
+  return (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).map((r) => { const n = r.notified || {};
+    return { ...r,
+      isRa: (r.raDes || [r.raDe]).includes(me) && [...(n.raDes || []), n.raDe].includes(me),
+      isGk: [...(r.gk1s || []), ...(r.gk2s || []), ...(r.gks || []), r.gk1, r.gk2].includes(me) && [...(n.gks || []), n.gk1, n.gk2].includes(me) }; });
 }
 
 function itemsOn(d, ups, rade) {
