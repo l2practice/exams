@@ -120,13 +120,13 @@ function personHtml(p) {
     pc.map((r) => `<div class="qr"><div><b>${esc(r.hp)}</b> · ${esc(r.lop)} · ${PC_HKL[r.hk] && Number(r.hk) ? PC_HKL[r.hk] : "chưa rõ HK"}</div><div class="small">${r.siSo ? `${esc(r.siSo)} SV · ` : ""}${[r.lt ? r.lt + " LT" : "", r.th ? r.th + " TH" : "", r.bt ? r.bt + " BT" : ""].filter(Boolean).join(" · ")} → <b>${fmt(tietOf(r))}</b> tiết</div></div>`).join("")) : "";
   // 2) Ra đề & chấm thi
   const nm = (x) => (String(x).startsWith("ext:") ? x.slice(4) : S.roster.find((y) => y.email === x)?.name || x);
-  const rd = (S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc).map((r) => {
+  const rd = (S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && radeShown(r)).map((r) => {
     const ra = r.raDes || [r.raDe].filter(Boolean), g1 = r.gk1s || [r.gk1].filter(Boolean), g2 = r.gk2s || [r.gk2].filter(Boolean), gk = r.gks || [];
     const roles = [ra.includes(e) && "Ra đề", g1.includes(e) && "Giám khảo 1", g2.includes(e) && "Giám khảo 2", !g1.includes(e) && !g2.includes(e) && gk.includes(e) && "Giám khảo"].filter(Boolean);
     return roles.length ? { r, roles, ra, g1, g2 } : null;
   }).filter(Boolean).sort((a, b) => a.r.hk - b.r.hk || (a.r.ngayThi || "9").localeCompare(b.r.ngayThi || "9"));
   const HKR = { 1: "HK I", 2: "HK II", 3: "HK hè" };
-  const rdHtml = rd.length ? sec("Ra đề & chấm thi", `${rd.length} học phần`, rd.map(({ r, roles, ra, g1, g2 }) => `<div class="qr"><div><b>${esc(r.hocPhan)}</b>${r.lop ? ` · ${esc(r.lop)}` : ""} · ${HKR[r.hk] || ""} · <mark>${roles.join(", ")}</mark></div>
+  const rdHtml = rd.length ? sec("Ra đề & chấm thi", `${rd.length} học phần`, rd.map(({ r, roles, ra, g1, g2 }) => `<div class="qr"><div><b>${esc(r.hocPhan)}</b> · ${esc(TO_CHIP[r.to] || "")}${r.lop ? ` ${esc(r.lop)}` : ""} · ${HKR[r.hk] || ""} · <mark>${roles.join(", ")}</mark></div>
       <div class="small">${r.ngayThi ? `Thi ${dmy(r.ngayThi)}${r.thiNote ? ` (${esc(r.thiNote)})` : ""}` : r.thiNote ? esc(r.thiNote) : "Chưa có ngày thi"}${r.hanNop ? ` · Hạn nộp đề ${dmy(r.hanNop)}` : ""}${r.daNop ? " · ✓ đã nộp đề" : ""}</div>
       <div class="qr-who small">Ra đề: ${esc(ra.map(nm).join(", ") || "—")} · GK1: ${esc(g1.map(nm).join(", ") || "—")} · GK2: ${esc(g2.map(nm).join(", ") || "—")}</div></div>`).join("")) : "";
   // 3) Lịch coi thi (mọi đợt của năm học)
