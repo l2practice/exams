@@ -1187,3 +1187,6 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .ag-tmr .ag-it b{font-weight:600;color:var(--ink-2);font-size:.9rem}
 .ag-none{margin:0;color:var(--ink-3);font-size:.9rem}
 @media(max-width:860px){.ag .ag-days{grid-template-columns:1fr}.ad-hero.ag{padding:14px 12px}.ag-day{padding:10px}}
+/* Ra đề: công bố */
+.rd-pubbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px}
+.rd-pub-opts{display:grid;gap:10px;margin-top:14px}

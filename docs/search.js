@@ -4,6 +4,7 @@ import { S, $, esc, caInfo, dowOf, dmOf, slotWho, totalNeed, visibleSlots, manag
 import { THU, tkbOn } from "./tkb.js";
 import { tietTime } from "./mytkb.js";
 import { pcgdRows, tietOf, PC_HKL } from "./pcgd.js";
+import { radeShown } from "./rade.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
 // khớp đầu từ: "hà" không lẫn vào "nhâm", "thanh"
@@ -161,7 +162,7 @@ function render() {
       <div><b>${esc(THU[t.thu])}</b> · tiết ${esc(t.tiet)}${tietTime(t.tiet) ? ` (${tietTime(t.tiet)})` : ""} · <b>${esc(t.hocPhan)}</b> · ${esc(t.lop)}${t.phong ? ` · P. ${esc(t.phong)}` : ""}</div>
       <div class="qr-who">${esc(t.name)}</div></div>`).join("") : "";
   const nm = (e) => (String(e).startsWith("ext:") ? e.slice(4) : S.roster.find((x) => x.email === e)?.name || e);
-  const rade = searchRade(q, (S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc), nm);
+  const rade = searchRade(q, (S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && radeShown(r)), nm);
   const ppl = (a, hit) => a.map((e) => (hit.has(nm(e)) ? `<mark>${esc(nm(e))}</mark>` : esc(nm(e)))).join(", ") || "—";
   const phone = (e) => S.roster.find((x) => x.email === e)?.phone || "";
   const HKL = { 1: "HK I", 2: "HK II", 3: "HK hè" };

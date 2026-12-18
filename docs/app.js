@@ -371,6 +371,11 @@ onAuthStateChanged(auth, async (u) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.render();
   }));
+  // Công bố phân công ra đề & chấm thi (theo học kỳ, từng tổ): chưa công bố thì GV thấy "Chưa phân công"
+  S.unsub.push(onSnapshot(query(collection(db, "radePub"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
+    S.radePub = Object.fromEntries(qs.docs.map((d) => [d.id, !!d.data().on]));
+    S.render();
+  }, () => { S.radePub = {}; }));
   // Ra đề & chấm thi: mọi GV xem phân công toàn khoa trong năm học; "của tôi" = môn mình ra đề / chấm
   S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() }));

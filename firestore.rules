@@ -187,6 +187,15 @@ service cloud.firestore {
         && (!('vong' in d) || d.vong is int) && shortStr(d, 'han')
         && d.by == me() && d.at == request.time;
     }
+    // Công bố phân công ra đề & chấm thi theo học kỳ, từng tổ (id <năm học>_hk<n>_t<tổ>): chưa công bố thì GV thấy "Chưa phân công"
+    match /radePub/{x} {
+      allow read: if isTeacher();
+      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'hk', 'to', 'on', 'by', 'at'])
+        && request.resource.data.to is int && canEditTo(request.resource.data.to) && request.resource.data.hk is int && request.resource.data.on is bool
+        && x == request.resource.data.namHoc + '_hk' + string(request.resource.data.hk) + '_t' + string(request.resource.data.to)
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow delete: if false;
+    }
     match /pcgd/{x} {
       allow read: if isTeacher() && seeTo(resource.data.to);
       allow create: if isManager() && pcgdOk(x, request.resource.data);

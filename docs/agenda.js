@@ -2,20 +2,19 @@
 // hạn đăng ký coi thi; và nhắc việc chưa làm (chưa nộp đề, còn thiếu ca coi thi). Hôm nay in đậm, ngày mai nhạt hơn.
 import { S, esc, todayIso, isoOf, fmtLong, isRegOpen } from "./core.js";
 import { upcomingItems } from "./mytkb.js";
+import { radePubOn } from "./rade.js";
 
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
 const dm = (iso) => iso.slice(8).replace(/^0/, "") + "/" + iso.slice(5, 7).replace(/^0/, "");
 const greet = () => { const h = new Date().getHours(); return h < 11 ? "Chào buổi sáng" : h < 14 ? "Chào buổi trưa" : h < 18 ? "Chào buổi chiều" : "Chào buổi tối"; };
 const hm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 
-/** Môn ra đề / chấm thi của tôi trong năm học hiện tại. Chỉ tính khi tổ trưởng / quản trị đã gửi mail báo phân công cho mình
- *  (phân công còn đang soạn, vd HK II chưa xong, thì không nhắc). */
+/** Môn ra đề / chấm thi của tôi trong năm học hiện tại, chỉ các môn đã được công bố (phân công còn đang soạn thì không nhắc). */
 function myRade() {
   const me = S.me.email;
-  return (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc).map((r) => { const n = r.notified || {};
-    return { ...r,
-      isRa: (r.raDes || [r.raDe]).includes(me) && [...(n.raDes || []), n.raDe].includes(me),
-      isGk: [...(r.gk1s || []), ...(r.gk2s || []), ...(r.gks || []), r.gk1, r.gk2].includes(me) && [...(n.gks || []), n.gk1, n.gk2].includes(me) }; });
+  return (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && radePubOn(r.to, r.hk)).map((r) => ({ ...r,
+    isRa: (r.raDes || [r.raDe]).includes(me),
+    isGk: [...(r.gk1s || []), ...(r.gk2s || []), ...(r.gks || []), r.gk1, r.gk2].includes(me) }));
 }
 
 function itemsOn(d, ups, rade) {

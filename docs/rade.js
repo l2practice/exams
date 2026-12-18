@@ -2,7 +2,7 @@
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk } from "./core.js";
+import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
@@ -84,6 +84,11 @@ const noteOf = (r) => { const known = phoneLines(r).map((x) => x.replace(/\D/g, 
   return String(r.ghiChu || "").replace(/(?:\+?84|0)\d{2,3}[ .]?\d{3}[ .]?\d{3,4}/g, (m) => (known.includes(m.replace(/\D/g, "")) ? "" : m)).replace(/^[\s,;·-]+|[\s,;·-]+$/g, "").replace(/\s*([,;])\s*(?=[,;]|$)/g, ""); };
 export const canEditTo = (to) => !!(S.me?.admin || S.me?.mod || (S.me?.leadTo && Number(S.me.leadTo) === Number(to)));
 const editTos = () => [1, 2, 3].filter(canEditTo);
+// Công bố theo học kỳ, từng tổ (collection "radePub", id <năm học>_hk<n>_t<tổ>): chưa công bố thì GV không thấy phân công của tổ đó.
+const pubId = (to, h = hk) => `${S.cfg.namHoc}_hk${h}_t${to}`;
+export const radePubOn = (to, h = hk) => !!(S.radePub || {})[pubId(to, h)];
+/** GV xem được dòng này: tổ đã công bố học kỳ đó, hoặc mình là người sửa tổ đó. */
+export const radeShown = (r) => canEditTo(r.to) || radePubOn(r.to, r.hk || hk);
 const uniq = (a) => [...new Set(a.filter(Boolean))];
 const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
   if (r.gk1s || r.gk2s) return [r.gk1s || [], r.gk2s || []];
@@ -196,7 +201,7 @@ export function radeHtml() {
 export const radeMineHtml = radeHtml;
 
 /** GV (không sửa được): học kỳ chưa có phân công nào được lưu → báo rõ, tránh nhớ nhầm với học kỳ khác. */
-const notYet = () => !editTos().length && !(S.rade || []).some((r) => r.namHoc === S.cfg.namHoc && r.hk === hk);
+const notYet = () => !editTos().length && !(S.rade || []).some((r) => r.namHoc === S.cfg.namHoc && r.hk === hk && radePubOn(r.to));
 const notYetBox = () => `<div class="warnbox rd-notyet"><b>Chưa có phân công ra đề & chấm thi cho ${esc(HK[hk])}.</b><br>Khoa sẽ thông báo khi có.${hk !== hkNow() ? ` Phân công đang thực hiện là của <b>${esc(HK[hkNow()])}</b>.` : ""}</div>`;
 
 function allHtml(hkSel) {
@@ -207,20 +212,26 @@ function allHtml(hkSel) {
   const filters = `<div class="card rd-filter">${hkSel}
     <div class="rd-f-grp"><div class="rd-f-h"><b>Tổ</b>${allBtn("to", [1, 2, 3])}</div><div class="fchips">${[1, 2, 3].map((t) => chip("to", t, TO_CHIP[t])).join("")}</div></div>
     <div class="rd-f-grp"><div class="rd-f-h"><b>Khoá học</b>${allBtn("kh", opts)}</div><div class="fchips">${opts.map((k) => chip("kh", k, khLabel(k))).join("")}</div></div></div>`;
-  const shown = sortSubj([...list, ...ngoaiOf(list)]).filter((r) => !f.to.includes(String(r.to)) && !f.kh.includes(r.khoa));
+  const shown = sortSubj([...list, ...ngoaiOf(list)]).filter((r) => radeShown(r) && !f.to.includes(String(r.to)) && !f.kh.includes(r.khoa));
+  const unpub = [1, 2, 3].filter((t) => !f.to.includes(String(t)) && !radeShown({ to: t, hk }));   // tổ chưa công bố (GV không sửa được tổ đó)
   const groups = new Map();
   shown.forEach((r) => { const g = `${r.to}|${r.khoa}`; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
   const mgr = editTos().length;
+  const pubBar = mgr ? editTos().map((t) => radePubOn(t) ? `<span class="pill ok">${esc(TO_CHIP[t])}: đã công bố</span>` : `<span class="pill warn">${esc(TO_CHIP[t])}: chưa công bố</span>`).join(" ") : "";
+  const allPub = editTos().every((t) => radePubOn(t));
   const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
   // GV ra đề chưa nộp (GV có email trong khoa)
   const chuaNop = mgr ? uniq(list.filter((r) => canEditTo(r.to) && !r.daNop).flatMap((r) => r.raDes.filter((e) => !isExt(e)))).length : 0;
   const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
     ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
     <button id="rdVd" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
-    ${chuaNop ? `<button id="rdRemind" title="Gửi mail nhắc các GV ra đề chưa nộp đề (môn đã lưu phân công)">${icon("mail")} Nhắc GV chưa nộp đề (${chuaNop})</button>` : ""}
-    <button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}</div><div class="err" id="rdErr" role="alert"></div>`;
-  const body = groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("")
-    : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`;
+    ${chuaNop && allPub ? `<button id="rdRemind" title="Gửi mail nhắc các GV ra đề chưa nộp đề (môn đã lưu phân công)">${icon("mail")} Nhắc GV chưa nộp đề (${chuaNop})</button>` : ""}
+    ${allPub ? `<button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}
+    <button id="rdPub" class="${allPub ? "" : "primary"}">${icon("checkCircle")} ${allPub ? "Thu hồi công bố" : `Công bố ${esc(HK[hk])}`}</button>` : ""}</div>
+    ${mgr ? `<div class="rd-pubbar small">${pubBar} <span class="muted">Chưa công bố thì giảng viên chỉ thấy “Chưa phân công”.</span></div>` : ""}<div class="err" id="rdErr" role="alert"></div>`;
+  const unpubBox = unpub.length ? `<div class="warnbox rd-notyet"><b>${esc(unpub.map((t) => TO_CHIP[t]).join(", "))}: chưa phân công ra đề & chấm thi ${esc(HK[hk])}.</b> Khoa sẽ thông báo khi có.</div>` : "";
+  const body = unpubBox + (groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("") : unpub.length ? ""
+    : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`);
   return filters + (mgr && oneOpen ? oneHtml() : "") + (mgr && addOpen ? addHtml() : "") + head + body + `<datalist id="rdGvList">${[...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), "vi")).map((g) => `<option value="${esc(g.name)}">${esc(TO_CHIP[g.to] || "")}</option>`).join("")}</datalist>
     <datalist id="rdNoteList">${notes().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
 }
@@ -398,6 +409,43 @@ async function saveAll(items = pending) {
 
 // ---------------------------------------------------------------- Lưu
 /** GV ra đề lấy từ TKB (GV dạy) mà chưa ghi vào phân công: ghi luôn trước khi gửi mail, để mail có đủ môn. */
+// ---- Công bố phân công: 2 cách (gửi mail cho GV / không gửi mail); thu hồi để sửa tiếp mà GV không thấy
+const setPub = (tos, on) => Promise.all(tos.map((to) => setDoc(doc(db, "radePub", pubId(to)), { namHoc: S.cfg.namHoc, hk: Number(hk), to: Number(to), on, by: String(S.me.email).toLowerCase(), at: serverTimestamp() })));
+function pubDialog(scope) {
+  return new Promise((resolve) => {
+    const bg = document.createElement("div"); bg.className = "aw-od-bg";
+    bg.innerHTML = `<div class="aw-od" role="dialog" aria-modal="true" aria-labelledby="pubT">
+      <button type="button" class="aw-od-x" id="pubX" aria-label="Đóng">✕</button>
+      <div class="aw-od-ic">${icon("checkCircle")}</div>
+      <h2 id="pubT">Công bố phân công ${esc(HK[hk])}</h2>
+      <p class="aw-od-sub">${esc(scope)}. Sau khi công bố, giảng viên vào web sẽ thấy môn mình ra đề, chấm thi và được nhắc nộp đề.</p>
+      <div class="rd-pub-opts"><button type="button" class="primary wide" data-pub="mail">${icon("mail")} Công bố và gửi mail cho giảng viên</button>
+        <button type="button" class="wide" data-pub="silent">Công bố, không gửi mail</button></div></div>`;
+    document.body.appendChild(bg);
+    const done = (v) => { document.removeEventListener("keydown", onKey); bg.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === "Escape") done(null); };
+    document.addEventListener("keydown", onKey);
+    bg.onclick = (e) => { const b = e.target.closest("[data-pub]"); if (b) done(b.dataset.pub); else if (e.target === bg || e.target.closest("#pubX")) done(null); };
+    bg.querySelector("[data-pub=mail]").focus();
+  });
+}
+async function pubClick(t) {
+  const tos = editTos(), scope = `Tổ ${tos.map((x) => TO_CHIP[x]).join(", ")}`;
+  if (tos.every((x) => radePubOn(x))) {
+    if (!(await ask({ title: `Thu hồi công bố ${HK[hk]}?`, text: `${scope}: giảng viên sẽ thấy “Chưa phân công” cho tới khi công bố lại. Mail đã gửi thì không thu hồi được.`, ok: "Thu hồi", cancel: "Không", danger: true }))) return;
+    try { await setPub(tos, false); toast("Đã thu hồi công bố."); } catch (er) { $("rdErr").textContent = "Chưa thu hồi được (" + er.message + ")."; }
+    return;
+  }
+  const mode = await pubDialog(scope); if (!mode) return;
+  t.disabled = true;
+  try {
+    await saveDefaults();
+    await setPub(tos.filter((x) => !radePubOn(x)), true);
+    if (mode === "mail") { const j = await post("radeNotify", { hk }); if (!j.ok) throw new Error(j.error); toast(`Đã công bố${j.sent ? ` và gửi ${j.sent} mail` : ""}.`); }
+    else toast("Đã công bố (không gửi mail).");
+  } catch (er) { $("rdErr").textContent = "Chưa xong (" + er.message + "). Thử lại sau ít phút."; }
+  finally { t.disabled = false; }
+}
 const saveDefaults = () => Promise.all(subjects().filter((r) => canEditTo(r.to) && r.raDefault && r.raDes.length).map((r) => save(r.id, { raDes: r.raDes }, r)));
 async function save(id, patch, row) {
   const r = row || subjects().find((x) => x.id === id);
@@ -523,6 +571,7 @@ export function radeClick(e) {
       .catch((er) => { t.disabled = false; t.textContent = "Lưu lại"; fail(er); });
     return true;
   }
+  if (t.id === "rdPub") { pubClick(t); return true; }
   if (t.id === "rdMail") {
     const scope = S.me?.admin || S.me?.mod ? "cả 3 tổ" : `tổ ${TO_CHIP[S.me?.leadTo] || ""}`;
     if (!confirm(`Gửi mail báo phân công ${HK[hk]} của ${scope} cho những thầy/cô MỚI được phân công?\n\nNgười đã nhận mail trước đó sẽ không nhận lại.`)) return true;
@@ -558,7 +607,7 @@ function mineHtml(hkSel) {
   const me = S.me.email, sel = `<div class="card rd-filter">${hkSel}</div>`;
   if (notYet()) return sel + notYetBox();
   // Cùng bảng như Toàn khoa, chỉ giữ các môn có tên mình (ra đề hoặc giám khảo), chỉ xem
-  const rs = subjects().filter((r) => [...r.raDes, ...r.gk1s, ...r.gk2s].includes(me));
+  const rs = subjects().filter((r) => radeShown(r) && [...r.raDes, ...r.gk1s, ...r.gk2s].includes(me));
   const head = `<div class="rd-sec"><h3>Phân công của tôi</h3><span class="small muted">${rs.length} học phần</span></div>`;
   if (!rs.length) return sel + head + `<div class="card"><p class="muted">Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.</p></div>`;
   const groups = new Map();
