@@ -1191,3 +1191,14 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 /* Ra đề: công bố */
 .rd-pubbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px}
 .rd-pub-opts{display:grid;gap:10px;margin-top:14px}
+/* Đề cương: lớp phủ xem PDF Drive */
+.dc-ov{display:flex;flex-direction:column}
+.dc-bar{display:flex;align-items:center;gap:10px;padding:10px 72px 10px 16px;border-bottom:1px solid var(--line,#dbe5e3);background:#f6faf9}
+.dc-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.dc-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-ov iframe{flex:1;width:100%;border:0}
+.dc-x{top:6px}
+.nowrap{white-space:nowrap}
+.dc-cell{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}
+.dc-btn{background:#e6f3f1;border-color:#b9dcd6;color:#0f5f58;font-weight:600}
+.dc-set{color:#5b6b68}

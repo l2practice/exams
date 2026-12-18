@@ -234,6 +234,22 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
+    // Nhật ký xem đề cương: GV tự ghi lượt xem của mình; chỉ quản trị / thư ký khoa đọc. Thời gian xem không vượt quá thời gian thật từ lúc mở.
+    match /dcLog/{x} {
+      allow read: if isAdmin() || isMod();
+      allow create: if isTeacher() && request.resource.data.keys().hasOnly(['email', 'name', 'key', 'ma', 'ten', 'at', 'sec'])
+        && request.resource.data.email == me() && request.resource.data.at == request.time && request.resource.data.sec == 0
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.key is string && request.resource.data.key.size() <= 40
+        && request.resource.data.ma is string && request.resource.data.ma.size() <= 40
+        && request.resource.data.ten is string && request.resource.data.ten.size() <= 200;
+      allow update: if isTeacher() && resource.data.email == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sec', 'last'])
+        && request.resource.data.sec is int && request.resource.data.sec >= resource.data.sec
+        && request.resource.data.sec <= (request.time - resource.data.at).seconds() + 60
+        && request.resource.data.last == request.time;
+      allow delete: if false;
+    }
     // Chương trình đào tạo theo khoá – ngành (gợi ý học phần, số tiết khi phân công)
     match /ctdt/{k} {
       allow read: if isTeacher();

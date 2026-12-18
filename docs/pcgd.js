@@ -2,8 +2,9 @@
 // Tổ trưởng lập cả năm → gửi dự kiến (có hạn góp ý) → GV đồng ý / có ý kiến ("pcgdFb") → chỉnh, gửi lại → lưu chính thức → xuất Excel in.
 // GV thấy bảng của cả tổ mình (để tự trao đổi đổi môn); các tổ không thấy nhau; quản trị / thư ký khoa thấy cả 3 tổ.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, khoaList, manageTos, setHk } from "./core.js";
+import { db, S, $, esc, toast, khoaList, manageTos, setHk, isManager } from "./core.js";
 import { post } from "./manage.js";
+import { openDc, setDcLink, keepDc, dcLogHtml, dcLogLoad, dcLogInput } from "./decuong.js";
 import { icon } from "./icons.js";
 import { loadExcelJS, exportPcgdXlsx } from "./xlsx-export.js";
 
@@ -492,7 +493,7 @@ const CT_COLS = [["khoa", "Khoá"], ["ma", "Mã HP"], ["ten", "Tên học phần
 // "Khối kiến thức chung" và "Kiến thức chung" là một khối: bỏ chữ "Khối" để gộp; xếp chung → cơ sở ngành → chuyên ngành → thực tập → khoá luận
 const khoiN = (s) => String(s || "").trim().replace(/^khối\s+/i, "").replace(/^\p{L}/u, (c) => c.toUpperCase());
 const khoiR = (s) => { const k = norm(s), i = ["chung", "co so nganh", "chuyen nganh", "thuc tap", "khoa luan"].findIndex((x) => k.includes(x)); return i < 0 ? 9 : i; };
-const ctAll = () => (S.ctdt || []).flatMap((c) => (c.mon || []).map((m) => ({ ...m, khoi: khoiN(m.khoi), khoa: c.id.replace("_", " "), kNum: Number(String(c.khoa || c.id).replace(/\D/g, "")) || 0, key: c.id, tiet: num(m.lt) + num(m.th) + num(m.bt) })));
+const ctAll = () => (S.ctdt || []).flatMap((c) => (c.mon || []).map((m, i) => ({ ...m, i, khoi: khoiN(m.khoi), khoa: c.id.replace("_", " "), kNum: Number(String(c.khoa || c.id).replace(/\D/g, "")) || 0, key: c.id, tiet: num(m.lt) + num(m.th) + num(m.bt) })));
 const ctMatch = (m, q) => !q || norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")).includes(q);
 function ctTable(page = false) {
   const all = ctAll();
@@ -507,7 +508,7 @@ function ctTable(page = false) {
   const shown = rs.filter((m) => ctMatch(m, q));
   const th = ([k, l, c]) => `<th class="${c || ""}"><button class="pc-sort ${ctSort === k ? "on" : ""}" data-pcctsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${ctSort === k ? (ctDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   const v = (x) => (num(x) ? fmt(num(x)) : "");
-  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td><td class="small">${esc(m.khoi || "")}</td>
+  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${page && (m.dc || isManager()) ? `<span class="dc-cell">${m.dc ? `<button class="mini dc-btn" data-dcopen="${m.key}|${m.i}">📄 Đề cương</button>` : ""}${isManager() ? `<button class="mini dc-set" data-dcset="${m.key}|${m.i}" title="${m.dc ? "Sửa / gỡ link đề cương" : "Gắn link đề cương (Google Drive)"}">${m.dc ? "Sửa link" : "+ Link đề cương"}</button>` : ""}</span>` : ""}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td><td class="small">${esc(m.khoi || "")}</td>
     <td class="c">${v(m.tc)}</td><td class="c">${v(m.lt)}</td><td class="c">${v(m.th)}</td><td class="c">${v(m.bt)}</td><td class="c"><b>${v(m.tiet)}</b></td><td class="c">${m.hk || ""}</td><td class="c small">${esc(m.loai || "")}</td><td class="c small">${esc(m.dv || "")}</td></tr>`;
   return `<div class="pc-ct-view"><div class="pc-ct-f">
       <input class="field" type="search" id="pcCtQ" value="${esc(ctQ)}" placeholder="Tìm học phần, mã, khối, đơn vị…" aria-label="Tìm trong CTĐT">
@@ -524,12 +525,13 @@ export function ctdtPageHtml() {
   const c = (S.ctdt || []).find((x) => x.id === ctF) || {};
   const pick = `<div class="pc-ct-pick" role="tablist">${ids.map((k) => `<button role="tab" class="${k === ctF ? "on" : ""}" data-pcctpick="${k}">${esc(k.replace("_", " "))}<span class="small muted"> · ${(S.ctdt.find((x) => x.id === k).mon || []).length} HP</span></button>`).join("")}</div>`;
   return `<div id="pcPage"><section class="card rd-add"><h3 style="margin:0 0 4px">Chương trình đào tạo ${esc(ctF.replace("_", " "))}${c.phienBan ? ` <span class="small muted">· phiên bản ${esc(c.phienBan)}</span>` : ""}</h3>
-    <p class="small muted" style="margin:0 0 10px">Chọn khoá – ngành để xem. Gõ vào ô tìm để lọc, bấm tên cột để sắp xếp.</p>${pick}${ctTable(true)}</section></div>`;
+    <p class="small muted" style="margin:0 0 10px">Chọn khoá – ngành để xem. Gõ vào ô tìm để lọc, bấm tên cột để sắp xếp. Bấm <b>📄 Đề cương</b> cạnh tên học phần để đọc đề cương chi tiết; mỗi lần mở, hệ thống ghi lại người xem, thời điểm và thời gian xem.</p>${pick}${ctTable(true)}</section>${dcLogHtml()}</div>`;
 }
 const ctView = () => `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>${ctTable() || `<p class="muted">Khoa chưa nhập chương trình đào tạo.</p>`}</section>`;
 /** Gõ ô tìm: ẩn / hiện dòng ngay, không vẽ lại trang (giữ con trỏ trong ô). */
 export function pcgdInput(e) {
-  const t = e.target; if (t.id !== "pcCtQ") return false;
+  const t = e.target; if (dcLogInput(t)) return true;
+  if (t.id !== "pcCtQ") return false;
   ctQ = t.value; const q = norm(ctQ); let n = 0, tc = 0;
   document.querySelectorAll(".pc-ct-tbl tbody tr").forEach((tr) => { const ok = !q || tr.dataset.s.includes(q); tr.hidden = !ok; if (ok) { n++; tc += Number(tr.dataset.tc) || 0; } });
   const el = $("pcCtN"); if (el) el.textContent = `${n} học phần · ${fmt(tc)} tín chỉ`;
@@ -568,7 +570,7 @@ async function readCtXlsx(file) {
   const ExcelJS = await loadExcelJS(), wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await file.arrayBuffer());
   const val = (c) => { const v = c.value; return v && typeof v === "object" ? (v.result ?? v.text ?? (v.richText ? v.richText.map((x) => x.text).join("") : "")) : v; };
-  const COL = { khoi: /^khoi\b|kien thuc/, khoa: /ap dung|^khoa$|khoa hoc/, nganh: /^nganh/, ma: /^ma (hoc phan|hp)/, ten: /^ten (hoc phan|hp)|^hoc phan$/, tc: /tin chi|^tc$/, lt: /^(tiet )?lt\b|ly thuyet/, th: /^(tiet )?th\b|thuc hanh|th\/tn/, bt: /^(tiet )?bt\b|bai tap|bt\/tl|thao luan/, hk: /^hoc ky|^hk$/, loai: /^loai/, nhom: /nhom tu chon/, dv: /don vi/, pb: /phien ban/ };
+  const COL = { khoi: /^khoi\b|kien thuc/, khoa: /ap dung|^khoa$|khoa hoc/, nganh: /^nganh/, ma: /^ma (hoc phan|hp)/, ten: /^ten (hoc phan|hp)|^hoc phan$/, tc: /tin chi|^tc$/, lt: /^(tiet )?lt\b|ly thuyet/, th: /^(tiet )?th\b|thuc hanh|th\/tn/, bt: /^(tiet )?bt\b|bai tap|bt\/tl|thao luan/, hk: /^hoc ky|^hk$/, loai: /^loai/, nhom: /nhom tu chon/, dv: /don vi/, pb: /phien ban/, dc: /de cuong|link/ };
   const map = {}; const by = {}; const bad = [];
   let ws = null, head = 0;
   wb.eachSheet((w) => { if (ws) return; for (let r = 1; r <= Math.min(w.rowCount, 10); r++) { const t = []; for (let c = 1; c <= w.columnCount; c++) t.push(norm(val(w.getCell(r, c)))); if (t.some((x) => COL.ten.test(x)) && t.some((x) => COL.khoa.test(x))) { ws = w; head = r; t.forEach((x, i) => { for (const k in COL) if (!map[k] && x && COL[k].test(x)) { map[k] = i + 1; break; } }); return; } } });
@@ -579,7 +581,7 @@ async function readCtXlsx(file) {
     const khoas = String(g("khoa") || "").match(/\d{2}/g) || [], nganh = String(g("nganh") || "").trim().toUpperCase();
     if (!ten && !khoas.length) continue;
     if (!ten || !khoas.length || !/^[A-Z]{3}$/.test(nganh)) { bad.push(r); continue; }
-    const m = { ma: String(g("ma") || "").trim(), ten, tc: num(g("tc")), lt: num(g("lt")), th: num(g("th")), bt: num(g("bt")), hk: num(String(g("hk") || "").replace(/\D/g, "")), loai: String(g("loai") || "").trim(), khoi: String(g("khoi") || "").replace(/\s+/g, " ").trim(), nhom: String(g("nhom") || "").trim(), dv: String(g("dv") || "").trim() };
+    const m = { ma: String(g("ma") || "").trim(), ten, tc: num(g("tc")), lt: num(g("lt")), th: num(g("th")), bt: num(g("bt")), hk: num(String(g("hk") || "").replace(/\D/g, "")), loai: String(g("loai") || "").trim(), khoi: String(g("khoi") || "").replace(/\s+/g, " ").trim(), nhom: String(g("nhom") || "").trim(), dv: String(g("dv") || "").trim(), dc: String((map.dc && ws.getCell(r, map.dc).value?.hyperlink) || g("dc") || "").trim() };
     khoas.forEach((k) => {
       const key = `K${Number(k)}_${nganh}`, grp = (by[key] ||= { key, pb: String(g("pb") || ""), mon: [], noTiet: [] });
       if (grp.mon.some((x) => norm(x.ten) === norm(ten))) return;   // cùng môn xếp nhiều học kỳ (GDTC, tự chọn): giữ lần đầu
@@ -673,6 +675,9 @@ export function pcgdClick(e) {
   const t = e.target.closest("button"); if (!t) return false;
   if (!t.closest("#pcPage") && !t.closest("#pageActs")) return false;
   if (t.dataset.pcctpick) { ctF = t.dataset.pcctpick; ctKh = ""; ctQ = ""; S.render(); return true; }
+  if (t.dataset.dcopen) { const [k, i] = t.dataset.dcopen.split("|"), m = (S.ctdt || []).find((x) => x.id === k)?.mon?.[i]; if (m) openDc(m, k); return true; }
+  if (t.dataset.dcset) { const [k, i] = t.dataset.dcset.split("|"); setDcLink(k, Number(i)); return true; }
+  if (t.dataset.dclog) { dcLogLoad(S.render); return true; }
   if (t.dataset.pcctsort) { const k = t.dataset.pcctsort; ctDir = ctSort === k ? -ctDir : 1; ctSort = k; S.render(); return true; }
   const to = curTo(), d = docOf(to);
   if (t.dataset.pcto) { pickTo = Number(t.dataset.pcto); adding = ""; S.render(); return true; }
@@ -754,13 +759,13 @@ export function pcgdClick(e) {
   if (t.id === "pcCtXSave") {
     const gs = ctX?.groups || [];
     if (!confirm(`Lưu CTĐT cho ${gs.map((g) => g.key.replace("_", " ")).join(", ")}?\nDanh sách cũ của các khoá – ngành này sẽ được thay.`)) return true;
-    Promise.all(gs.map((g) => { const [khoa, nganh] = g.key.split("_"); return setDoc(doc(db, "ctdt", g.key), { khoa, nganh, phienBan: g.pb, mon: g.mon, by: S.me.email, at: serverTimestamp() }); }))
+    Promise.all(gs.map((g) => { const [khoa, nganh] = g.key.split("_"); return setDoc(doc(db, "ctdt", g.key), { khoa, nganh, phienBan: g.pb, mon: keepDc(g.key, g.mon), by: S.me.email, at: serverTimestamp() }); }))
       .then(() => { toast(`Đã lưu CTĐT ${gs.length} khoá – ngành.`); ctX = null; S.render(); }).catch(fail);
     return true;
   }
   if (t.id === "pcCtSave") {
     const [khoa, nganh] = ctKey.split("_");
-    setDoc(doc(db, "ctdt", ctKey), { khoa, nganh, mon: ctPrev.ok, by: S.me.email, at: serverTimestamp() }).then(() => { toast(`Đã lưu ${ctPrev.ok.length} học phần cho ${khoa} ${nganh}.`); ctPrev = null; ctText = ""; S.render(); }).catch(fail);
+    setDoc(doc(db, "ctdt", ctKey), { khoa, nganh, mon: keepDc(ctKey, ctPrev.ok), by: S.me.email, at: serverTimestamp() }).then(() => { toast(`Đã lưu ${ctPrev.ok.length} học phần cho ${khoa} ${nganh}.`); ctPrev = null; ctText = ""; S.render(); }).catch(fail);
     return true;
   }
   if (t.id === "pcOk") { sendFb(d, true, ""); return true; }
