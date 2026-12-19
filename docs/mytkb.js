@@ -58,28 +58,27 @@ export function upcomingItems(n) {
 const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
 /** Ô lịch: buổi dạy (xanh dương), ca coi thi (xanh lá), đổi lịch (cam). small = ô tháng. */
-const clashB = (x, small) => (x.clash ? `<span class="ev-clash">${small ? "Trùng" : "Trùng lịch"}</span>` : "");
-const itemHtml = (x, small) => (x.k === "hop" ? hopHtml(x.h, small, clashB(x, small)) : x.k === "thi" ? thiHtml(x.r, small, clashB(x, small)) : dayHtml(x, small, clashB(x, small)) + x.ch.map((c) => chHtml(c, x.t, small)).join(""));
-function dayHtml(x, small, cb = "") {
+const itemHtml = (x, small) => (x.k === "hop" ? hopHtml(x.h, small) : x.k === "thi" ? thiHtml(x.r, small) : dayHtml(x, small) + x.ch.map((c) => chHtml(c, x.t, small)).join(""));
+function dayHtml(x, small) {
   const t = x.t, tm = tietTime(t.tiet), off = x.ch.some((c) => c.type === "NGHI") ? " ev-off" : "", who = x.team ? `<div class="ev-gv">${esc(small ? lastName(t.name) : t.name)}</div>` : "";
-  if (small) return `<div class="ev ev-day${off}${cb ? " ev-cl" : ""}" title="${esc([tm, `Tiết ${t.tiet}`, t.hocPhan, t.lop, t.phong ? `Phòng ${t.phong}` : "", x.team ? t.name : ""].filter(Boolean).join(" · "))}">${cb}${who}${tm ? `${tm.slice(0, 5)} · ` : ""}${esc(t.hocPhan)}</div>`;
-  return `<div class="ev ev-day${off}${cb ? " ev-cl" : ""}">${cb}${who}<div class="ev-t">${tm ? `${tm.slice(0, 5)} · ` : ""}Tiết ${esc(t.tiet)}</div><b>${esc(t.hocPhan)}</b><div class="ev-s">${esc(t.lop)}${t.phong ? ` · ${esc(t.phong)}` : ""}</div></div>`;
+  if (small) return `<div class="ev ev-day${off}" title="${esc([tm, `Tiết ${t.tiet}`, t.hocPhan, t.lop, t.phong ? `Phòng ${t.phong}` : "", x.team ? t.name : ""].filter(Boolean).join(" · "))}">${who}${tm ? `${tm.slice(0, 5)} · ` : ""}${esc(t.hocPhan)}</div>`;
+  return `<div class="ev ev-day${off}">${who}<div class="ev-t">${tm ? `${tm.slice(0, 5)} · ` : ""}Tiết ${esc(t.tiet)}</div><b>${esc(t.hocPhan)}</b><div class="ev-s">${esc(t.lop)}${t.phong ? ` · ${esc(t.phong)}` : ""}</div></div>`;
 }
 const chHtml = (c, t, small) => small
   ? `<div class="ev ev-chg">${esc(CH[c.type] || c.type)}${c.chiTiet ? ` · ${esc(c.chiTiet)}` : ""}</div>`
   : `<div class="ev ev-chg"><div class="ev-t">${esc(CH[c.type] || c.type)}</div>${c.chiTiet ? `<b>${esc(c.chiTiet)}</b>` : ""}<div class="ev-s">${esc(t.hocPhan)}</div></div>`;
 
 /** Ô họp (tím): giờ, tên cuộc họp, địa điểm; bấm để xem chương trình họp. */
-function hopHtml(h, small, cb = "") {
-  if (small) return `<button type="button" class="ev ev-hop${cb ? " ev-cl" : ""}" data-hop="${esc(h.id)}" title="${esc([`${h.start}${h.end ? `–${h.end}` : ""}`, h.title, h.place || (h.link ? "Họp online" : "")].filter(Boolean).join(" · "))}">${cb}${esc(h.start)} · ${esc(h.title)}</button>`;
-  return `<button type="button" class="ev ev-hop${cb ? " ev-cl" : ""}" data-hop="${esc(h.id)}">${cb}<div class="ev-t">${esc(h.start)}${h.end ? `–${esc(h.end)}` : ""} · ${esc(hopName(h.to))}</div><b>${esc(h.title)}</b>
+function hopHtml(h, small) {
+  if (small) return `<button type="button" class="ev ev-hop" data-hop="${esc(h.id)}" title="${esc([`${h.start}${h.end ? `–${h.end}` : ""}`, h.title, h.place || (h.link ? "Họp online" : "")].filter(Boolean).join(" · "))}">${esc(h.start)} · ${esc(h.title)}</button>`;
+  return `<button type="button" class="ev ev-hop" data-hop="${esc(h.id)}"><div class="ev-t">${esc(h.start)}${h.end ? `–${esc(h.end)}` : ""} · ${esc(hopName(h.to))}</div><b>${esc(h.title)}</b>
     <div class="ev-s">${esc(h.place || (h.link ? "Họp online" : ""))}</div></button>`;
 }
 /** Ô coi thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
-function thiHtml(r, small, cb = "") {
+function thiHtml(r, small) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca), vd = s?.vanDap ? ` <span class="vd-tag">${small ? "VĐ" : "Vấn đáp"}</span>` : "";
-  if (small) return `<button type="button" class="ev ev-thi${cb ? " ev-cl" : ""}" data-thi="${esc(r.id)}" title="${esc([`${ci.start} · Coi thi ca ${r.ca}`, s?.mon || (s ? nganhTxt(s) : ""), s && Number(s.coSo) ? `Cơ sở ${s.coSo}` : ""].filter(Boolean).join(" · "))}">${cb}${ci.start} · Coi thi Ca ${r.ca}${vd}</button>`;
-  return `<button type="button" class="ev ev-thi${cb ? " ev-cl" : ""}" data-thi="${esc(r.id)}">${cb}<div class="ev-t">${ci.start} · Ca ${r.ca}${vd}</div><b>${esc(s?.mon || (s ? nganhTxt(s) : "Coi thi"))}</b>
+  if (small) return `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}" title="${esc([`${ci.start} · Coi thi ca ${r.ca}`, s?.mon || (s ? nganhTxt(s) : ""), s && Number(s.coSo) ? `Cơ sở ${s.coSo}` : ""].filter(Boolean).join(" · "))}">${ci.start} · Coi thi Ca ${r.ca}${vd}</button>`;
+  return `<button type="button" class="ev ev-thi" data-thi="${esc(r.id)}"><div class="ev-t">${ci.start} · Ca ${r.ca}${vd}</div><b>${esc(s?.mon || (s ? nganhTxt(s) : "Coi thi"))}</b>
     <div class="ev-s">Coi thi${s && Number(s.coSo) ? ` · Cơ sở ${s.coSo}` : ""}</div></button>`;
 }
 /** Chi tiết ca coi thi: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa coi thi cùng ngày. */
@@ -135,7 +134,7 @@ function weekGrid(days, src, today) {
   const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).filter((h) => !inLunch(h)).map((h) => `<span style="top:${y(h * 60)}px">${String(h).padStart(2, "0")}:00</span>`).join("")}${cut ? `<span class="lunch" style="top:${y(L0) + LPX / 2}px">Trưa</span>` : ""}</div>`;
   const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).filter((h) => !inLunch(h)).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}${cut ? `<i class="tg-lunch" style="top:${y(L0)}px;height:${LPX}px"></i>` : ""}
     ${d === today && nowM >= lo * 60 && nowM <= hi * 60 ? `<i class="tg-now" style="top:${y(nowM)}px"></i>` : ""}
-    ${os.map((o) => `<div class="tg-ev" style="top:${y(o.sp[0]) + 1}px;min-height:${y(o.sp[1]) - y(o.sp[0]) - 2}px;${o.split || o.n < 2 ? `left:calc(${(o.col / o.n) * 100}% + 2px);width:calc(${100 / o.n}% - 4px)` : `left:calc(${o.col * 28}% + 2px);width:calc(${100 - o.col * 28}% - 4px);z-index:${o.col + 1}`}">${itemHtml(o.x, false)}</div>`).join("")}</div>`;
+    ${os.map((o, j) => `<div class="tg-ev" data-evd="${d}" data-evi="${j}" title="Bấm để xem đầy đủ" style="top:${y(o.sp[0]) + 1}px;min-height:${y(o.sp[1]) - y(o.sp[0]) - 2}px;${o.split || o.n < 2 ? `left:calc(${(o.col / o.n) * 100}% + 2px);width:calc(${100 / o.n}% - 4px)` : `left:calc(${o.col * 28}% + 2px);width:calc(${100 - o.col * 28}% - 4px);z-index:${o.col + 1}`}">${itemHtml(o.x, false)}</div>`).join("")}</div>`;
   const gc = `style="--n:${days.length}"`;
   return `<div class="cal-wk tg tg-n${days.length}"><div class="tg-head" ${gc}><div></div>${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div></div>`).join("")}</div>
     <div class="tg-body" ${gc}><div class="tg-axis-w">${axis}</div>${days.map((d, i) => col(d, per[i])).join("")}</div></div>`;
@@ -158,7 +157,7 @@ function calHtml(src, views, top = "") {
   const rows = cells.slice(35).every((d) => Number(d.slice(5, 7)) !== month) ? cells.slice(0, 35) : cells;
   const vis = view === "month" ? rows.filter((d) => Number(d.slice(5, 7)) === month) : view === "list" ? [] : days;
   const cl = src.team ? [] : vis.filter((d) => dayItems(d, src).some((x) => x.clash));
-  const clash = cl.length ? `<div class="cal-clash" role="status"><b>Có lịch trùng giờ</b> ${view === "month" ? "trong tháng" : "trong tuần"} này: ${cl.map((d) => `${["", "", "T2", "T3", "T4", "T5", "T6", "T7", "CN"][thuOf(d)]} ${dm(d)}`).join(", ")}. Xem các ô có nhãn <span class="ev-clash">Trùng lịch</span>.</div>` : "";
+  const clash = cl.length ? `<div class="cal-clash" role="status"><b>Có lịch trùng giờ</b> ${view === "month" ? "trong tháng" : "trong tuần"} này: ${cl.map((d) => `${["", "", "T2", "T3", "T4", "T5", "T6", "T7", "CN"][thuOf(d)]} ${dm(d)}`).join(", ")}. Bấm vào một việc để xem đầy đủ.</div>` : "";
   const wrap = (body) => `<div class="card flush cal-card">${top}${nav}${clash}${body}</div>`;
   if (view === "list") return wrap(`<div class="cal-pad">${listHtml(src.tkb.filter(tkbInHk))}</div>`);
   if (NDAY[view] || view === "wlist") {
@@ -244,9 +243,9 @@ function buildIcs() {
 }
 
 /** Tháng (máy tính): bấm một ngày → ô nổi ghi đầy đủ mọi việc của ngày đó; Esc / bấm ra ngoài để đóng; luôn nằm trong màn hình. */
-function dayPop(cell) {
+function dayPop(cell, only) {
   dayPopClose();
-  const d = cell.dataset.pickday, items = dayItems(d, calSrc || mine());
+  const d = cell.dataset.pickday || cell.dataset.evd, items = only || dayItems(d, calSrc || mine());
   const p = document.createElement("div"); p.className = "cal-pop"; p.id = "calPop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", `Lịch ngày ${dm(d)}`); p.tabIndex = -1;
   p.innerHTML = `<div class="cal-pop-h"><b>${thuFull(d)}, ${d.split("-").reverse().join("/")}</b><button class="mini" data-popx aria-label="Đóng">Đóng</button></div>${items.map((x) => itemHtml(x, false)).join("") || `<p class="muted">Không có lịch.</p>`}`;
   document.body.appendChild(p);
@@ -262,6 +261,12 @@ function dayPopClose() { document.getElementById("calPop")?.remove(); document.r
 
 export function myTkbClick(e) {
   let el;
+  // Tuần / 5 ngày: bấm buổi dạy (ô hẹp khi trùng giờ, chữ bị cắt) → ô nổi ghi đầy đủ; ô coi thi / họp vẫn mở chi tiết riêng
+  if ((el = e.target.closest(".tg-ev[data-evd]")) && !e.target.closest("[data-thi],[data-hop]")) {
+    const all = lanes(dayItems(el.dataset.evd, calSrc || mine())), o = all[Number(el.dataset.evi)];
+    // kèm các việc giao giờ với nó (ô bị che khi trùng giờ vẫn bấm được trong ô nổi)
+    if (o) { dayPop(el, all.filter((q) => q === o || (q.sp[0] < o.sp[1] && o.sp[0] < q.sp[1])).map((q) => q.x)); return true; }
+  }
   if ((el = e.target.closest("[data-cal]"))) {
     const n = Number(el.dataset.cal);
     if (!n) anchor = todayIso();

@@ -1354,10 +1354,7 @@ tr.ct-det dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1f
 .ct-h-khoi [data-c=khoi],.ct-h-tc [data-c=tc],.ct-h-lt [data-c=lt],.ct-h-th [data-c=th],.ct-h-bt [data-c=bt],.ct-h-tiet [data-c=tiet],.ct-h-hk [data-c=hk],.ct-h-loai [data-c=loai],.ct-h-dv [data-c=dv]{display:none}
 @media(max-width:720px){table.ct-page [data-c=ma]{width:76px;min-width:76px;max-width:76px}table.ct-page [data-c=ten]{left:76px;min-width:150px}}
 
-/* Lịch: nhãn trùng lịch, dòng tóm tắt, ô nổi xem nhanh một ngày (tháng) */
-.ev-clash{display:inline-block;margin:0 4px 2px 0;padding:0 6px;border-radius:999px;background:var(--bad-bg);color:var(--bad);font-size:.72rem;font-weight:700;line-height:1.5;text-decoration:none;vertical-align:middle}
-.ev.ev-cl{box-shadow:inset 0 0 0 1.5px var(--bad)}
-.cal-cell .ev-clash{font-size:.66rem;padding:0 4px}
+/* Lịch: dòng tóm tắt trùng lịch, ô nổi xem nhanh một ngày (tháng) */
 .cal-clash{margin:0 16px 10px;padding:10px 14px;border-radius:10px;background:var(--bad-bg);color:var(--ink);font-size:.95rem;line-height:1.5}.cal-clash b{color:var(--bad)}
 .cal-mo .cal-cell{cursor:pointer}.cal-mo .cal-cell:hover{background:#f6faf9}
 .cal-pop{position:fixed;z-index:60;width:min(340px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;padding:12px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,63,58,.2)}
@@ -1365,3 +1362,4 @@ tr.ct-det dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1f
 
 /* Máy tính màn nhỏ (861–1100px): thanh trên cùng chỉ giữ ảnh đại diện để không tràn ngang */
 @media(min-width:861px) and (max-width:1100px){.topbar .uname{display:none}}
+.tg-ev[data-evd]{cursor:pointer}
