@@ -43,6 +43,7 @@ function onOpen() {
     .addItem('Cài lịch gửi mail nhắc (mỗi giờ)', 'installTriggers')
     .addItem('Cài sao lưu dữ liệu về Sheet (6 giờ/lần)', 'installBackup')
     .addItem('Sao lưu ngay', 'menuBackupNow')
+    .addItem('Gắn đề cương từ thư mục Drive…', 'menuDcFolder')
     .addItem('Tạo / cập nhật các tab cố định', 'setupSheets')
     .addToUi();
 }
@@ -1320,6 +1321,45 @@ function sendReminders() {
   // nhắc nộp đề tính theo ngày: mỗi ngày đọc bảng ra đề 1 lần
   if (props.getProperty('RADE_DAY') !== today) try { radeDeadlines(cfg, log, sent, teachers); props.setProperty('RADE_DAY', today); } catch (e) { console.error('rade: ' + e.message); }
   try { hopReminders(); } catch (e) { console.error('hop: ' + e.message); }   // dự phòng khi chưa cài lịch 15 phút   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
+}
+
+// ---------------------------------------------------------------- Đề cương chi tiết: gắn hàng loạt từ thư mục Drive
+/** Thư mục chứa PDF đặt tên "<Mã HP>_<tên>.pdf" (vd 2110124_Noi 3_….pdf): ghép theo Mã HP vào CTĐT đã chọn, ghi link vào cột Đề cương. */
+function menuDcFolder() { fullAuth();
+  const ui = SpreadsheetApp.getUi();
+  const a = ui.prompt('Gắn đề cương từ thư mục Drive', 'Dán link thư mục Google Drive chứa các file PDF đề cương.\nTên file phải bắt đầu bằng Mã học phần, ví dụ: 2110124_Noi 3.pdf', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  const fid = (a.getResponseText().match(/folders\/([\w-]{10,})/) || a.getResponseText().trim().match(/^([\w-]{10,})$/) || [])[1];
+  if (!fid) return ui.alert('Link thư mục không đúng. Link phải có dạng https://drive.google.com/drive/folders/…');
+  const ctdt = fsList('ctdt').filter((c) => (c.mon || []).length), ids = ctdt.map((c) => c._id).sort();
+  if (!ids.length) return ui.alert('Chưa có chương trình đào tạo nào trên web.');
+  const b = ui.prompt('Gắn cho chương trình đào tạo nào?', 'Đang có: ' + ids.join(', ') + '\n\nGõ một hoặc nhiều mã, cách nhau dấu phẩy (vd: K16_STA).\nGõ tên ngành (vd: STA) để gắn cho mọi khoá của ngành đó.', ui.ButtonSet.OK_CANCEL);
+  if (b.getSelectedButton() !== ui.Button.OK) return;
+  const want = b.getResponseText().split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  const pick = ctdt.filter((c) => want.some((w) => c._id.toUpperCase() === w || c._id.toUpperCase().split('_').pop() === w));
+  if (!pick.length) return ui.alert('Không có chương trình nào khớp "' + b.getResponseText() + '".');
+  const folder = DriveApp.getFolderById(fid), files = {}, it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(), m = f.getName().match(/^\s*(\d{5,})/); if (m && /pdf/i.test(f.getMimeType())) files[m[1]] = f; }
+  const used = {}, writes = [], lines = [];
+  pick.forEach((c) => {
+    let n = 0; const miss = [];
+    const mon = c.mon.map((m) => { const f = files[String(m.ma || '').replace(/\D/g, '')];
+      if (!f) { miss.push(m.ma ? m.ma + ' ' + m.ten : m.ten); return m; }
+      used[f.getId()] = 1; n++; return Object.assign({}, m, { dc: `https://drive.google.com/file/d/${f.getId()}/view` }); });
+    if (n) writes.push({ path: 'ctdt/' + c._id, data: { mon, by: Session.getEffectiveUser().getEmail(), at: new Date() } });
+    lines.push(`${c._id}: gắn ${n}/${c.mon.length} học phần` + (miss.length ? `\n   chưa có file: ${miss.slice(0, 12).join('; ')}${miss.length > 12 ? ` … (+${miss.length - 12})` : ''}` : ''));
+  });
+  const extra = Object.keys(files).filter((k) => !used[files[k].getId()]);
+  const ok = ui.alert('Xem trước', lines.join('\n') + (extra.length ? `\n\nFile không khớp học phần nào: ${extra.join(', ')}` : '') + '\n\nGhi link vào web? (link cũ của các học phần này sẽ được thay)', ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  if (writes.length) fsCommit(writes);
+  const sh = ui.alert('Chia sẻ cho giảng viên', 'Giảng viên cần quyền XEM thư mục này mới đọc được đề cương trong app.\n\nChia sẻ thư mục (chỉ xem) cho mọi giảng viên trong tab GiaoVien?\n(Chọn No nếu thư mục đã chia sẻ sẵn.)', ui.ButtonSet.YES_NO);
+  let shared = 0;
+  if (sh === ui.Button.YES) {
+    const have = new Set(folder.getViewers().concat(folder.getEditors()).map((u) => u.getEmail().toLowerCase()));
+    readTeachers().map((t) => t.email).filter((e) => e && !have.has(e)).forEach((e) => { try { folder.addViewer(e); shared++; } catch (err) { console.error(e + ': ' + err.message); } });
+  }
+  ui.alert(`Xong. Đã gắn link cho ${writes.length} chương trình.` + (sh === ui.Button.YES ? ` Đã chia sẻ thêm cho ${shared} giảng viên.` : ''));
 }
 
 // ---------------------------------------------------------------- Lịch họp: mail nhắc 2 tiếng trước giờ họp
