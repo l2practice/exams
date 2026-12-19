@@ -1252,6 +1252,6 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .tg-ev>.ev{flex:1;margin:0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08);text-align:left;width:100%}
 .tg-ev>.ev+.ev{flex:0 0 auto;margin-top:2px}
 .tg-body{padding:10px 0 12px}
-.tg-ev .ev b,.tg-ev .ev .ev-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-ev .ev b,.tg-ev .ev .ev-s,.tg-ev .ev .ev-gv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tg-ev+.tg-ev>.ev{box-shadow:0 0 0 1px #fff,0 2px 6px rgba(0,0,0,.12)}
 .tg-ev .ev .vd-tag{display:inline-block}

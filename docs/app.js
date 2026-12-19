@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope, applyHk, setHk } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, trackInput, trackBusy } from "./changes.js";
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
@@ -340,7 +340,7 @@ onAuthStateChanged(auth, async (u) => {
     S.cfg = next; S.render();
   }));
   S.unsub.push(onSnapshot(collection(db, "roster"), (qs) => {         // tên + tổ của mọi GV, để vẽ các hàng của bảng
-    S.roster = qs.docs.map((d) => ({ email: d.id, ...d.data() })).sort((a, b) => (a.order || 0) - (b.order || 0));
+    S.roster = qs.docs.map((d) => ({ email: d.id, ...d.data() })).sort((a, b) => byTen(a.name, b.name));   // xếp theo tên (chữ cuối); xuất Excel vẫn theo thứ tự trong sheet (order)
     S.render();
   }));
   // Quản trị (x) thấy mọi GV; tổ trưởng chỉ thấy GV tổ mình. Luật Firestore cũng ép đúng như vậy.
@@ -352,7 +352,7 @@ onAuthStateChanged(auth, async (u) => {
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký
   S.unsub.push(onSnapshot(collection(db, "dots"), (qs) => {
-    S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => (a.order || 0) - (b.order || 0));
+    S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => byTen(a.name, b.name));   // xếp theo tên (chữ cuối); xuất Excel vẫn theo thứ tự trong sheet (order)
     applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
     const ids = new Set(S.dotsAll.map((d) => d.id));
     for (const id of Object.keys(S.unsubDots)) if (!ids.has(id)) { S.unsubDots[id](); delete S.unsubDots[id]; delete S.slotsBy[id]; delete S.regsBy[id]; }

@@ -1,7 +1,7 @@
 // Đổi giờ giảng: GV tự ghi lại đổi phòng / nghỉ / về sớm / học online / đổi lịch để khoa làm báo cáo (không cần duyệt).
 // Ghi thẳng Firestore (collection "changes"); thư ký khoa (mod) và quản trị xem tất cả và xuất Excel theo mẫu của khoa.
 import { collection, doc, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL, allScope, manageTos } from "./core.js";
+import { db, S, $, esc, toast, ask, todayIso, fmtLong, isFaculty, isManager, TO_LABEL, allScope, manageTos, byTen } from "./core.js";
 import { myTkbOn, thuOf, THU } from "./tkb.js";
 import { icon } from "./icons.js";
 import { exportChangesXlsx } from "./xlsx-export.js";
@@ -104,7 +104,7 @@ function statsCard(all, scope) {
   if (!all.length) return "";
   const by = new Map();
   for (const c of all) { const g = by.get(c.email) || { name: c.name, total: 0 }; g[c.type] = (g[c.type] || 0) + 1; g.total++; by.set(c.email, g); }
-  const keys = Object.keys(TYPES), rows = [...by.values()].sort((a, b) => b.total - a.total || String(a.name).localeCompare(String(b.name), "vi"));
+  const keys = Object.keys(TYPES), rows = [...by.values()].sort((a, b) => b.total - a.total || byTen(a.name, b.name));
   const sum = (k) => rows.reduce((a, g) => a + (g[k] || 0), 0);
   return `<div class="card"><h2>Thống kê đổi giờ giảng · ${esc(scope)}</h2>
     <div class="tbl-wrap"><table class="list"><thead><tr><th>Giảng viên</th>${keys.map((k) => `<th>${esc(TYPES[k].label)}</th>`).join("")}<th>Tổng</th></tr></thead>

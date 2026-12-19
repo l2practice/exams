@@ -2,6 +2,7 @@
 import {
   auth, db, S, $, esc, toast, ask, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, dmyOf, fmtLong, todayIso, isoOf, khoaNam,
   statusOf, isRegOpen, notOpenYet, isManager, roleLabel, slotWho, khoaTxt, nganhTxt, coSoTxt, isOther, STATUS_LABEL, needOf, totalNeed, totalTaken, visibleSlots, findSlot,
+  byTen,
 } from "./core.js";
 import { icon } from "./icons.js";
 import { agendaHtml } from "./agenda.js";
@@ -343,7 +344,7 @@ async function shiftRequest(payload) {
 function shiftDialog(s) {
   const current = S.myYear.find((r) => r.slotId === s.id), preferredTo = Number(current?.to || S.me.to);
   const busy = new Set(Object.values(S.regsBy).flat().filter((r) => r.date === s.date && Number(r.ca) === Number(s.ca) && r.email !== S.me.email).map((r) => r.email));
-  const choices = S.roster.filter((t) => t.email !== S.me.email && !busy.has(t.email)).sort((a, b) => (Number(b.to) === preferredTo) - (Number(a.to) === preferredTo) || String(a.name).localeCompare(String(b.name), "vi"));
+  const choices = S.roster.filter((t) => t.email !== S.me.email && !busy.has(t.email)).sort((a, b) => (Number(b.to) === preferredTo) - (Number(a.to) === preferredTo) || byTen(a.name, b.name));
   const block = cancelBlock(s), canCancel = !block, ci = caInfo(s.ca);
   return new Promise((resolve) => {
     const bg = document.createElement("div"); bg.className = "aw-od-bg";

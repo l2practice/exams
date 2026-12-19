@@ -1,7 +1,7 @@
 // Trang "Quản trị" — chỉ quản trị toàn khoa (role x) thấy. Bố cục theo trang Tổng quan của My Department:
 // lời chào · thẻ module · so sánh 3 tổ · 7 ngày tới · việc cần làm (to-do riêng của quản trị, lưu ở collection "tasks").
 import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf } from "./core.js";
+import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf, byTen } from "./core.js";
 import { tietOf, TIET_CHUAN } from "./mytkb.js";
 import { peopleStats } from "./manage.js";
 import { tkbOn } from "./tkb.js";
@@ -118,7 +118,7 @@ export function teamHomeHtml() {
       ${ss.map((s) => `<div class="ad-ev ${s.taken < s.need ? "warn" : "ok"}">Ca ${s.ca} · ${caInfo(s.ca).start} · ${esc(slotWho(s))}${s.mon ? ` · ${esc(s.mon)}` : ""} <span class="small">${s.taken}/${s.need} GV tổ</span></div>`).join("")}
       ${cs.map((c) => `<div class="ad-ev info">${esc(c.name)} · ${esc(c.hocPhan || "")} ${esc(c.lop || "")} <span class="small">đổi giờ giảng</span></div>`).join("")}</div></div>`;
   }).join("");
-  const rows = ppl.slice().sort((a, b) => a.name.localeCompare(b.name, "vi")).map((p) => { const t = tiet(p.email);
+  const rows = ppl.slice().sort((a, b) => byTen(a.name, b.name)).map((p) => { const t = tiet(p.email);
     return `<tr><td>${esc(p.name)}</td><td><b>${p.total}</b> / ${min}</td><td>${p.short ? `<span class="pill warn">thiếu ${p.short}</span>` : `<span class="pill ok">Đủ</span>`}</td>
       <td><b>${t}</b> / ${chuan}</td><td>${t > chuan ? `<span class="pill ok">+${t - chuan}</span>` : ""}</td></tr>`; }).join("");
   return `${agendaHtml(` · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}`)}

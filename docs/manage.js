@@ -9,6 +9,7 @@ import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
   statusOf, canEditCa, notOpenYet, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
+  byTen,
 } from "./core.js";
 import { tkbInHk } from "./tkb.js";
 
@@ -26,7 +27,7 @@ export function peopleStats(tos = manageTos()) {
     const list = [...(by[t.email] || [])].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
     const prior = Number(t.prior || 0), total = prior + list.length, past = list.filter((r) => r.date < today).length;
     return { email: t.email, name: t.name, to: t.to, prior, list, total, done: prior + past, upcoming: list.length - past, short: Math.max(0, min - total) };
-  }).sort((a, b) => b.short - a.short || a.name.localeCompare(b.name, "vi"));
+  }).sort((a, b) => b.short - a.short || byTen(a.name, b.name));
 }
 
 function detailHtml(p, cols) {
@@ -79,7 +80,7 @@ function dayStatsHtml() {
   const rows = S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => { const list = by[t.email] || [], tiet = tietOf(list);
     return { name: t.name, to: t.to, buoi: list.length, tiet, thua: Math.max(0, tiet - chuan), thieu: Math.max(0, chuan - tiet) }; });
   const gs = S.daySort || { k: "tiet", dir: -1 };
-  rows.sort((a, b) => gs.dir * (gs.k === "name" ? a.name.localeCompare(b.name, "vi") : (a[gs.k] - b[gs.k]) || a.name.localeCompare(b.name, "vi")));
+  rows.sort((a, b) => gs.dir * (gs.k === "name" ? byTen(a.name, b.name) : (a[gs.k] - b[gs.k]) || byTen(a.name, b.name)));
   const th = (k, l, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button class="th-sort" data-daysort="${k}">${l}${gs.k === k ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   const sum = rows.reduce((a, r) => a + r.tiet, 0), nThua = rows.filter((r) => r.thua).length;
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
@@ -96,7 +97,7 @@ export function statsHtml() {
   const nShort = all.filter((p) => p.short > 0).length, nOk = all.length - nShort, sumDone = all.reduce((a, p) => a + p.total, 0);
   const shown = all.filter((p) => S.gvFilter === "all" || (S.gvFilter === "short" ? p.short > 0 : p.short === 0));
   const gs = S.gvSort;                                      // bấm tiêu đề cột để sắp xếp; bấm lại để đảo chiều
-  if (gs) shown.sort((a, b) => gs.dir * (gs.k === "name" ? a.name.localeCompare(b.name, "vi") : (a[gs.k] - b[gs.k]) || a.name.localeCompare(b.name, "vi")));
+  if (gs) shown.sort((a, b) => gs.dir * (gs.k === "name" ? byTen(a.name, b.name) : (a[gs.k] - b[gs.k]) || byTen(a.name, b.name)));
   const th = (k, l, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button class="th-sort" data-gvsort="${k}">${l}${gs?.k === k ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   const cols = allScope() ? 7 : 6;
   const rows = shown.map((p, i) => `

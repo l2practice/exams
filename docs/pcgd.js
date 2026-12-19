@@ -2,7 +2,7 @@
 // Tổ trưởng lập cả năm → gửi dự kiến (có hạn góp ý) → GV đồng ý / có ý kiến ("pcgdFb") → chỉnh, gửi lại → lưu chính thức → xuất Excel in.
 // GV thấy bảng của cả tổ mình (để tự trao đổi đổi môn); các tổ không thấy nhau; quản trị / thư ký khoa thấy cả 3 tổ.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, khoaList, manageTos, setHk, isManager } from "./core.js";
+import { db, S, $, esc, toast, khoaList, manageTos, setHk, isManager, byTen } from "./core.js";
 import { post } from "./manage.js";
 import { openDc, setDcLink, keepDc, dcLogHtml, dcLogLoad, dcLogInput } from "./decuong.js";
 import { icon } from "./icons.js";
@@ -140,7 +140,7 @@ export function pcgdHtml() {
 
 /** Giao môn cho GV tổ khác: chọn người → hiện thẻ của họ để thêm môn (chỉ tính giờ ở tổ gốc của họ). */
 function otherPick(d) {
-  const opts = S.roster.filter((r) => Number(r.to) && Number(r.to) !== Number(d.to)).sort((a, b) => Number(a.to) - Number(b.to) || String(a.name).localeCompare(String(b.name), "vi"));
+  const opts = S.roster.filter((r) => Number(r.to) && Number(r.to) !== Number(d.to)).sort((a, b) => Number(a.to) - Number(b.to) || byTen(a.name, b.name));
   return `<section class="card pc-pad"><b>Giao môn cho GV tổ khác</b> <span class="small muted">(giờ dạy được cộng vào bảng của tổ gốc GV đó)</span>
     <div class="row" style="margin-top:8px"><select class="field" id="pcOther"><option value="">— Chọn giảng viên —</option>${opts.map((r) => `<option value="${esc(r.email)}">${esc(r.name)} (tổ ${esc(TO_CHIP[r.to] || r.to)})</option>`).join("")}</select></div></section>`;
 }

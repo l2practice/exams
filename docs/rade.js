@@ -2,7 +2,7 @@
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask } from "./core.js";
+import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask, byTen } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
@@ -232,7 +232,7 @@ function allHtml(hkSel) {
   const unpubBox = unpub.length ? `<div class="warnbox rd-notyet"><b>${esc(unpub.map((t) => TO_CHIP[t]).join(", "))}: chưa phân công ra đề & chấm thi ${esc(HK[hk])}.</b> Khoa sẽ thông báo khi có.</div>` : "";
   const body = unpubBox + (groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("") : unpub.length ? ""
     : `<div class="card"><p class="muted">Chưa có phân công nào cho ${esc(HK[hk])} trong các tổ / khoá đang chọn.${mgr ? " Môn tự hiện khi có <b>Thời khoá biểu</b> của học kỳ này, hoặc dùng <b>Phân công nhanh</b> ở trên." : ""}</p></div>`);
-  return filters + (mgr && oneOpen ? oneHtml() : "") + (mgr && addOpen ? addHtml() : "") + head + body + `<datalist id="rdGvList">${[...S.roster].sort((a, b) => String(a.name).localeCompare(String(b.name), "vi")).map((g) => `<option value="${esc(g.name)}">${esc(TO_CHIP[g.to] || "")}</option>`).join("")}</datalist>
+  return filters + (mgr && oneOpen ? oneHtml() : "") + (mgr && addOpen ? addHtml() : "") + head + body + `<datalist id="rdGvList">${[...S.roster].sort((a, b) => byTen(a.name, b.name)).map((g) => `<option value="${esc(g.name)}">${esc(TO_CHIP[g.to] || "")}</option>`).join("")}</datalist>
     <datalist id="rdNoteList">${notes().map((n) => `<option value="${esc(n)}">`).join("")}</datalist>`;
 }
 

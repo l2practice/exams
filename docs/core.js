@@ -98,6 +98,9 @@ export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Numbe
 export const slotId = (dot, iso, ca, khoa, nganh) => `${dot}-${iso.replace(/-/g, "")}-c${ca}-k${khoa}-${nganh}`;
 export const visibleSlots = (dotId) => (S.slotsBy[dotId] || []).filter((s) => totalNeed(s) > 0);
 export const findSlot = (id) => Object.values(S.slotsBy).flat().find((s) => s.id === id);
+/** Xếp tên người Việt theo TÊN (chữ cuối), rồi tên đệm, rồi họ: "Lê Thu Hà" trước "Trần Văn Bình". */
+export const tenKey = (n) => String(n || "").trim().split(/\s+/).reverse().join(" ");
+export const byTen = (a, b) => tenKey(a).localeCompare(tenKey(b), "vi");
 export const caInfo = (ca) => S.cfg?.caTimes?.[ca] || DEFAULT_CA[ca] || { start: "", arrive: "" };
 export const khoaNam = (k) => (S.cfg?.khoaNam1 ? S.cfg.khoaNam1 - k + 1 : null);
 export const khoaList = () => (S.cfg?.khoaHopLe?.length ? S.cfg.khoaHopLe : [13, 14, 15, 16]);
