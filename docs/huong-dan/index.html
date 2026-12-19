@@ -116,6 +116,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   section.ch{break-inside:auto;box-shadow:none}
   figure{break-inside:avoid}
 }
+.fig2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}@media(max-width:700px){.fig2{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -235,7 +236,21 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>Chỉ tiêu coi thi</td><td>Số ca đã nhận / định mức cả năm. Thanh màu: <b>đã coi thi</b> (đậm), <b>sắp tới</b> (nhạt), <b>còn thiếu</b> (xám). <b>Xem thống kê ›</b> mở trang Thống kê.</td></tr>
     <tr><td>Lịch sắp tới</td><td>Các buổi dạy và ca thi trong 3 tuần tới, nhãn <b>Giảng dạy</b> / <b>Coi thi</b> / <b>Vấn đáp</b>. <b>Xem tất cả ›</b>.</td></tr>
     <tr><td>Đợt thi đang nhận đăng ký</td><td>Tên đợt và hạn chót đăng ký. <b>→ Xem ca còn chỗ</b> mở trang đăng ký.</td></tr>
+    <tr><td>Thống kê năm học</td><td>Cuối trang, dưới Lịch sắp tới. Xem bảng ngay dưới đây.</td></tr>
   </table></div>
+  <h3>Thống kê năm học</h3>
+  <figure><img src="img/03b-thongke-nam.jpg" alt="Khung Thống kê năm học, hai dòng đang mở" loading="lazy"><figcaption>Hình 4.2 · Thống kê năm học: bấm một dòng để xem chi tiết</figcaption></figure>
+  <p>Mỗi dòng có 3 cột số: <b>HK I</b>, <b>HK II</b> và <b>Cả năm</b>. Bấm vào dòng nào thì danh sách chi tiết hiện ra ngay bên dưới, chia theo học kỳ; bấm lại để thu gọn.</p>
+  <div class="tbl"><table>
+    <tr><th>Dòng</th><th>Đếm gì · bấm vào thấy gì</th></tr>
+    <tr><td>Ca coi thi viết</td><td>Số ca coi thi bài thi trên giấy. Chi tiết: thứ, ngày, ca, giờ bắt đầu, môn, khoá – ngành, đợt thi, <b>đã coi thi</b> hay <b>sắp tới</b>.</td></tr>
+    <tr><td>Ca coi thi vấn đáp</td><td>Số ca vấn đáp tổ trưởng phân công. Chi tiết như trên, có nhãn <b>Vấn đáp</b>.</td></tr>
+    <tr><td>Tổng số lần đi coi thi</td><td>Viết + vấn đáp.</td></tr>
+    <tr><td>Môn ra đề</td><td>Số môn mình ra đề. Chi tiết: tên môn, tổ, khoá, lớp, ngày thi, hạn nộp đề, đã nộp hay chưa.</td></tr>
+    <tr><td>Giám khảo 1 / Giám khảo 2 – bài thi giấy</td><td>Số môn chấm bài thi trên giấy, tách GK1 và GK2.</td></tr>
+    <tr><td>Giám khảo 1 / Giám khảo 2 – vấn đáp</td><td>Số môn chấm vấn đáp, tách GK1 và GK2.</td></tr>
+  </table></div>
+  <div class="note"><b>Lưu ý</b>Ra đề và giám khảo chỉ được tính khi Khoa đã <b>công bố</b> phân công của học kỳ đó. Học kỳ chưa công bố thì cột đó là 0. Các ca đã coi thi trước khi dùng app không có trong bảng (vì không rõ học kỳ); khung ghi chú số ca này.</div>
 </section>
 
 <!-- 5 -->
@@ -415,7 +430,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>Ghi chú</td><td><b>○ Chưa nộp đề</b> (vàng) hoặc <b>✓ Đã nộp đề</b> (xanh). Số điện thoại người ra đề chỉ hiện khi đã nộp.</td></tr>
     <tr><td>Dòng xám</td><td>Môn do khoa khác dạy, ghi “Khoa khác chịu trách nhiệm”.</td></tr>
   </table></div>
-  <div class="note"><b>Nhận thư</b>Khi tổ trưởng phân công, thầy cô nhận email báo. Nếu chưa nộp đề, tổ trưởng có thể gửi email nhắc.</div>
+  <div class="note"><b>Nhận thư</b>Khi Khoa công bố phân công, thầy cô có thể nhận email báo (Khoa chọn công bố có gửi mail hoặc không). Nếu chưa nộp đề, tổ trưởng có thể gửi email nhắc.</div>
 </section>
 
 <!-- 13 -->
@@ -428,9 +443,18 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>15/12</td><td>Các ca thi và buổi dạy ngày 15/12.</td></tr>
     <tr><td>ca 3 16/12</td><td>Ca 3 ngày 16/12, kèm tên người coi thi.</td></tr>
     <tr><td>Nói 3</td><td>Ca thi, lịch dạy, người ra đề – giám khảo môn Nói 3.</td></tr>
-    <tr><td>Tên GV (vd “Bình”)</td><td>Lịch coi thi, lịch dạy, ra đề của người đó.</td></tr>
+    <tr><td>Tên GV (vd “Bình”)</td><td>Toàn bộ thông tin của người đó: phân công giảng dạy, ra đề &amp; chấm thi, lịch coi thi, lịch dạy (xem Hình 13.2, 13.3).</td></tr>
     <tr><td>thứ 3 D104</td><td>Buổi dạy thứ Ba ở phòng D104.</td></tr>
   </table></div>
+  <h3>Tìm theo tên giảng viên</h3>
+  <div class="fig2"><figure><img src="img/18b-tracuu-gv.jpg" alt="Tra cứu theo tên GV: ra đề và chấm thi" loading="lazy"><figcaption>Hình 13.2 · Ra đề &amp; chấm thi của một GV</figcaption></figure>
+  <figure><img src="img/18c-tracuu-gv-coithi.jpg" alt="Tra cứu theo tên GV: lịch coi thi và lịch dạy" loading="lazy"><figcaption>Hình 13.3 · Lịch coi thi và lịch dạy của GV đó</figcaption></figure></div>
+  <ul>
+    <li>Đầu kết quả là tên, tổ và số điện thoại. Nhiều người trùng tên thì chọn một người ở hàng nút.</li>
+    <li><b>Ra đề &amp; chấm thi</b>: mỗi môn ghi tổ và khoá (vd “NNA K14”), vai trò của người đó (tô vàng), rồi 3 dòng <b>Ra đề</b> · <b>GK1</b> · <b>GK2</b>. Tên người đang tìm được tô vàng.</li>
+    <li><b>Lịch coi thi của …</b>: mỗi ca có dòng <b>Coi thi:</b> liệt kê người coi cùng ca, người đang tìm đứng đầu và tô vàng.</li>
+    <li><b>Lịch dạy của …</b>: thời khoá biểu hằng tuần của người đó.</li>
+  </ul>
   <p>Nút lọc <b>Tất cả</b> · <b>Lịch coi thi</b> · <b>Lịch dạy</b> · <b>Ra đề &amp; chấm thi</b> thu hẹp kết quả. Bấm ✕ trong ô để xoá. Gõ không dấu cũng được.</p>
 </section>
 
