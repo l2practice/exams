@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, isRegOpen, notOpenYet, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -25,6 +25,18 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } },
   del: (k) => { try { localStorage.removeItem(k); } catch { /* bỏ qua */ } },
 };
+// ---- Đếm ước tính số lượt đọc Firestore theo từng bộ sưu tập (gõ gacthiReads() trong Console để xem)
+const READS = {};
+const onSnapshot = (q, next, err) => fsSnap(q, (qs) => {
+  try {
+    if (!qs.metadata.fromCache) {
+      const k = q.id || q._query?.path?.lastSegment?.() || q.path || "?";
+      READS[k] = (READS[k] || 0) + (qs.docChanges ? qs.docChanges().length : 1);
+    }
+  } catch { /* bỏ qua */ }
+  next(qs);
+}, err);
+window.gacthiReads = () => { const t = Object.entries(READS).sort((a, b) => b[1] - a[1]); console.table(Object.fromEntries(t)); return t.reduce((n, [, v]) => n + v, 0); };
 // ---- Phiên làm việc tối đa 90 phút kể từ lúc đăng nhập: hết giờ thì xoá bộ nhớ đệm và bắt đăng nhập lại
 const SESSION_MS = 90 * 60 * 1000, LOGIN_AT = "gacthi.loginAt", KEEP = new Set([EMAIL_KEY, "gacthi.geminiKey"]);
 const loginAge = () => Date.now() - Number(store.get(LOGIN_AT) || 0);
@@ -272,6 +284,10 @@ function render() {
     refreshAddList();
     return;
   }
+  if (S.route === "mg:news" && !S.newsOn) {        // Hoạt động: chỉ tải khi mở trang này lần đầu (đỡ 300 lượt đọc mỗi lần đăng nhập)
+    S.newsOn = true;
+    S.unsub.push(onSnapshot(query(collection(db, "news"), orderBy("at", "desc"), limit(300)), (qs) => { S.news = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  }
   const scroll = [...page.querySelectorAll(".tbl-wrap")].map((w) => [w.scrollLeft, w.scrollTop]);
   page.innerHTML = { "me:overview": overviewHtml, "me:mine": () => mineHtml("upcoming"), "me:history": () => mineHtml("past"), "me:register": registerHtml, "mg:stats": statsHtml, "mg:news": newsHtml, "me:changes": changesHtml, "mg:tkb": tkbHtml, "ad:home": adminHtml, "mg:rade": radeHtml, "me:rade": radeMineHtml, "mg:pcgd": pcgdHtml, "me:pcgd": pcgdHtml, "me:ctdt": ctdtPageHtml, "me:tkb": myTkbHtml, "mg:team": teamTkbHtml, "mg:home": teamHomeHtml, "mg:changes": trackHtml }[S.route]();
   page.querySelectorAll(".tbl-wrap").forEach((w, i) => { if (scroll[i] && w.id !== "pvwrap") { w.scrollLeft = scroll[i][0]; w.scrollTop = scroll[i][1]; } });
@@ -316,7 +332,7 @@ $("pwForm").onsubmit = async (e) => {
 onAuthStateChanged(auth, async (u) => {
   S.unsub.forEach((f) => f()); S.unsub = [];
   Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {};
-  Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null });
+  Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
   show("loading");
@@ -353,7 +369,6 @@ onAuthStateChanged(auth, async (u) => {
   S.teachersLoaded = !isManager();
   if (isManager()) {
     const q = isFaculty() ? collection(db, "teachers") : query(collection(db, "teachers"), where("to", "==", S.me.leadTo));
-    S.unsub.push(onSnapshot(query(collection(db, "news"), orderBy("at", "desc"), limit(300)), (qs) => { S.news = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
     S.unsub.push(onSnapshot(q, (qs) => { S.teachersAll = qs.docs.map((d) => ({ email: d.id, ...d.data() })); S.teachersLoaded = true; S.render(); }));
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký

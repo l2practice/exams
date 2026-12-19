@@ -167,6 +167,7 @@ function visitsHtml() {
 
 export function newsHtml() {
   const tos = manageTos(), today = todayIso();
+  if (!S.news) return visitsHtml() + `<div class="card center muted">Đang tải hoạt động…</div>`;
   const items = (S.news || []).filter((n) => n.namHoc === S.cfg.namHoc && (allScope() || tos.includes(n.bucket) || tos.includes(n.homeTo)));
   if (!items.length) return visitsHtml() + `<div class="card center muted">Chưa có hoạt động nào. Khi giảng viên đăng ký, huỷ hoặc đổi ca, thông tin sẽ hiện ở đây.</div>`;
   const verb = { register: ["ok", "đã đăng ký"], cancel: ["bad", "đã huỷ"], exchange: ["warn", "đã đổi ca cho"] };
