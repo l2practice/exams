@@ -508,14 +508,15 @@ function ctTable(page = false) {
   const shown = rs.filter((m) => ctMatch(m, q));
   const th = ([k, l, c]) => `<th class="${c || ""}"><button class="pc-sort ${ctSort === k ? "on" : ""}" data-pcctsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${ctSort === k ? (ctDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   const v = (x) => (num(x) ? fmt(num(x)) : "");
-  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${page && (m.dc || isManager()) ? `<span class="dc-cell">${m.dc ? `<button class="mini dc-btn" data-dcopen="${m.key}|${m.i}">📄 Đề cương</button>` : ""}${isManager() ? `<button class="mini dc-set" data-dcset="${m.key}|${m.i}" title="${m.dc ? "Sửa / gỡ link đề cương" : "Gắn link đề cương (Google Drive)"}">${m.dc ? "Sửa link" : "+ Link đề cương"}</button>` : ""}</span>` : ""}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td><td class="small">${esc(m.khoi || "")}</td>
+  const dcCol = page && (isManager() || rs.some((m) => m.dc));   // cột Đề cương ngay sau Tên học phần
+  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td>${dcCol ? `<td class="dc-td">${m.dc || isManager() ? `<span class="dc-cell">${m.dc ? `<button class="mini dc-btn" data-dcopen="${m.key}|${m.i}">📄 Đề cương</button>` : ""}${isManager() ? `<button class="mini dc-set" data-dcset="${m.key}|${m.i}" title="${m.dc ? "Sửa / gỡ link đề cương" : "Gắn link đề cương (Google Drive)"}">${m.dc ? "Sửa link" : "+ Link đề cương"}</button>` : ""}</span>` : ""}</td>` : ""}<td class="small">${esc(m.khoi || "")}</td>
     <td class="c">${v(m.tc)}</td><td class="c">${v(m.lt)}</td><td class="c">${v(m.th)}</td><td class="c">${v(m.bt)}</td><td class="c"><b>${v(m.tiet)}</b></td><td class="c">${m.hk || ""}</td><td class="c small">${esc(m.loai || "")}</td><td class="c small">${esc(m.dv || "")}</td></tr>`;
   return `<div class="pc-ct-view"><div class="pc-ct-f">
       <input class="field" type="search" id="pcCtQ" value="${esc(ctQ)}" placeholder="Tìm học phần, mã, khối, đơn vị…" aria-label="Tìm trong CTĐT">
       ${page ? "" : `<select class="field" id="pcCtF" aria-label="Lọc khoá – ngành"><option value="">Tất cả khoá – ngành</option>${keys.map((k) => `<option value="${k}" ${k === ctF ? "selected" : ""}>${k.replace("_", " ")}</option>`).join("")}</select>`}
       ${khois.length ? `<select class="field" id="pcCtKh" aria-label="Lọc khối kiến thức"><option value="">Tất cả khối</option>${khois.map((k) => `<option ${k === ctKh ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>` : ""}
       <span class="small muted" id="pcCtN">${shown.length} học phần · ${fmt(shown.reduce((a, m) => a + num(m.tc), 0))} tín chỉ</span></div>
-    <div class="tbl-wrap pc-ct-tbl"><table class="list"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>${rs.map(row).join("")}</tbody></table></div></div>`;
+    <div class="tbl-wrap pc-ct-tbl"><table class="list"><thead><tr>${cols.map((c) => th(c) + (dcCol && c[0] === "ten" ? `<th class="dc-th">Đề cương</th>` : "")).join("")}</tr></thead><tbody>${rs.map(row).join("")}</tbody></table></div></div>`;
 }
 /** Trang "Chương trình đào tạo" (vùng Cá nhân, ai cũng xem): chọn khoá – ngành, xem bảng học phần. */
 export function ctdtPageHtml() {
@@ -525,7 +526,7 @@ export function ctdtPageHtml() {
   const c = (S.ctdt || []).find((x) => x.id === ctF) || {};
   const pick = `<div class="pc-ct-pick" role="tablist">${ids.map((k) => `<button role="tab" class="${k === ctF ? "on" : ""}" data-pcctpick="${k}">${esc(k.replace("_", " "))}<span class="small muted"> · ${(S.ctdt.find((x) => x.id === k).mon || []).length} HP</span></button>`).join("")}</div>`;
   return `<div id="pcPage"><section class="card rd-add"><h3 style="margin:0 0 4px">Chương trình đào tạo ${esc(ctF.replace("_", " "))}${c.phienBan ? ` <span class="small muted">· phiên bản ${esc(c.phienBan)}</span>` : ""}</h3>
-    <p class="small muted" style="margin:0 0 10px">Chọn khoá – ngành để xem. Gõ vào ô tìm để lọc, bấm tên cột để sắp xếp. Bấm <b>📄 Đề cương</b> cạnh tên học phần để đọc đề cương chi tiết; mỗi lần mở, hệ thống ghi lại người xem, thời điểm và thời gian xem.</p>${pick}${ctTable(true)}</section>${dcLogHtml()}</div>`;
+    <p class="small muted" style="margin:0 0 10px">Chọn khoá – ngành để xem. Gõ vào ô tìm để lọc, bấm tên cột để sắp xếp. Bấm <b>📄 Đề cương</b> ở cột Đề cương để đọc đề cương chi tiết; mỗi lần mở, hệ thống ghi lại người xem, thời điểm và thời gian xem.</p>${pick}${ctTable(true)}</section>${dcLogHtml()}</div>`;
 }
 const ctView = () => `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>${ctTable() || `<p class="muted">Khoa chưa nhập chương trình đào tạo.</p>`}</section>`;
 /** Gõ ô tìm: ẩn / hiện dòng ngay, không vẽ lại trang (giữ con trỏ trong ô). */

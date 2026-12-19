@@ -1199,7 +1199,8 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .dc-ov iframe{flex:1;width:100%;border:0}
 .dc-x{top:6px}
 .nowrap{white-space:nowrap}
-.dc-cell{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}
+.dc-cell{display:inline-flex;gap:6px;vertical-align:middle}
+.dc-td,.dc-th{text-align:left;white-space:nowrap}
 .dc-btn{background:#e6f3f1;border-color:#b9dcd6;color:#0f5f58;font-weight:600}
 .dc-set{color:#5b6b68}
 .reg-who summary{cursor:pointer;white-space:nowrap;list-style:none;display:inline-block;padding:6px 12px;border:1px solid #b9dcd6;border-radius:999px;background:#e6f3f1;color:#0f5f58;font-weight:600}
