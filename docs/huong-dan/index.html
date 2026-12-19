@@ -268,6 +268,14 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>Bấm tiêu đề cột</td><td>Sắp xếp theo cột đó (Mã HP, Tên, Khối, TC, LT, TH, Tổng tiết, HK…). Bấm lần nữa để đảo chiều.</td></tr>
     <tr><td>Dòng đếm</td><td>“N học phần · X tín chỉ” của các dòng đang hiện.</td></tr>
   </table></div>
+  <h3>Nhập / sửa chương trình đào tạo (tổ trưởng, quản trị)</h3>
+  <p>Vào <b>Phân công giảng dạy</b> › nút <span class="btn">Chương trình đào tạo</span> › mở <b>Nhập / cập nhật CTĐT</b>. Có hai cách:</p>
+  <ol class="steps">
+    <li><b>Nhập cả file Excel CTĐT:</b> chọn file .xlsx có các cột Áp dụng cho khoá (K14, K15), Ngành (STA / NNA), Mã học phần, Tên học phần, Số tín chỉ, Tiết LT, TH, BT, Học kỳ. Xem bảng tóm tắt rồi bấm <b>Lưu</b>.</li>
+    <li><b>Dán tay cho một khoá – ngành:</b> chọn khoá – ngành (ví dụ K13 STA). Trong Excel, quét các cột theo thứ tự <b>Mã HP · Tên học phần · Số TC · Tiết LT · Tiết TH · Tiết BT · Học kỳ</b>, copy rồi dán vào ô. Bấm <b>Đọc thử</b>, kiểm tra số học phần đọc được, rồi bấm <b>Lưu</b>.</li>
+  </ol>
+  <div class="tip">Cột STT ở đầu được tự bỏ. Không có mã thì dòng bắt đầu bằng tên học phần. Gõ tay thì ngăn các cột bằng dấu <b>|</b>, ví dụ <code>2101021 | Nghe 3 | 2 | 30 | 0 | 0 | 3</code>.</div>
+  <div class="note"><b>Lưu ý</b>Lưu là <b>thay cả danh sách</b> của khoá – ngành đó, nên cần dán đủ mọi học phần. Link đề cương đã gắn vẫn được giữ nếu trùng mã hoặc tên học phần. Sửa mã học phần xong thì quản trị chạy lại menu gắn đề cương cho khoá đó.</div>
   <h3>Đọc đề cương chi tiết</h3>
   <ol class="steps">
     <li>Bấm nút chọn chương trình (ví dụ <b>K16 STA</b>).</li>
@@ -281,9 +289,9 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <li>Mở Sheet quản lý › menu <b>Coi thi › Gắn đề cương từ thư mục Drive…</b>, dán link thư mục.</li>
     <li>Gõ chương trình cần gắn: <code>K16_STA</code> (một khoá – ngành), <code>K15_NNA, K16_NNA</code> (nhiều), hoặc <code>NNA</code> (mọi khoá của ngành).</li>
     <li>Xem bảng xem trước: số học phần gắn được, học phần chưa có file, file không khớp học phần nào. Bấm <b>Yes</b> để ghi lên web.</li>
-    <li>Chọn <b>Yes</b> ở câu hỏi chia sẻ để mọi giảng viên trong tab GiaoVien được quyền <b>xem</b> thư mục (không ai ngoài Khoa xem được).</li>
+    <li>Chọn <b>Yes</b> ở câu hỏi chia sẻ để mọi giảng viên trong tab GiaoVien được quyền <b>xem</b> thư mục (không ai ngoài Khoa xem được). Google <b>không gửi email</b> báo việc chia sẻ, nên Khoa nên báo giảng viên qua nhóm chung.</li>
   </ol>
-  <div class="tip">Cần thay một đề cương: thay file trong thư mục (giữ tên bắt đầu bằng Mã học phần) rồi chạy lại menu. Sai Mã học phần trong chương trình đào tạo thì sửa trong file Excel CTĐT và nhập lại (Phân công giảng dạy › Chương trình đào tạo › Nhập / cập nhật CTĐT), sau đó chạy lại menu.</div>
+  <div class="tip">Cần thay một đề cương: thay file trong thư mục (giữ tên bắt đầu bằng Mã học phần) rồi chạy lại menu. Sai Mã học phần trong chương trình đào tạo thì sửa rồi nhập hoặc dán lại (xem mục Nhập / sửa chương trình đào tạo ở trên), sau đó chạy lại menu.</div>
   <div class="tip"><b>Nhật ký xem đề cương</b> (ai mở đề cương nào, lúc nào, xem bao lâu) chỉ <b>quản trị</b> thấy, ở cuối trang Chương trình đào tạo. Tổ trưởng và giảng viên không thấy.</div>
 </section>
 
