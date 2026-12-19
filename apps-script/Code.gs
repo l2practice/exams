@@ -1338,7 +1338,11 @@ function menuDcFolder() { fullAuth();
   const want = b.getResponseText().split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
   const pick = ctdt.filter((c) => want.some((w) => c._id.toUpperCase() === w || c._id.toUpperCase().split('_').pop() === w));
   if (!pick.length) return ui.alert('Không có chương trình nào khớp "' + b.getResponseText() + '".');
-  const folder = DriveApp.getFolderById(fid), files = {}, it = folder.getFiles();
+  let folder, it; const files = {};
+  try { folder = DriveApp.getFolderById(fid); it = folder.getFiles(); }
+  catch (e) { return ui.alert('Chưa đọc được thư mục Drive', /enabling APIs|has not been used|disabled/i.test(e.message)
+    ? 'Dự án Google Cloud của script chưa bật Google Drive API.\n\nMở Apps Script → Cài đặt dự án (bánh răng) để xem số dự án GCP, rồi vào\nconsole.cloud.google.com/apis/library/drive.googleapis.com?project=<số dự án>\nbằng tài khoản quản lý dự án đó, bấm BẬT (Enable). Đợi 1–2 phút rồi chạy lại menu này.\n\nChi tiết: ' + e.message
+    : 'Kiểm tra link thư mục và quyền truy cập của tài khoản đang chạy script.\n\nChi tiết: ' + e.message, ui.ButtonSet.OK); }
   while (it.hasNext()) { const f = it.next(), m = f.getName().match(/^\s*(\d{5,})/); if (m && /pdf/i.test(f.getMimeType())) files[m[1]] = f; }
   const used = {}, writes = [], lines = [];
   pick.forEach((c) => {
