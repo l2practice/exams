@@ -552,9 +552,9 @@ function ctHtml() {
       <input type="file" id="pcCtFile" accept=".xlsx">${ctX ? ctXHtml() : ""}</div>
     <p class="small" style="margin-top:14px"><b>Hoặc dán tay cho một khoá – ngành:</b></p>
     <div class="pc-row"><label>Khoá – ngành <select class="field" id="pcCtKey">${keys.map((k) => `<option value="${k}" ${k === ctKey ? "selected" : ""}>${k.replace("_", " ")} (${ctOf(k).length} HP)</option>`).join("")}</select></label></div>
-    ${cur.length ? `<details><summary class="small">Đang có ${cur.length} học phần</summary><div class="small">${cur.map((x) => `${esc(x.ten)} (${x.lt || 0}/${x.th || 0}/${x.bt || 0}${x.hk ? `, HK${x.hk}` : ""})`).join(" · ")}</div></details>` : ""}
-    <p class="small">Mỗi dòng: <b>Tên học phần | Số TC | Tiết LT | Tiết TH | Tiết BT | Học kỳ trong CTĐT</b> (dán từ Excel thì để nguyên cột). Lưu là <b>thay cả danh sách</b> của ${esc(ctKey.replace("_", " "))}.</p>
-    <textarea class="field" id="pcCtText" rows="6" placeholder="Nghe 3 | 2 | 30 | 0 | 0 | 3&#10;Nói 4 | 2 | 15 | 30 | 0 | 4">${esc(ctText)}</textarea>
+    ${cur.length ? `<details><summary class="small">Đang có ${cur.length} học phần</summary><div class="small">${cur.map((x) => `${x.ma ? esc(x.ma) + " " : ""}${esc(x.ten)} (${x.lt || 0}/${x.th || 0}/${x.bt || 0}${x.hk ? `, HK${x.hk}` : ""})`).join(" · ")}</div></details>` : ""}
+    <p class="small">Mỗi dòng: <b>Mã HP | Tên học phần | Số TC | Tiết LT | Tiết TH | Tiết BT | Học kỳ trong CTĐT</b> (dán từ Excel thì để nguyên cột; cột STT ở đầu tự bỏ; không có mã thì bắt đầu bằng tên). Lưu là <b>thay cả danh sách</b> của ${esc(ctKey.replace("_", " "))}.</p>
+    <textarea class="field" id="pcCtText" rows="6" placeholder="2101021 | Nghe 3 | 2 | 30 | 0 | 0 | 3&#10;2101022 | Nói 4 | 2 | 15 | 30 | 0 | 4">${esc(ctText)}</textarea>
     <div class="row"><button class="primary" id="pcCtParse">Đọc thử</button></div>
     ${ctPrev ? `<p class="small">${ctPrev.ok.length} học phần đọc được${ctPrev.bad.length ? `, <b class="bad-t">${ctPrev.bad.length} dòng lỗi</b>: ${ctPrev.bad.map(esc).join("; ")}` : ""}.</p>${ctPrev.ok.length ? `<button class="primary" id="pcCtSave">Lưu ${ctPrev.ok.length} học phần cho ${esc(ctKey.replace("_", " "))}</button>` : ""}` : ""}</details></section>`;
 }
@@ -598,9 +598,12 @@ function parseCt(text) {
   text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
     const c = (l.includes("|") ? l.split("|") : l.split("\t")).map((x) => x.trim());
     if (!c[0] || /^ten hoc phan|^stt$/.test(norm(c[0]))) return;
+    if (/^\d{1,3}$/.test(c[0]) && c.length > 6) c.shift();   // bỏ cột STT
+    const ma = /^[A-Za-z]{0,5}\d{3,}[A-Za-z0-9.]*$/.test(c[0]) ? c.shift() : "";   // cột Mã HP (tuỳ chọn)
     const [ten, tc, lt, th, bt, hkc] = c;
+    if (!ten) { bad.push(l.slice(0, 40)); return; }
     if (![tc, lt, th, bt].every((x) => x === undefined || x === "" || !isNaN(num(x)))) { bad.push(l.slice(0, 40)); return; }
-    ok.push({ ten: ten.replace(/\s+/g, " "), tc: num(tc), lt: num(lt), th: num(th), bt: num(bt), hk: num(String(hkc || "").replace(/\D/g, "")) });
+    ok.push({ ma, ten: ten.replace(/\s+/g, " "), tc: num(tc), lt: num(lt), th: num(th), bt: num(bt), hk: num(String(hkc || "").replace(/\D/g, "")) });
   });
   return { ok, bad };
 }
