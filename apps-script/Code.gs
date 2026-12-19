@@ -387,18 +387,20 @@ function syncUp(opts) {
 
   const before = teachers.length ? fsList('teachers') : [];              // để nhận ra GV vừa đổi email (cùng họ tên)
   const writes = [];
-  const far = new Date(Date.now() + 365 * 86400000);
+  const far = new Date(Date.now() + 365 * 86400000), rosterAll = [];
   dots.forEach((d) => writes.push({ path: 'dots/' + d.ma,
     data: { name: d.ten, hocKy: d.hocKy, status: d.status, open: d.status === 'MO', deadline: d.hanChot || far, namHoc: d.namHoc, order: d.order } }));
   teachers.forEach((t, i) => {
     writes.push({ path: 'teachers/' + t.email, data: { name: t.name, to: t.to, prior: t.prior, admin: t.admin, mod: t.mod, leadTo: t.leadTo, phone: t.phone } });
     // Danh sách công khai cho GV (để vẽ các hàng của bảng): chỉ tên, tổ, thứ tự; số ca cũ (prior) giữ riêng trong teachers
     // SĐT công khai trong khoa: hiện ở cột Ghi chú của bảng phân công ra đề & chấm thi
-    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1, phone: t.phone || '' } });   // người không thuộc tổ (thư ký) không coi thi: không hiện trong bảng
+    if (t.to) writes.push({ path: 'roster/' + t.email, data: { name: t.name, to: t.to, order: i + 1, phone: t.phone || '' } });
+    if (t.to) rosterAll.push({ email: t.email, name: t.name, to: t.to, order: i + 1, phone: t.phone || '' });   // người không thuộc tổ (thư ký) không coi thi: không hiện trong bảng
   });
   const caTimes = {}; [1, 2, 3, 4].forEach((c) => (caTimes[c] = cfg.ca[c]));
   writes.push({ path: 'config/main', data: { namHoc: cfg.namHoc, minCa: cfg.toiThieu, khoaNam1: Number(cfg.khoaNam1 || 0),
-    khoaHopLe: cfg.khoaHopLe.split(',').map((x) => Number(x.trim())).filter(Boolean), caTimes } });
+    khoaHopLe: cfg.khoaHopLe.split(',').map((x) => Number(x.trim())).filter(Boolean), caTimes,
+    roster: rosterAll } });   // cả danh sách GV trong 1 tài liệu: web đọc 1 lượt thay vì mỗi GV 1 lượt (tài liệu roster/* vẫn giữ để dự phòng)
   // Chỉ ghi tài liệu có thay đổi so với lần đồng bộ trước (dấu lưu ở Script Properties). Mỗi 7 ngày, hoặc khi bấm menu
   // "Đồng bộ lên Firebase", ghi lại toàn bộ một lần để đối soát nếu dữ liệu bị sửa ngoài Sheet.
   const props0 = PropertiesService.getScriptProperties();
@@ -1381,7 +1383,8 @@ function sendReminders_() {
   const props = PropertiesService.getScriptProperties(), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   // nhắc nộp đề tính theo ngày: mỗi ngày đọc bảng ra đề 1 lần
   if (props.getProperty('RADE_DAY') !== today) try { radeDeadlines(cfg, log, sent, teachers); props.setProperty('RADE_DAY', today); } catch (e) { console.error('rade: ' + e.message); }
-  try { hopReminders(); } catch (e) { console.error('hop: ' + e.message); }   // dự phòng khi chưa cài lịch 15 phút   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
+  // Dự phòng khi chưa cài lịch 15 phút; đã có lịch riêng thì thôi (tránh đọc lịch họp hai lần)
+  if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'hopReminders')) try { hopReminders(); } catch (e) { console.error('hop: ' + e.message); }   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
 }
 
 // ---------------------------------------------------------------- Đề cương chi tiết: gắn hàng loạt từ thư mục Drive

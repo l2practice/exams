@@ -284,6 +284,7 @@ function render() {
     refreshAddList();
     return;
   }
+  if (["me:ctdt", "me:pcgd", "mg:pcgd", "me:rade", "mg:rade"].includes(S.route)) S.loadCtdt?.();
   if ((S.route === "me:rade" || S.route === "mg:rade") && !S.radeAllOn) { S.loadAllRade(); S.loadAllSlots(); }   // bảng toàn khoa + ngày thi theo lịch
   if (S.route === "mg:news" && !S.newsOn) {        // Hoạt động: chỉ tải khi mở trang này lần đầu (đỡ 300 lượt đọc mỗi lần đăng nhập)
     S.newsOn = true;
@@ -333,7 +334,7 @@ $("pwForm").onsubmit = async (e) => {
 onAuthStateChanged(auth, async (u) => {
   S.unsub.forEach((f) => f()); S.unsub = [];
   Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false; S.allSlots = false; S.regsErr = false;
-  S.mySlots = {}; mySlotSeen.clear(); S.vdSlots = []; S.vdOn = false; S.radeAllOn = false; S.rade = []; S.radeMine = [];
+  S.mySlots = {}; mySlotSeen.clear(); S.vdSlots = []; S.vdOn = false; S.ctdt = null; S.ctdtOn = false; S.radeAllOn = false; S.rade = []; S.radeMine = [];
   Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
@@ -358,13 +359,20 @@ onAuthStateChanged(auth, async (u) => {
   const n0 = new Date(), dayIso = `${n0.getFullYear()}-${String(n0.getMonth() + 1).padStart(2, "0")}-${String(n0.getDate()).padStart(2, "0")}`;
   addDoc(collection(db, "logins"), { email, name: S.me.name || "", day: dayIso, at: serverTimestamp() }).catch(() => {});
 
+  const sortRoster = (list) => [...list].sort((a, b) => byTen(a.name, b.name));   // xếp theo tên (chữ cuối); xuất Excel vẫn theo thứ tự trong sheet (order)
   S.unsub.push(onSnapshot(doc(db, "config", "main"), (d) => {
     const next = d.data() || S.cfg;
     if (next.namHoc && S.cfg.namHoc && next.namHoc !== S.cfg.namHoc && !S.yearClosed) return location.reload();   // listener đợt/ca đang lọc theo năm cũ
-    S.cfg = next; S.render();
+    S.cfg = next;
+    if (Array.isArray(next.roster)) S.roster = sortRoster(next.roster);
+    S.render();
   }));
-  S.unsub.push(onSnapshot(collection(db, "roster"), (qs) => {         // tên + tổ của mọi GV, để vẽ các hàng của bảng
-    S.roster = qs.docs.map((d) => ({ email: d.id, ...d.data() })).sort((a, b) => byTen(a.name, b.name));   // xếp theo tên (chữ cuối); xuất Excel vẫn theo thứ tự trong sheet (order)
+  // Tên + tổ của mọi GV (để vẽ các hàng của bảng). Apps Script mới ghi cả danh sách vào config/main (1 lượt đọc);
+  // cấu hình cũ chưa có thì đọc bộ sưu tập roster như trước.
+  if (Array.isArray(S.cfg.roster)) S.roster = sortRoster(S.cfg.roster);
+  else S.unsub.push(onSnapshot(collection(db, "roster"), (qs) => {
+    if (Array.isArray(S.cfg.roster)) return;
+    S.roster = sortRoster(qs.docs.map((d) => ({ email: d.id, ...d.data() })));
     S.render();
   }));
   // Quản trị (x) thấy mọi GV; tổ trưởng chỉ thấy GV tổ mình. Luật Firestore cũng ép đúng như vậy.
@@ -430,8 +438,12 @@ onAuthStateChanged(auth, async (u) => {
     // Môn tổ khác giao cho GV tổ mình (quản trị khoa đã thấy mọi bảng nên không cần)
     if (!isFaculty()) S.unsub.push(onSnapshot(query(collection(db, "pcgdShare"), where("namHoc", "==", S.cfg.namHoc || ""), where("dest", "==", myTo)), (qs) => { S.pcgdShare = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
     S.unsub.push(onSnapshot(byTo("pcgdNote"), (qs) => { S.pcgdNote = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
-    S.unsub.push(onSnapshot(collection(db, "ctdt"), (qs) => { S.ctdt = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => {}));
   }
+  // Chương trình đào tạo: chỉ tải khi mở trang CTĐT / Phân công giảng dạy / Ra đề (Tổng quan không dùng)
+  S.loadCtdt = () => {
+    if (S.ctdtOn) return; S.ctdtOn = true;
+    S.unsub.push(onSnapshot(collection(db, "ctdt"), (qs) => { S.ctdt = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => { S.ctdt = []; S.render(); }));
+  };
   if (isFaculty()) S.unsub.push(onSnapshot(collection(db, "tasks"), (qs) => { S.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.route = defaultRoute();
   show("app");

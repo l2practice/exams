@@ -90,18 +90,24 @@ const fbCur = (d, e) => { const f = fbOf(d.to, e); return f && Number(f.vong) ==
 
 export const pcgdBusy = () => !!document.activeElement?.closest?.("#pcPage input[type=text], #pcPage input[type=search], #pcPage input[type=number], #pcPage textarea, #pcPage input[type=date]");
 
-async function saveDoc(to, patch) {
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+async function saveDoc(to, patch, force) {
   const d = docOf(to);
+  if (!force && !d._new && Object.keys(patch).every((k) => same(patch[k], d[k]))) return;   // không có gì thay đổi: khỏi ghi
   const base = d._new ? { rows: [], gvs: {}, state: "soan", vong: 0 } : {};
   await setDoc(doc(db, "pcgd", docId(to)), { ...base, ...patch, namHoc: S.cfg.namHoc, to: Number(to), by: S.me.email, at: serverTimestamp() }, { merge: true });
   if (patch.rows || patch.state) shareCross(to, patch.rows || d.rows || [], patch.state || d.state || "soan");
 }
+const shareSent = {};
 /** Môn giao cho GV tổ khác: chép sang pcgdShare để GV / tổ trưởng tổ đó thấy (không lộ cả bảng của tổ này). */
 function shareCross(to, rows, state) {
   for (const dest of [1, 2, 3].filter((t) => t !== Number(to))) {
     const xs = rows.filter((r) => homeTo(r.gv) === dest).map(({ id, gv, hp, lop, siSo, lt, th, bt, hk }) => ({ id, gv, hp, lop, siSo: siSo || 0, lt: lt || 0, th: th || 0, bt: bt || 0, hk: hk || 0 }));
+    const sk = `${S.cfg.namHoc}_t${to}_d${dest}`, sig = JSON.stringify([xs, state]);
+    if (shareSent[sk] === sig) continue;   // giống hệt lần ghi trước trong phiên này: khỏi ghi
+    shareSent[sk] = sig;
     setDoc(doc(db, "pcgdShare", `${S.cfg.namHoc}_t${to}_d${dest}`), { namHoc: S.cfg.namHoc, to: Number(to), dest, rows: xs, state, at: serverTimestamp() })
-      .catch((er) => console.warn("pcgdShare", er.message));
+      .catch((er) => { delete shareSent[sk]; console.warn("pcgdShare", er.message); });
   }
 }
 // Lỗi lưu: báo bằng hộp thoại (không bị vẽ lại trang xoá mất như dòng chữ đỏ)
@@ -551,6 +557,7 @@ function ctTable(page = false) {
 }
 /** Trang "Chương trình đào tạo" (vùng Cá nhân, ai cũng xem): chọn khoá – ngành, xem bảng học phần. */
 export function ctdtPageHtml() {
+  if (!S.ctdt) return `<div class="card center muted">Đang tải chương trình đào tạo…</div>`;
   const ids = [...new Set((S.ctdt || []).filter((c) => (c.mon || []).length).map((c) => c.id))].sort((a, b) => a.localeCompare(b, "vi", { numeric: true }));
   if (!ids.length) return `<div class="card"><p class="muted">Khoa chưa nhập chương trình đào tạo.</p></div>`;
   if (!ids.includes(ctF)) ctF = ids[ids.length - 1];
@@ -643,8 +650,8 @@ function parseCt(text) {
 }
 
 // ---------------------------------------------------------------- Sự kiện
-function patchRows(to, fn) { const d = docOf(to), rows = fn((d.rows || []).map((r) => ({ ...r }))); d.rows = rows; return saveDoc(to, { rows }); }
-function patchGv(to, e, p) { const d = docOf(to); d.gvs = { ...(d.gvs || {}), [keyOf(e)]: { ...dmOf(d, e), ...p } }; return saveDoc(to, { gvs: { [keyOf(e)]: d.gvs[keyOf(e)] } }); }
+function patchRows(to, fn) { const d = docOf(to), rows = fn((d.rows || []).map((r) => ({ ...r }))); if (!d._new && same(rows, d.rows || [])) return Promise.resolve(); d.rows = rows; return saveDoc(to, { rows }, true); }
+function patchGv(to, e, p) { const d = docOf(to); if (!d._new && (d.gvs || {})[keyOf(e)] && same({ ...dmOf(d, e), ...p }, d.gvs[keyOf(e)])) return Promise.resolve(); d.gvs = { ...(d.gvs || {}), [keyOf(e)]: { ...dmOf(d, e), ...p } }; return saveDoc(to, { gvs: { [keyOf(e)]: d.gvs[keyOf(e)] } }, true); }
 
 export function pcgdChange(e) {
   const t = e.target; if (!t.closest?.("#pcPage")) return false;

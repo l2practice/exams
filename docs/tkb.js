@@ -103,6 +103,9 @@ async function addRows(list) {
   }
 }
 async function setDates(ids, d) {
+  const cur = new Map((S.tkbAll || []).map((t) => [t.id, t]));
+  ids = ids.filter((id) => { const t = cur.get(id); return !t || Object.keys(d).some((k) => (t[k] || "") !== (d[k] || "")); });   // buổi đã đúng ngày: khỏi ghi
+  if (!ids.length) { toast("Ngày đã đúng, không cần lưu."); return; }
   try {
     for (let i = 0; i < ids.length; i += 400) { const b = writeBatch(db); ids.slice(i, i + 400).forEach((id) => b.update(doc(db, "tkb", id), d)); await b.commit(); }
     toast(ids.length > 1 ? `Đã đặt ngày cho ${ids.length} buổi dạy.` : "Đã lưu ngày.");
