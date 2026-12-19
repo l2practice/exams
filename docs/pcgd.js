@@ -59,6 +59,17 @@ export function sumOf(d, e) {
   return { ext: String(e).startsWith("ext:") || !!other, other, kiem, rows: rs, m, gd1, gd2, gd0: r2(gd - gd1 - gd2), gd, mien, U, diff, phuTroi: diff > 0 ? Math.min(diff, 200) : 0, hopDong: diff > 200 ? r2(diff - 200) : 0, thieu: diff < 0 ? -diff : 0, gdThieu: gd < num(m.dmGd) };
 }
 
+/** Giờ dạy của một GV theo nguồn chính thức (bảng Phân công giảng dạy của tổ, đã gửi dự kiến / chính thức).
+ *  Không có phân công thì null — nơi gọi tự hiện số theo thời khoá biểu và ghi là số tạm. */
+export function teachOf(e, to) {
+  const d = (S.pcgd || []).find((x) => Number(x.to) === Number(to) && x.state && x.state !== "soan");
+  const s = d ? sumOf(d, e) : null;
+  if (!s || s.ext || !(s.rows.length || s.U)) return null;
+  const chuan = num(s.m.dmNam);
+  return { tiet: s.U, chuan, over: r2(s.U - chuan), thieu: s.thieu, phuTroi: s.phuTroi, hopDong: s.hopDong, nLop: s.rows.length };
+}
+export const fmtT = fmt;
+
 // ---------------------------------------------------------------- Trạng thái trang
 let lopOff = new Set(), lopHkOff = new Set(), pickOther = null, dateOpen = "", pickTo = 0, hkF = 0, view = "", adding = "", draft = {}, panel = "", pasteText = "", pasteParsed = "", pastePrev = null, imp = null, ctKey = "", ctText = "", ctPrev = null, ctX = null, fbOpen = false, ctQ = "", ctF = "", ctKh = "", ctSort = "", ctDir = 1;
 const mgView = () => S.route === "mg:pcgd";

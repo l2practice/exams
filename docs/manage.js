@@ -4,7 +4,8 @@ import { doc, writeBatch, updateDoc, serverTimestamp, getDocs, collection, query
 import { scriptUrl } from "./firebase-config.js";
 import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";
-import { tietOf, TIET_CHUAN } from "./mytkb.js";
+import { tietOf } from "./mytkb.js";
+import { teachOf, fmtT } from "./pcgd.js";
 import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush, brushBar, brushBtns, KHOA_OPTS, NGANH_GROUPS } from "./kn.js";
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
@@ -75,19 +76,23 @@ const skeleton = () => `<div class="kpis4">${[1, 2, 3, 4].map(() => `<div class=
 // 2 thẻ con: giờ coi thi / giờ dạy
 const statTabs = () => `<div class="seg stat-tabs"><button class="${S.statTab !== "day" ? "on" : ""}" data-stattab="thi">Giờ coi thi</button><button class="${S.statTab === "day" ? "on" : ""}" data-stattab="day">Giờ dạy</button></div>`;
 function dayStatsHtml() {
-  const chuan = TIET_CHUAN(), tos = manageTos(), by = {};
+  // Số tiết, định mức, vượt / thiếu: theo bảng Phân công giảng dạy (như trang Phân công và Tổng quan); số buổi/tuần theo TKB.
+  // GV chưa có phân công: ghi số tiết theo TKB, đánh dấu "tạm", không so định mức.
+  const tos = manageTos(), by = {};
   (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)) && tkbInHk(t)).forEach((t) => (by[t.email] ||= []).push(t));
-  const rows = S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => { const list = by[t.email] || [], tiet = tietOf(list);
-    return { name: t.name, to: t.to, buoi: list.length, tiet, thua: Math.max(0, tiet - chuan), thieu: Math.max(0, chuan - tiet) }; });
+  const rows = S.teachersAll.filter((t) => tos.includes(t.to)).map((t) => { const list = by[t.email] || [], pc = teachOf(t.email, t.to);
+    return pc ? { name: t.name, to: t.to, buoi: list.length, tiet: pc.tiet, chuan: pc.chuan, thieu: pc.thieu, thua: Math.max(0, pc.over), pt: pc.phuTroi, hd: pc.hopDong, tam: false }
+      : { name: t.name, to: t.to, buoi: list.length, tiet: tietOf(list), chuan: 0, thieu: 0, thua: 0, tam: true }; });
   const gs = S.daySort || { k: "tiet", dir: -1 };
   rows.sort((a, b) => gs.dir * (gs.k === "name" ? byTen(a.name, b.name) : (a[gs.k] - b[gs.k]) || byTen(a.name, b.name)));
   const th = (k, l, cls = "") => `<th${cls ? ` class="${cls}"` : ""}><button class="th-sort" data-daysort="${k}">${l}${gs.k === k ? (gs.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
-  const sum = rows.reduce((a, r) => a + r.tiet, 0), nThua = rows.filter((r) => r.thua).length;
+  const pcRows = rows.filter((r) => !r.tam), sum = pcRows.reduce((a, r) => a + r.tiet, 0), nThua = pcRows.filter((r) => r.thua).length, nThieu = pcRows.filter((r) => r.thieu).length, nTam = rows.length - pcRows.length;
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  return `<div class="kpis4">${kpi("violet", "users", rows.length, "Giảng viên")}${kpi("blue", "calendar", sum, "Tổng tiết dạy")}${kpi("green", "checkCircle", chuan, "Tiết chuẩn / GV")}${kpi("orange", "hourglass", nThua, "GV thừa giờ")}</div>
+  return `<div class="kpis4">${kpi("violet", "users", rows.length, "Giảng viên")}${kpi("blue", "calendar", fmtT(sum), "Tổng số tiết (theo phân công)")}${kpi("green", "hourglass", nThieu, "GV còn thiếu tiết")}${kpi("orange", "checkCircle", nThua, "GV vượt định mức")}</div>
     <div class="toolbar">${statTabs()}</div>
-    <div class="tbl-wrap"><table class="list"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("buoi", "Buổi / tuần", "m-hide")}${th("tiet", "Tổng tiết")}${th("thieu", "Còn thiếu")}${th("thua", "Thừa giờ")}</tr></thead>
-    <tbody>${rows.map((r, i) => `<tr><td class="m-hide">${i + 1}</td><td>${esc(r.name)}</td>${allScope() ? `<td class="m-hide">${esc(TO_SHORT[r.to] || "")}</td>` : ""}<td class="m-hide">${r.buoi}</td><td><b>${r.tiet}</b> / ${chuan}</td><td>${r.thieu || ""}</td><td>${r.thua ? `<span class="pill ok">+${r.thua}</span>` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div>`;
+    <p class="small muted">Số tiết cả năm theo <b>Phân công giảng dạy</b> (đã quy đổi, gồm miễn giảm, NCKH, công tác khác), so với định mức năm của từng GV.${nTam ? ` ${nTam} GV chưa có phân công: hiện số tiết theo thời khoá biểu (<i>tạm</i>).` : ""}</p>
+    <div class="tbl-wrap"><table class="list"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("buoi", "Buổi / tuần", "m-hide")}${th("tiet", "Tổng số tiết / định mức")}${th("thieu", "Còn thiếu")}${th("thua", "Vượt định mức")}</tr></thead>
+    <tbody>${rows.map((r, i) => `<tr><td class="m-hide">${i + 1}</td><td>${esc(r.name)}</td>${allScope() ? `<td class="m-hide">${esc(TO_SHORT[r.to] || "")}</td>` : ""}<td class="m-hide">${r.buoi}</td><td>${r.tam ? `<b>${fmtT(r.tiet)}</b> <span class="small muted">tạm (TKB)</span>` : `<b>${fmtT(r.tiet)}</b> / ${fmtT(r.chuan)}`}</td><td>${r.thieu ? fmtT(r.thieu) : ""}</td><td>${r.thua ? `<span class="pill ok">+${fmtT(r.thua)}</span>${r.hd ? `<div class="small muted">PT ${fmtT(r.pt)} · HĐ ${fmtT(r.hd)}</div>` : ""}` : ""}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Chưa có giảng viên.</td></tr>`}</tbody></table></div>`;
 }
 
 export function statsHtml() {

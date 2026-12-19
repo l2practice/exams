@@ -17,7 +17,6 @@ const monday = (iso) => addDays(iso, -((new Date(iso + "T00:00:00").getDay() + 6
 const dm = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d}/${m}`; };
 
 // ---- Số tiết dạy: tiết/buổi × số buổi trong khoảng từ ngày – đến ngày (không ghi ngày thì tính 15 tuần)
-export const TIET_CHUAN = () => Number(S.cfg?.tietChuan) || 270;
 export const tietCount = (t) => { const r = tietRange(t.tiet); return r ? r[1] - r[0] + 1 : 0; };
 export function sessionsOf(t) {
   if (!t.tuNgay || !t.denNgay) return 15;
