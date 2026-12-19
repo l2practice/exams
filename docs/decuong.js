@@ -27,8 +27,8 @@ export function openDc(m, khoa) {
   const ov = document.createElement("div");
   ov.id = "dcOv"; ov.className = "help-ov dc-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
   ov.innerHTML = `<div class="dc-bar"><div class="dc-t"><b>Đề cương: ${esc(m.ten)}</b><span class="small muted">${esc([m.ma, String(khoa).replace("_", " ")].filter(Boolean).join(" · "))}</span></div>
-    <a class="mini" href="${esc(m.dc)}" target="_blank" rel="noopener">Mở trong Drive</a><button type="button" class="help-x dc-x" aria-label="Đóng đề cương">✕</button></div>
-    <iframe src="${esc(src)}" title="Đề cương ${esc(m.ten)}" allow="autoplay"></iframe>`;
+    <button type="button" class="help-x dc-x" aria-label="Đóng đề cương">✕</button></div>
+    <div class="dc-fw"><iframe src="${esc(src)}" title="Đề cương ${esc(m.ten)}" allow="autoplay"></iframe><div class="dc-cover" aria-hidden="true"></div></div>`;
   document.body.appendChild(ov);
   ov.querySelector(".dc-x").onclick = close;
   document.addEventListener("keydown", esc_);
