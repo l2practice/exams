@@ -353,7 +353,7 @@ onAuthStateChanged(auth, async (u) => {
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký
   S.unsub.push(onSnapshot(collection(db, "dots"), (qs) => {
-    S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => byTen(a.name, b.name));   // xếp theo tên (chữ cuối); xuất Excel vẫn theo thứ tự trong sheet (order)
+    S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => (a.order || 0) - (b.order || 0));
     applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
     const ids = new Set(S.dotsAll.map((d) => d.id));
     for (const id of Object.keys(S.unsubDots)) if (!ids.has(id)) { S.unsubDots[id](); delete S.unsubDots[id]; delete S.slotsBy[id]; delete S.regsBy[id]; }

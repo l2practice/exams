@@ -41,7 +41,7 @@ function onOpen() {
     .addItem('Đổi email của một GV…', 'menuChangeEmail')
     .addItem('Gửi thử mail nhắc cho tôi', 'menuTestMail')
     .addItem('Cài lịch gửi mail nhắc (mỗi giờ)', 'installTriggers')
-    .addItem('Cài sao lưu dữ liệu về Sheet (3 giờ/lần)', 'installBackup')
+    .addItem('Cài sao lưu dữ liệu về Sheet (6 giờ/lần)', 'installBackup')
     .addItem('Sao lưu ngay', 'menuBackupNow')
     .addItem('Tạo / cập nhật các tab cố định', 'setupSheets')
     .addToUi();
@@ -1064,12 +1064,13 @@ function syncDown(ma) {
   return regs;
 }
 
-// ---------------------------------------------------------------- Sao lưu Firebase -> Sheet (3 giờ/lần)
+// ---------------------------------------------------------------- Sao lưu Firebase -> Sheet (6 giờ/lần)
 /** Firebase là nơi lưu chính; Sheet chỉ là bản sao lưu: mỗi đợt một tab DangKy_<mã đợt>, cộng tab SaoLuu_DoiGioGiang. */
 function backupAll() {
   const cfg = getCfg(true), ss = SpreadsheetApp.getActive(), at = Utilities.formatDate(new Date(), TZ, 'HH:mm dd/MM/yyyy');
-  const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc), slots = new Map(fsList('slots').map((s) => [s._id, s]));
+  const regs = fsQuery('regs', 'namHoc', cfg.namHoc), slots = new Map();
   const dots = [...new Set(regs.map((r) => r.dotId))], byEmail = new Map(readTeachers().map((x) => [x.email, x]));   // tổ thật của GV lấy từ tab GiaoVien
+  dots.forEach((ma) => fsQuery('slots', 'dotId', ma).forEach((s) => slots.set(s._id, s)));   // chỉ ca của các đợt năm nay
   dots.forEach((ma) => {
     const list = regs.filter((r) => r.dotId === ma).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || String(a.name).localeCompare(String(b.name), 'vi'));
     const sh = ss.getSheetByName(TAB.REG + ma) || ss.insertSheet(TAB.REG + ma);
@@ -1091,9 +1092,9 @@ function backupAll() {
 function menuBackupNow() { fullAuth(); const r = backupAll(); SpreadsheetApp.getUi().alert(`Đã sao lưu ${r.regs} lượt đăng ký của ${r.dots} đợt và ${r.changes} ghi nhận đổi giờ giảng.`); }
 function installBackup() { fullAuth();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'backupAll').forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('backupAll').timeBased().everyHours(3).create();
+  ScriptApp.newTrigger('backupAll').timeBased().everyHours(6).create();   // 6 giờ/lần cho đỡ tốn lượt đọc
   const r = backupAll();
-  SpreadsheetApp.getUi().alert(`Đã cài sao lưu tự động 3 giờ/lần và sao lưu ngay: ${r.regs} lượt đăng ký của ${r.dots} đợt, ${r.changes} ghi nhận đổi giờ giảng.`);
+  SpreadsheetApp.getUi().alert(`Đã cài sao lưu tự động 6 giờ/lần và sao lưu ngay: ${r.regs} lượt đăng ký của ${r.dots} đợt, ${r.changes} ghi nhận đổi giờ giảng.`);
 }
 
 // ---------------------------------------------------------------- Xuất MẪU
@@ -1284,16 +1285,18 @@ function sendReminders() {
   const [lh, lm] = cfg.nhacLuc.split(':').map(Number), early = Math.max(0, lh * 60 + lm - 15);   // lịch chạy của Google lệch ±15 phút
   const due = nowHm >= `${String(Math.floor(early / 60)).padStart(2, '0')}:${String(early % 60).padStart(2, '0')}`;
 
-  const allRegs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc);
-  const yearCount = {}; allRegs.forEach((r) => (yearCount[r.email] = (yearCount[r.email] || 0) + 1));
+  // Tiết kiệm lượt đọc Firestore (gói miễn phí 50.000 lượt/ngày): chỉ đọc đăng ký và ca của NGÀY MAI, và chỉ sau giờ nhắc
+  const tmrRegs = due ? fsQuery('regs', 'date', tomorrow).filter((r) => r.namHoc === cfg.namHoc && !sent.has(r.slotId + '|' + r.email)) : [];
   const teachers = readTeachers(), byEmail = {}, leadBy = {};
   teachers.forEach((t) => { byEmail[t.email] = t; if (t.leadTo && !leadBy[t.leadTo]) leadBy[t.leadTo] = t; });
+  const yearCount = {};
+  if (tmrRegs.length) fsQuery('regs', 'namHoc', cfg.namHoc).forEach((r) => (yearCount[r.email] = (yearCount[r.email] || 0) + 1));   // số ca cả năm: chỉ đọc khi có thư cần gửi
 
   const slotMap = {};
-  fsList('slots').forEach((d) => { if (d.active !== false) slotMap[d._id] = { id: d._id, date: d.date, ca: d.ca, khoa: d.khoa, nganh: d.nganh, khoas: d.khoas || [], nganhs: d.nganhs || [], coSo: d.coSo || 0, donVi: d.donVi || '', mon: d.mon || '', note: d.note || '' }; });
+  (tmrRegs.length ? fsQuery('slots', 'date', tomorrow) : []).forEach((d) => { if (d.active !== false) slotMap[d._id] = { id: d._id, date: d.date, ca: d.ca, khoa: d.khoa, nganh: d.nganh, khoas: d.khoas || [], nganhs: d.nganhs || [], coSo: d.coSo || 0, donVi: d.donVi || '', mon: d.mon || '', note: d.note || '' }; });
 
   const perUser = {};
-  allRegs.forEach((r) => {
+  tmrRegs.forEach((r) => {
     const s = slotMap[r.slotId]; if (!s) return;
     if (!due || s.date !== tomorrow || sent.has(r.slotId + '|' + r.email)) return;
     (perUser[r.email] = perUser[r.email] || { name: r.name, items: [] }).items.push({ s, key: r.slotId + '|' + r.email, arrive: cfg.ca[s.ca].arrive, start: cfg.ca[s.ca].start });
@@ -1312,8 +1315,10 @@ function sendReminders() {
     sendMail(opt);
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
-  remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
-  try { radeDeadlines(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }
+  remindLeadsBeforeDeadline(cfg, log, sent, teachers);
+  const props = PropertiesService.getScriptProperties(), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  // nhắc nộp đề tính theo ngày: mỗi ngày đọc bảng ra đề 1 lần
+  if (props.getProperty('RADE_DAY') !== today) try { radeDeadlines(cfg, log, sent, teachers); props.setProperty('RADE_DAY', today); } catch (e) { console.error('rade: ' + e.message); }
   try { hopReminders(); } catch (e) { console.error('hop: ' + e.message); }   // dự phòng khi chưa cài lịch 15 phút   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
 }
 
@@ -1321,7 +1326,9 @@ function sendReminders() {
 /** Chạy 15 phút / lần: cuộc họp bắt đầu trong vòng 2 tiếng tới (và chưa nhắc) → gửi mỗi GV dự họp một thư. Họp Khoa (to = 0): cả khoa; họp Tổ: GV của tổ. */
 function hopReminders() {
   const cfg = getCfg(), now = Date.now();
-  const list = fsList('hop').filter((h) => h.namHoc === cfg.namHoc && h.remind !== false && h.date && h.start);
+  const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), tmr = Utilities.formatDate(new Date(now + 86400000), TZ, 'yyyy-MM-dd');
+  const list = fsQuery('hop', 'date', today).concat(Number(Utilities.formatDate(new Date(), TZ, 'H')) >= 22 ? fsQuery('hop', 'date', tmr) : [])   // chỉ đọc họp sắp tới, không đọc cả năm
+    .filter((h) => h.namHoc === cfg.namHoc && h.remind !== false && h.start);
   const due = list.filter((h) => { const t = new Date(`${h.date}T${h.start}:00+07:00`).getTime() - now; return t > 0 && t <= 2 * 3600000; });
   if (!due.length) return 0;
   const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
@@ -1592,7 +1599,7 @@ function radeDeadlines(cfg, log, sent, teachers) {
   const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '—');
   const link = cfg.webUrl ? `\n\nXem chi tiết tại: ${cfg.webUrl} (mục "Ra đề & chấm thi").` : '';
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
-  fsList('rade').filter((r) => r.namHoc === cfg.namHoc).forEach((r) => {
+  fsQuery('rade', 'namHoc', cfg.namHoc).forEach((r) => {
     const ras = [].concat(r.raDes || [], r.raDe || []).filter((x, i, a) => x && byEmail[x] && a.indexOf(x) === i);
     if (!ras.length || r.daNop || !r.hanNop) return;
     const days = Math.round((new Date(r.hanNop + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
@@ -1607,12 +1614,14 @@ function radeDeadlines(cfg, log, sent, teachers) {
 }
 
 /** 48 giờ trước hạn chót của đợt đang mở: tổ nào còn ca thiếu người thì gửi một thư cho tổ trưởng tổ đó (mỗi đợt mỗi tổ một lần). */
-function remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers) {
+function remindLeadsBeforeDeadline(cfg, log, sent, teachers) {
   const now = Date.now();
-  fsList('dots').filter((d) => d.status === 'MO' && d.namHoc === cfg.namHoc && d.deadline).forEach((d) => {
+  fsQuery('dots', 'status', 'MO').filter((d) => d.namHoc === cfg.namHoc && d.deadline).forEach((d) => {
     const left = new Date(d.deadline).getTime() - now;
     if (left <= 0 || left > 48 * 3600000) return;
-    const slots = fsList('slots').filter((s) => s.dotId === d._id && s.active !== false && s.date >= Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+    if ([1, 2, 3].every((to) => sent.has(`lead48|${d._id}|${to}`))) return;   // đã nhắc đủ 3 tổ: khỏi đọc ca
+    const slots = fsQuery('slots', 'dotId', d._id).filter((s) => s.active !== false && s.date >= Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
+    const allRegs = fsQuery('regs', 'dotId', d._id);
     [1, 2, 3].forEach((to) => {
       const key = `lead48|${d._id}|${to}`;
       if (sent.has(key)) return;
