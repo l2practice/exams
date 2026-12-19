@@ -86,6 +86,41 @@ let view = "week", anchor = "", teamGv = "", selDay = "";
 const THU_FULL = ["", "", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
 const thuFull = (iso) => THU_FULL[thuOf(iso)] || THU[thuOf(iso)];
 
+// ---- Tuần dạng lưới giờ (như Google Calendar): mỗi ô đặt đúng giờ, cao theo thời lượng; ô trùng giờ chia cột
+const HPX = 56;   // số px cho 1 giờ
+const toMin = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); return h * 60 + (m || 0); };
+function spanOf(x) {
+  if (x.k === "thi") { const st = toMin(caInfo(x.r.ca).start); return isNaN(st) ? null : [st, st + 90]; }
+  const r = tietRange(x.t.tiet); return r ? [toMin(TIET[r[0]]), toMin(TIET[r[1]]) + 45] : null;
+}
+/** Xếp các ô trùng giờ thành nhiều cột cạnh nhau (như Google Calendar). */
+function lanes(items) {
+  const xs = items.map((x) => ({ x, sp: spanOf(x) })).filter((o) => o.sp).sort((a, b) => a.sp[0] - b.sp[0] || b.sp[1] - a.sp[1]);
+  let group = [], end = -1; const out = [];
+  // Bắt đầu gần như cùng lúc (< 20 phút) thì chia cột cạnh nhau; bắt đầu lệch nhau thì xếp chồng so le (ô sau thụt vào, đè lên) như Google Calendar
+  const flush = () => {
+    const cols = []; group.forEach((o) => { let i = cols.findIndex((e) => e <= o.sp[0]); if (i < 0) { i = cols.length; cols.push(0); } cols[i] = o.sp[1]; o.col = i; });
+    const split = group.some((o, i) => i && o.sp[0] - group[i - 1].sp[0] < 20);
+    group.forEach((o) => { o.n = cols.length; o.split = split; out.push(o); }); group = [];
+  };
+  xs.forEach((o) => { if (group.length && o.sp[0] >= end) flush(); group.push(o); end = Math.max(end, o.sp[1]); }); if (group.length) flush();
+  return out;
+}
+function weekGrid(days, src, today) {
+  const per = days.map((d) => lanes(dayItems(d, src)));
+  const all = per.flat();
+  const lo = Math.floor(Math.min(7 * 60, ...all.map((o) => o.sp[0])) / 60), hi = Math.ceil(Math.max(17 * 60, ...all.map((o) => o.sp[1])) / 60);
+  const H = (hi - lo) * HPX, y = (m) => ((m - lo * 60) / 60) * HPX;
+  const hours = [...Array(hi - lo + 1)].map((_, i) => lo + i);
+  const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+  const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).map((h) => `<span style="top:${y(h * 60)}px">${String(h).padStart(2, "0")}:00</span>`).join("")}</div>`;
+  const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}
+    ${d === today && nowM >= lo * 60 && nowM <= hi * 60 ? `<i class="tg-now" style="top:${y(nowM)}px"></i>` : ""}
+    ${os.map((o) => `<div class="tg-ev" style="top:${y(o.sp[0]) + 1}px;min-height:${y(o.sp[1]) - y(o.sp[0]) - 2}px;${o.split || o.n < 2 ? `left:calc(${(o.col / o.n) * 100}% + 2px);width:calc(${100 / o.n}% - 4px)` : `left:calc(${o.col * 28}% + 2px);width:calc(${100 - o.col * 28}% - 4px);z-index:${o.col + 1}`}">${itemHtml(o.x, false)}</div>`).join("")}</div>`;
+  return `<div class="cal-wk tg"><div class="tg-head"><div></div>${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div></div>`).join("")}</div>
+    <div class="tg-body"><div class="tg-axis-w">${axis}</div>${days.map((d, i) => col(d, per[i])).join("")}</div></div>`;
+}
+
 /** Lịch tuần / tháng dùng chung cho "Lịch dạy + coi thi" (của tôi) và "Lịch dạy của tổ". top: phần đầu thẻ (ô tick, chú thích). */
 function calHtml(src, views, top = "") {
   const today = todayIso();
@@ -100,7 +135,7 @@ function calHtml(src, views, top = "") {
   if (view === "list") return wrap(`<div class="cal-pad">${listHtml(src.tkb.filter(tkbInHk))}</div>`);
   if (view === "week") {
     if (!days.includes(selDay)) selDay = days.includes(today) ? today : days[0];
-    const grid = `<div class="cal-wk">${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div>
+    const grid = !src.team ? weekGrid(days, src, today) : `<div class="cal-wk">${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div>
       <div class="cal-bd">${dayItems(d, src).map((x) => itemHtml(x, false)).join("")}</div></div>`).join("")}</div>`;
     // điện thoại: dải 7 ngày + danh sách của ngày đang chọn
     const strip = `<div class="cal-strip">${days.map((d) => `<button class="${d === selDay ? "on" : ""} ${d === today ? "today" : ""} ${dayItems(d, src).length ? "has" : ""}" data-selday="${d}"><span>${["", "", "T2", "T3", "T4", "T5", "T6", "T7", "CN"][thuOf(d)]}</span><b>${Number(d.slice(8))}</b></button>`).join("")}</div>
