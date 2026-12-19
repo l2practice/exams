@@ -47,7 +47,7 @@ function regCell(dotId, id) {
   const rs = (S.regsBy[dotId] || []).filter((r) => r.slotId === id);
   if (!rs.length) return "0";
   const nm = (e) => S.roster.find((x) => x.email === e)?.name || e;
-  return `<details class="reg-who"><summary>${rs.length} <span class="small">xem tên</span></summary><ol>${rs.map((r) => `<li>${esc(nm(r.email) || r.name)}</li>`).join("")}</ol></details>`;
+  return `<details class="reg-who"><summary><b>${rs.length}</b> người · Xem tên</summary><ol>${rs.map((r) => `<li>${esc(nm(r.email) || r.name)}</li>`).join("")}</ol></details>`;
 }
 function missingHtml() {
   const tos = manageTos(), rows = [];
