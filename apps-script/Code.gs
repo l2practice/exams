@@ -1357,23 +1357,18 @@ function menuDcFolder() { fullAuth();
   const ok = ui.alert('Xem trước', lines.join('\n') + (extra.length ? `\n\nFile không khớp học phần nào: ${extra.join(', ')}` : '') + '\n\nGhi link vào web? (link cũ của các học phần này sẽ được thay)', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
   if (writes.length) fsCommit(writes);
-  const sh = ui.alert('Chia sẻ cho giảng viên', 'Giảng viên cần quyền XEM thư mục này mới đọc được đề cương trong app.\n\nChia sẻ thư mục (chỉ xem, không gửi email báo) cho mọi giảng viên trong tab GiaoVien?\n(Chọn No nếu thư mục đã chia sẻ sẵn.)', ui.ButtonSet.YES_NO);
-  let shared = 0;
-  if (sh === ui.Button.YES) {
-    const have = new Set(folder.getViewers().concat(folder.getEditors()).map((u) => u.getEmail().toLowerCase()));
-    readTeachers().map((t) => t.email).filter((e) => e && !have.has(e)).forEach((e) => { try { shareNoMail(fid, e); shared++; } catch (err) { console.error(e + ': ' + err.message); } });
-  }
-  ui.alert(`Xong. Đã gắn link cho ${writes.length} chương trình.` + (sh === ui.Button.YES ? ` Đã chia sẻ thêm cho ${shared} giảng viên.` : ''));
-}
-
-// Cấp quyền xem qua Drive API, tắt email thông báo (DriveApp.addViewer luôn gửi email).
-function shareNoMail(fileId, email) {
-  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fileId + '/permissions?sendNotificationEmail=false&supportsAllDrives=true', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
-    payload: JSON.stringify({ role: 'reader', type: 'user', emailAddress: email }),
-  });
-  if (r.getResponseCode() >= 300) throw new Error(r.getContentText());
+  // Cách A: từng file đã gắn → "ai có link đều xem được"; thư mục giữ riêng tư. Link chỉ nằm trong app (phải đăng nhập).
+  let pub = 0; const fail = [];
+  Object.keys(used).forEach((id) => { try { DriveApp.getFileById(id).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); pub++; } catch (err) { fail.push(id); console.error(id + ': ' + err.message); } });
+  // Gỡ quyền xem thư mục đã cấp cho GV trước đây (gỡ quyền không gửi email; quyền sửa giữ nguyên).
+  const gv = new Set(readTeachers().map((t) => t.email).filter(Boolean));
+  const old = folder.getViewers().map((u) => u.getEmail().toLowerCase()).filter((e) => gv.has(e));
+  let rm = 0;
+  if (old.length && ui.alert('Gỡ quyền xem thư mục', `Thư mục đang chia sẻ (chỉ xem) cho ${old.length} giảng viên.\nGiờ giảng viên đọc đề cương qua app, không cần quyền này nữa.\n\nGỡ quyền xem thư mục của các giảng viên này? (không gửi email, không xoá file nào)`, ui.ButtonSet.YES_NO) === ui.Button.YES)
+    old.forEach((e) => { try { folder.removeViewer(e); rm++; } catch (err) { console.error(e + ': ' + err.message); } });
+  ui.alert(`Xong. Đã gắn link cho ${writes.length} chương trình; ${pub} file đặt chế độ "ai có link đều xem được".` + (rm ? ` Đã gỡ quyền xem thư mục của ${rm} giảng viên.` : '')
+    + (fail.length ? `\n\n${fail.length} file chưa đặt được chế độ chia sẻ (xem Nhật ký thực thi).` : '')
+    + (folder.getSharingAccess() !== DriveApp.Access.PRIVATE ? '\n\nLưu ý: bản thân THƯ MỤC đang mở cho người có link. Nên đổi thư mục về "Bị hạn chế" để không ai duyệt được cả thư mục.' : ''));
 }
 
 // ---------------------------------------------------------------- Lịch họp: mail nhắc 2 tiếng trước giờ họp
