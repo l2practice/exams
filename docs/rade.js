@@ -168,7 +168,7 @@ function examDays(hocPhan) {
   const days = new Set(Object.values(S.slotsBy).flat().filter((s) => s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon)))).map((s) => s.date));
   return [...days].sort().map(dmOf).join(", ");
 }
-function isVanDap(hocPhan) {
+export function isVanDap(hocPhan) {
   const k = norm(hocPhan);
   return /\b(noi|speaking|van dap)\b/.test(k) || Object.values(S.slotsBy).flat().some((s) => s.vanDap && s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon))));
 }

@@ -1,6 +1,6 @@
 // Tổng quan GV: thống kê năm học theo học kỳ (coi thi viết, vấn đáp, ra đề, GK1, GK2). Bấm một dòng để xem chi tiết từng ca / môn.
 import { S, esc, caInfo, dowOf, dmOf, todayIso, slotWho, findSlot, dotHk } from "./core.js";
-import { radeShown } from "./rade.js";
+import { radePubOn, isVanDap } from "./rade.js";
 
 const HKN = { 1: "HK I", 2: "HK II", 3: "HK hè" };
 const TO_CHIP = { 1: "SPA", 2: "NNA", 3: "NNCB" };
@@ -19,7 +19,7 @@ export function statsCardHtml() {
     const s = findSlot(r.slotId), d = dots.find((x) => x.id === r.dotId);
     return { ...r, s, vd: !!s?.vanDap, hk: (d && dotHk(d)) || hkByDate(r.date), dotName: d?.name || "" };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
-  const rade = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && radeShown(r)).map((r) => ({ ...r, hk: Number(r.hk) || 0 }))
+  const rade = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && radePubOn(r.to, r.hk)).map((r) => ({ ...r, hk: Number(r.hk) || 0, vd: r.vanDap ?? isVanDap(r.hocPhan) }))
     .sort((a, b) => a.hk - b.hk || (a.ngayThi || "9").localeCompare(b.ngayThi || "9") || String(a.hocPhan).localeCompare(String(b.hocPhan), "vi"));
   const has = (r, a, b) => r[b] === e || (r[a] || []).includes(e);
 
@@ -33,8 +33,10 @@ export function statsCardHtml() {
     { k: "vd", l: "Ca coi thi vấn đáp", list: regs.filter((r) => r.vd), line: caLine, unit: "ca" },
     { k: "tong", l: "Tổng số lần đi coi thi", sub: "viết + vấn đáp", list: regs, line: caLine, unit: "ca", total: true },
     { k: "ra", l: "Môn ra đề", list: rade.filter((r) => has(r, "raDes", "raDe")), line: monLine, unit: "môn" },
-    { k: "gk1", l: "Môn làm Giám khảo 1", list: rade.filter((r) => has(r, "gk1s", "gk1")), line: monLine, unit: "môn" },
-    { k: "gk2", l: "Môn làm Giám khảo 2", list: rade.filter((r) => has(r, "gk2s", "gk2")), line: monLine, unit: "môn" },
+    { k: "gk1g", l: "Giám khảo 1 – bài thi giấy", list: rade.filter((r) => !r.vd && has(r, "gk1s", "gk1")), line: monLine, unit: "môn" },
+    { k: "gk2g", l: "Giám khảo 2 – bài thi giấy", list: rade.filter((r) => !r.vd && has(r, "gk2s", "gk2")), line: monLine, unit: "môn" },
+    { k: "gk1v", l: "Giám khảo 1 – vấn đáp", list: rade.filter((r) => r.vd && has(r, "gk1s", "gk1")), line: monLine, unit: "môn" },
+    { k: "gk2v", l: "Giám khảo 2 – vấn đáp", list: rade.filter((r) => r.vd && has(r, "gk2s", "gk2")), line: monLine, unit: "môn" },
   ];
   const hks = [1, 2, ...(rows.some((x) => x.list.some((r) => r.hk === 3)) ? [3] : [])];
   const cnt = (list, h) => list.filter((r) => r.hk === h).length;
@@ -48,7 +50,7 @@ export function statsCardHtml() {
   }).join("");
   const prior = Number(S.me.prior || 0);
   return `<div class="card st-card" style="--st-cols:${hks.length + 1}"><div class="card-h"><h2>Thống kê năm học ${esc(S.cfg.namHoc || "")}</h2></div>
-    <p class="small muted" style="margin:0 0 8px">Bấm vào từng dòng để xem chi tiết môn, ngày, giờ.${prior ? ` Chưa tính ${prior} ca đã coi thi trước khi dùng app.` : ""} Ra đề – chấm thi chỉ tính các tổ đã công bố phân công.</p>
+    <p class="small muted" style="margin:0 0 8px">Bấm vào từng dòng để xem chi tiết môn, ngày, giờ.${prior ? ` Chưa tính ${prior} ca đã coi thi trước khi dùng app.` : ""} Ra đề – chấm thi chỉ tính các học kỳ, các tổ Khoa đã công bố.</p>
     <div class="st-head"><span class="st-l"></span>${hks.map((h) => `<span class="st-n">${HKN[h]}</span>`).join("")}<span class="st-n">Cả năm</span><span class="st-more"></span></div>
     ${body}</div>`;
 }
