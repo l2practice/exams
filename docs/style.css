@@ -1208,3 +1208,26 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .reg-who[open] summary::after{content:" ▴"}
 .reg-who summary:hover{background:#d4ebe7}
 .reg-who ol{margin:6px 0 0;padding-left:20px;min-width:180px;font-size:.92em;line-height:1.5}
+/* Tổng quan GV: thống kê năm học theo học kỳ */
+.st-card{margin-top:16px}
+.st-head,.st-row>summary{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--st-cols),88px) 28px;align-items:center;gap:8px}
+.st-head{padding:6px 12px;font-size:.85rem;color:var(--muted,#5b6b68);font-weight:600}
+.st-head .st-n{text-align:center}
+.st-row{border-top:1px solid var(--line-2,#e3ecea)}
+.st-row>summary{list-style:none;cursor:pointer;padding:12px;border-radius:10px}
+.st-row>summary::-webkit-details-marker{display:none}
+.st-row>summary:hover{background:#f1f7f6}
+.st-row>summary:focus-visible{outline:2px solid var(--p,#16706a);outline-offset:2px}
+.st-l{font-weight:600}
+.st-n{text-align:center;font-size:1.15rem;font-weight:700;font-variant-numeric:tabular-nums}
+.st-all{color:var(--p,#16706a)}
+.st-more{color:var(--muted,#5b6b68);transition:transform .15s}
+.st-row[open] .st-more{transform:rotate(180deg)}
+.st-total>summary{background:#f4f9f8}
+.st-d{padding:4px 12px 14px}
+.st-g+.st-g{margin-top:10px}
+.st-gh{font-weight:700;font-size:.9rem;color:var(--p,#16706a);margin-bottom:4px}
+.st-d ol{margin:0;padding-left:22px;line-height:1.5}
+.st-d li{padding:4px 0}
+.st-d li.st-past{color:#5b6b68}
+@media(max-width:640px){.st-head,.st-row>summary{grid-template-columns:minmax(0,1fr) repeat(var(--st-cols),44px) 18px;gap:4px}.st-head{font-size:.75rem}.st-n{font-size:1rem}}
