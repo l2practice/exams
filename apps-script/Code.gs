@@ -789,6 +789,16 @@ function readDoc(path) {
   try { const d = fsFetch(fsBase() + '/' + path); return Object.assign({ _id: path.split('/').pop() }, fromFields(d.fields || {})); }
   catch (e) { return null; }
 }
+/** Đọc nhiều tài liệu một lần (batchGet, 100/lượt). Trả Map id → tài liệu; tài liệu không tồn tại thì bỏ qua.
+ *  Lỗi mạng / quyền / dịch vụ thì ném lỗi (khác readDoc trả null) để không ghi gì khi dữ liệu đọc chưa đủ. */
+function fsGetMany(paths) {
+  const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`, out = new Map();
+  for (let i = 0; i < paths.length; i += 100) {
+    const res = fsFetch(fsBase() + ':batchGet', 'post', { documents: paths.slice(i, i + 100).map((p) => root + p) });
+    (res || []).forEach((x) => { if (x.found) { const id = x.found.name.split('/').pop(); out.set(id, Object.assign({ _id: id }, fromFields(x.found.fields || {}))); } });
+  }
+  return out;
+}
 function shiftError(message) { return { ok: false, error: message }; }
 function shiftStart(slot, cfg) { return startDate(cfg, slot.date, slot.ca); }
 function validateShiftWindow(slot, mode, cfg) {
@@ -840,8 +850,12 @@ function assignShifts(req) {
   const items = (Array.isArray(req.items) ? req.items : []).slice(0, 500), mode = req.mode === 'remove' ? 'remove' : 'add';
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const slots = new Map(fsList('slots').filter((s) => s.active !== false).map((s) => [s._id, s]));
-    const regs = fsList('regs'), byEmail = new Map(all.map((t) => [t.email, t]));
+    // Chỉ đọc các ca có trong yêu cầu và đăng ký của đúng những ngày đó (đủ để kiểm tra chỗ trống, trùng giờ ở mọi đợt, đã có tên),
+    // không quét toàn bộ slots / regs như trước (mỗi lần bấm từng tốn vài trăm lượt đọc).
+    const ids = [...new Set(items.map((it) => String(it.slotId || '')))].filter((id) => id && !/[\/]/.test(id));
+    const slots = new Map([...fsGetMany(ids.map((id) => 'slots/' + id))].filter(([, s]) => s.active !== false));
+    const regs = [], byEmail = new Map(all.map((t) => [t.email, t]));
+    [...new Set([...slots.values()].map((s) => s.date))].forEach((d) => fsQuery('regs', 'date', d).forEach((x) => regs.push(x)));
     const ops = [], skipped = [];
     let done = 0;
     items.forEach((it) => {
@@ -913,8 +927,8 @@ function vdDotFor(cfg, dots, hk, to, khoa) {
 }
 function syncVanDap(cfg, teachers) {
   const byEmail = new Map(teachers.filter((t) => [1, 2, 3].includes(t.to)).map((t) => [t.email, t]));
-  const slots = fsList('slots').filter((s) => s.namHoc === cfg.namHoc), byId = new Map(slots.map((s) => [s._id, s]));
-  const regs = fsList('regs').filter((r) => r.namHoc === cfg.namHoc);
+  const slots = fsQuery('slots', 'namHoc', cfg.namHoc), byId = new Map(slots.map((s) => [s._id, s]));
+  const regs = fsQuery('regs', 'namHoc', cfg.namHoc);
   const monOf = (s) => String(s.mon || '').split(/[,;+]/).map(vdNorm).filter(Boolean);
   const want = new Map();   // slotId → Set(email)
   const vdDots = readDots(); let created = 0, added = 0, removed = 0, overlap = 0;
@@ -1052,7 +1066,7 @@ function changeShift(req) {
 }
 
 // ---------------------------------------------------------------- Kéo đăng ký về
-const pullRegs = (ma) => fsList('regs').filter((r) => r.dotId === ma);
+const pullRegs = (ma) => fsQuery('regs', 'dotId', ma);   // chỉ đăng ký của đợt cần xuất
 function syncDown(ma) {
   const regs = pullRegs(ma).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
   const ss = SpreadsheetApp.getActive();
@@ -1461,7 +1475,7 @@ function radeRemindReq(req) {
   const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
   const dmy = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
   const per = {};
-  fsList('rade').filter((r) => r.namHoc === cfg.namHoc && tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk) && !r.daNop).forEach((r) => {
+  fsQuery('rade', 'namHoc', cfg.namHoc).filter((r) => tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk) && !r.daNop).forEach((r) => {
     [].concat(r.raDes || [], r.raDe || []).map((x) => String(x).toLowerCase()).filter((x, i, a) => byEmail[x] && a.indexOf(x) === i)
       .forEach((e) => (per[e] = per[e] || []).push(r));
   });
@@ -1481,7 +1495,7 @@ function radeRemindReq(req) {
 
 /** Gửi cho người MỚI được phân công (chưa có trong "notified") một thư gộp mọi môn của người đó, dạng bảng. Trả số thư đã gửi. */
 function notifyRade(cfg, teachers, tos, hk) {
-  const list = fsList('rade').filter((r) => r.namHoc === cfg.namHoc && tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk));
+  const list = fsQuery('rade', 'namHoc', cfg.namHoc).filter((r) => tos.indexOf(Number(r.to)) >= 0 && (!hk || Number(r.hk) === hk));
   const byEmail = {}; teachers.forEach((t) => (byEmail[t.email] = t));
   const low = (a) => a.map((x) => (String(x).indexOf('@') > 0 ? String(x).toLowerCase() : String(x))).filter((x, i, b) => x && b.indexOf(x) === i);
   const per = {}, patches = [];

@@ -192,8 +192,8 @@ export function initSearch() {
   if (!inp || inp.dataset.ready) return;
   inp.dataset.ready = "1";
   let t;
-  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(render, 150); });
-  inp.addEventListener("focus", () => { if (!S.allRegs) S.loadAllRegs?.(); render(); });
+  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (inp.value.trim() && !S.allRegs) S.loadAllRegs?.(); render(); }, 150); });   // chỉ tải đăng ký cả khoa khi thật sự tìm
+  inp.addEventListener("focus", render);
   inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { inp.value = ""; $("qResults").hidden = true; inp.blur(); } });
   // composedPath: nút vừa bấm có thể đã bị vẽ lại (rời khỏi trang) nên không dùng closest
   document.addEventListener("click", (e) => { if (!e.composedPath().includes($("qBox"))) $("qResults").hidden = true; });

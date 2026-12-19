@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, isRegOpen, notOpenYet, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -332,7 +332,7 @@ $("pwForm").onsubmit = async (e) => {
 // =====================================================================  Nạp dữ liệu
 onAuthStateChanged(auth, async (u) => {
   S.unsub.forEach((f) => f()); S.unsub = [];
-  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false;
+  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false; S.regsErr = false;
   Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
@@ -424,8 +424,8 @@ onAuthStateChanged(auth, async (u) => {
   S.render();
 });
 
-// Đăng ký của cả khoa trong một đợt. Giảng viên (không quản lý) chỉ tải ngay với đợt chưa đóng hoặc còn ca sắp tới;
-// đợt đã đóng và đã thi xong thì chờ tới khi mở trang Đăng ký coi thi, ô tìm kiếm hoặc chi tiết ca (đỡ lượt đọc mỗi lần mở app).
+// Đăng ký của cả khoa trong một đợt. Quản lý tải ngay (thống kê cần). Giảng viên chỉ tải khi mở trang Đăng ký coi thi,
+// gõ tìm kiếm hoặc đổi ca: trang Tổng quan / Lịch chỉ cần đăng ký của chính mình (S.myYear), đỡ vài trăm lượt đọc mỗi lần mở app.
 const regSubs = {}, regReady = {};
 function subRegs(id) {
   if (regSubs[id]) return regReady[id];
@@ -433,15 +433,16 @@ function subRegs(id) {
     regSubs[id] = onSnapshot(query(collection(db, "regs"), where("dotId", "==", id)), (qs) => {
       S.regsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
       done(); S.render();
-    }, () => done());
+    }, () => { S.regsErr = true; done(); S.render(); });
   });
   return regReady[id];
 }
 function wantRegs(id) {
-  const d = (S.dotsAll || []).find((x) => x.id === id), sl = S.slotsBy[id];
-  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  if (S.allRegs || statusOf(d) !== "DONG" || (sl && sl.some((s) => s.date >= today))) subRegs(id);
+  if (S.allRegs) subRegs(id);
 }
+/** Người coi cùng một ca: dùng dữ liệu đã có, chưa có thì đọc một lần đúng ca đó. */
+S.regsOfSlot = async (slotId, dotId) => S.regsBy[dotId] ? S.regsBy[dotId].filter((x) => x.slotId === slotId)
+  : (await getDocs(query(collection(db, "regs"), where("slotId", "==", slotId)))).docs.map((d) => ({ id: d.id, ...d.data() }));
 S.loadAllRegs = () => { S.allRegs = true; return Promise.all((S.dotsAll || []).map((d) => subRegs(d.id))); };
 function subscribeDot(id) {
   const a = onSnapshot(query(collection(db, "slots"), where("dotId", "==", id)), (qs) => {

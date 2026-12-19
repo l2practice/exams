@@ -84,11 +84,10 @@ function thiHtml(r, small) {
 /** Chi tiết ca coi thi: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa coi thi cùng ngày. */
 async function thiDetail(id) {
   const r = (S.myYear || []).find((x) => x.id === id); if (!r) return;
-  if (!S.allRegs) await S.loadAllRegs?.();                     // cần danh sách người coi cùng ca
   const s = findSlot(r.slotId), ci = caInfo(r.ca), min = S.cfg.minCa || 20;
   const mineSorted = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), k = Number(S.me.prior || 0) + mineSorted.findIndex((x) => x.id === id) + 1;
   const nameOf = (e) => S.roster.find((x) => x.email === e)?.name || e;
-  const same = Object.values(S.regsBy).flat().filter((x) => x.slotId === r.slotId && x.email !== S.me.email)
+  const same = (await S.regsOfSlot(r.slotId, r.dotId).catch(() => [])).filter((x) => x.email !== S.me.email)
     .map((x) => nameOf(x.email)).sort(byTen);
   const dot = (S.dotsAll || S.dots).find((d) => d.id === r.dotId)?.name || "";
   ask({ title: `Coi thi${s?.vanDap ? " vấn đáp" : ""} · Ca ${r.ca} · ca thứ ${k}/${min}`, ic: "calendarCheck", ok: "Đóng", cancel: null,

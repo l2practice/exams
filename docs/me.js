@@ -190,6 +190,8 @@ const myCount = (dotId) => S.myYear.filter((r) => r.dotId === dotId).length;
 export function registerHtml() {
   const dots = S.dots.filter((d) => statusOf(d) !== "SOAN" && (isManager() || !notOpenYet(d))).sort(openFirst);   // đợt đang soạn / chưa tới giờ mở: GV chưa thấy
   wakeAtOpen();
+  if (S.regsErr) return `<div class="card center muted">Không tải được danh sách đăng ký. Kiểm tra mạng rồi tải lại trang.</div>`;
+  if (dots.some((d) => !S.regsBy[d.id])) return `<div class="card center muted">Đang tải danh sách ca thi…</div>`;   // chưa đủ dữ liệu thì không hiện số chỗ trống
   if (!dots.length) {
     const soon = S.dots.filter(notOpenYet).map((d) => d.openAt.toMillis()).sort()[0];
     return `<div class="card center"><b>Chưa có đợt thi nào mở đăng ký.</b>${soon ? `<p class="muted" style="margin:8px 0 0">Đợt mới mở lúc <b>${hm(soon)}</b>.</p>` : ""}</div>`;
@@ -365,7 +367,8 @@ async function shiftRequest(payload) {
   } catch { return { ok: false, error: "Lỗi mạng, vui lòng thử lại." }; }
 }
 /** Hộp thoại cho ca đã đăng ký: nhờ người khác coi thi thay (đổi ca) hoặc huỷ ca. Trả {mode, email} hoặc null. */
-function shiftDialog(s) {
+async function shiftDialog(s) {
+  if (!S.allRegs) await S.loadAllRegs?.();                     // cần biết ai đã có ca trùng giờ (máy chủ vẫn kiểm tra lại)
   const current = S.myYear.find((r) => r.slotId === s.id), preferredTo = Number(current?.to || S.me.to);
   const busy = new Set(Object.values(S.regsBy).flat().filter((r) => r.date === s.date && Number(r.ca) === Number(s.ca) && r.email !== S.me.email).map((r) => r.email));
   const choices = S.roster.filter((t) => t.email !== S.me.email && !busy.has(t.email)).sort((a, b) => (Number(b.to) === preferredTo) - (Number(a.to) === preferredTo) || byTen(a.name, b.name));
