@@ -42,6 +42,13 @@ function detailHtml(p, cols) {
     <tbody>${rows || `<tr><td colspan="7" class="muted">Chưa đăng ký ca nào trên app.</td></tr>`}</tbody></table></div></td></tr>`;
 }
 
+/** Ô "Đã đăng ký": số người; bấm để xem tên. */
+function regCell(dotId, id) {
+  const rs = (S.regsBy[dotId] || []).filter((r) => r.slotId === id);
+  if (!rs.length) return "0";
+  const nm = (e) => S.roster.find((x) => x.email === e)?.name || e;
+  return `<details class="reg-who"><summary>${rs.length} <span class="small">xem tên</span></summary><ol>${rs.map((r) => `<li>${esc(nm(r.email) || r.name)}</li>`).join("")}</ol></details>`;
+}
 function missingHtml() {
   const tos = manageTos(), rows = [];
   for (const d of S.dots) {
@@ -712,7 +719,7 @@ export function refreshAddList() {
     <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td><input class="field mon-in" data-mon="${esc(s.id)}" value="${esc(s.mon || "")}" maxlength="120" placeholder="Tên môn" aria-label="Môn thi"></td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""}> Vấn đáp</label></td>
     ${tos.map((t) => `<td><input class="num" type="number" min="0" max="20" value="${needOf(s, t)}" data-need="${esc(s.id)}" data-t="${t}" ${editable ? "" : "disabled"}> </td>`).join("")}
-    <td>${(S.regsBy[dotId] || []).filter((r) => r.slotId === s.id).length}</td>
+    <td>${regCell(dotId, s.id)}</td>
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
   const keep = box.querySelector(".tbl-wrap")?.scrollTop || 0, keepY = window.scrollY;   // Dán / sửa xong vẫn ở nguyên chỗ trong bảng
   const bulkOpen = box.querySelector(".kn-bulk")?.open || knSel.size > 0;   // thu gọn, bấm mới bung; đang dùng thì giữ mở
