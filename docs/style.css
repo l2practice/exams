@@ -1236,7 +1236,8 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 @media(max-width:640px){.st-head,.st-row>summary{grid-template-columns:minmax(0,1fr) repeat(var(--st-cols),44px) 18px;gap:4px}.st-head{font-size:.75rem}.st-n{font-size:1rem}}
 /* Lịch tuần dạng lưới giờ (như Google Calendar) */
 @media(min-width:861px){.cal-wk.tg{display:block}}
-.tg-head,.tg-body{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr))}
+@media(max-width:860px){.tg-head,.tg-body{grid-template-columns:44px repeat(var(--n,7),minmax(0,1fr))}.tg-axis span{right:4px;font-size:.68rem}.cal-nav .seg{margin-left:0;width:100%}.cal-nav .seg button{flex:1 1 auto;padding:6px 8px}}
+.tg-head,.tg-body{display:grid;grid-template-columns:56px repeat(var(--n,7),minmax(0,1fr))}
 .tg-head .cal-col{min-height:0;border-right:1px solid var(--line-2)}
 .tg-head .cal-col:last-child{border-right:0}
 .tg-head>div:first-child{border-bottom:1px solid var(--line-2)}

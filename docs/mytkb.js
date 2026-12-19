@@ -97,7 +97,8 @@ const THU_FULL = ["", "", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "T
 const thuFull = (iso) => THU_FULL[thuOf(iso)] || THU[thuOf(iso)];
 
 // ---- Tuần dạng lưới giờ (như Google Calendar): mỗi ô đặt đúng giờ, cao theo thời lượng; ô trùng giờ chia cột
-const HPX = 56, LPX = 22;   // số px cho 1 giờ; cho giờ nghỉ trưa (12–13h) khi không có lịch
+const HPX = 56, LPX = 22, L0 = 690, L1 = 810;   // px cho 1 giờ; nghỉ trưa 11:30–13:30 (phút) thu còn LPX px khi không có lịch
+const NDAY = { "5day": 5, week: 7 };   // các kiểu xem lưới giờ: số ngày (5 ngày = Thứ Hai – Thứ Sáu)
 const toMin = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); return h * 60 + (m || 0); };
 function spanOf(x) {
   if (x.k === "hop") { const st = toMin(x.h.start), en = toMin(x.h.end); return isNaN(st) ? null : [st, en > st ? en : st + 90]; }
@@ -121,17 +122,19 @@ function weekGrid(days, src, today) {
   const per = days.map((d) => lanes(dayItems(d, src)));
   const all = per.flat();
   const lo = Math.floor(Math.min(7 * 60, ...all.map((o) => o.sp[0])) / 60), hi = Math.ceil(Math.max(17 * 60, ...all.map((o) => o.sp[1])) / 60);
-  // Nghỉ trưa 12:00–13:00 hiếm khi có lịch: thu hẹp còn LPX px (tuần nào có lịch trong giờ này thì giữ nguyên)
-  const cut = lo <= 12 && hi >= 13 && !all.some((o) => o.sp[0] < 780 && o.sp[1] > 720) ? HPX - LPX : 0;
-  const y = (m) => ((m - lo * 60) / 60) * HPX - (m <= 720 ? 0 : m >= 780 ? cut : ((m - 720) / 60) * cut), H = y(hi * 60);
+  // Nghỉ trưa 11:30–13:30 hiếm khi có lịch: thu hẹp còn LPX px (khi có lịch trong giờ này thì giữ nguyên)
+  const cut = lo * 60 <= L0 && hi * 60 >= L1 && !all.some((o) => o.sp[0] < L1 && o.sp[1] > L0) ? ((L1 - L0) / 60) * HPX - LPX : 0;
+  const y = (m) => ((m - lo * 60) / 60) * HPX - (m <= L0 ? 0 : m >= L1 ? cut : ((m - L0) / (L1 - L0)) * cut), H = y(hi * 60);
+  const inLunch = (h) => cut && h * 60 > L0 && h * 60 < L1;
   const hours = [...Array(hi - lo + 1)].map((_, i) => lo + i);
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-  const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).map((h) => `<span class="${cut && h === 12 ? "lunch" : ""}" style="top:${y(h * 60)}px">${cut && h === 12 ? "Trưa" : `${String(h).padStart(2, "0")}:00`}</span>`).join("")}</div>`;
-  const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}${cut ? `<i class="tg-lunch" style="top:${y(720)}px;height:${LPX}px"></i>` : ""}
+  const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).filter((h) => !inLunch(h)).map((h) => `<span style="top:${y(h * 60)}px">${String(h).padStart(2, "0")}:00</span>`).join("")}${cut ? `<span class="lunch" style="top:${y(L0) + LPX / 2}px">Trưa</span>` : ""}</div>`;
+  const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).filter((h) => !inLunch(h)).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}${cut ? `<i class="tg-lunch" style="top:${y(L0)}px;height:${LPX}px"></i>` : ""}
     ${d === today && nowM >= lo * 60 && nowM <= hi * 60 ? `<i class="tg-now" style="top:${y(nowM)}px"></i>` : ""}
     ${os.map((o) => `<div class="tg-ev" style="top:${y(o.sp[0]) + 1}px;min-height:${y(o.sp[1]) - y(o.sp[0]) - 2}px;${o.split || o.n < 2 ? `left:calc(${(o.col / o.n) * 100}% + 2px);width:calc(${100 / o.n}% - 4px)` : `left:calc(${o.col * 28}% + 2px);width:calc(${100 - o.col * 28}% - 4px);z-index:${o.col + 1}`}">${itemHtml(o.x, false)}</div>`).join("")}</div>`;
-  return `<div class="cal-wk tg"><div class="tg-head"><div></div>${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div></div>`).join("")}</div>
-    <div class="tg-body"><div class="tg-axis-w">${axis}</div>${days.map((d, i) => col(d, per[i])).join("")}</div></div>`;
+  const gc = `style="--n:${days.length}"`;
+  return `<div class="cal-wk tg tg-n${days.length}"><div class="tg-head" ${gc}><div></div>${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div></div>`).join("")}</div>
+    <div class="tg-body" ${gc}><div class="tg-axis-w">${axis}</div>${days.map((d, i) => col(d, per[i])).join("")}</div></div>`;
 }
 
 /** Lịch tuần / tháng dùng chung cho "Lịch dạy + coi thi" (của tôi) và "Lịch dạy của tổ". top: phần đầu thẻ (ô tick, chú thích). */
@@ -139,19 +142,21 @@ function calHtml(src, views, top = "") {
   const today = todayIso();
   if (!anchor) anchor = today;
   if (!views.includes(view)) view = "week";
-  const label = { list: "Danh sách GV", week: "Tuần", wlist: "Tuần dạng danh sách", month: "Tháng" };
-  const m = monday(anchor), days = [...Array(7)].map((_, i) => addDays(m, i)), y = anchor.slice(0, 4), month = Number(anchor.slice(5, 7));
-  const range = view === "week" || view === "wlist" ? `${Number(days[0].slice(8))}${days[0].slice(5, 7) !== days[6].slice(5, 7) ? `/${Number(days[0].slice(5, 7))}` : ""}–${Number(days[6].slice(8))} tháng ${Number(days[6].slice(5, 7))}, ${days[6].slice(0, 4)}` : view === "month" ? `Tháng ${month}/${y}` : "";
+  const label = { list: "Danh sách GV", "5day": "5 ngày", week: "Tuần", wlist: "Tuần dạng danh sách", month: "Tháng" };
+  const nd = NDAY[view] || 7, d0 = monday(anchor);
+  const days = [...Array(nd)].map((_, i) => addDays(d0, i)), y = anchor.slice(0, 4), month = Number(anchor.slice(5, 7)), dz = days[days.length - 1];
+  const range = view === "month" ? `Tháng ${month}/${y}` : view === "list" ? ""
+    : `${Number(days[0].slice(8))}${days[0].slice(5, 7) !== dz.slice(5, 7) ? `/${Number(days[0].slice(5, 7))}` : ""}–${Number(dz.slice(8))} tháng ${Number(dz.slice(5, 7))}, ${dz.slice(0, 4)}`;
   const nav = `<div class="cal-nav">${view === "list" ? "" : `<button data-cal="-1" aria-label="Trước">‹</button><button data-cal="0">Hôm nay</button><button data-cal="1" aria-label="Sau">›</button><b class="cal-range">${range}</b>`}
     <div class="seg">${views.map((v) => `<button class="${view === v ? "on" : ""}" data-calv="${v}">${label[v]}</button>`).join("")}</div></div>`;
   const wrap = (body) => `<div class="card flush cal-card">${top}${nav}${body}</div>`;
   if (view === "list") return wrap(`<div class="cal-pad">${listHtml(src.tkb.filter(tkbInHk))}</div>`);
-  if (view === "week" || view === "wlist") {
+  if (NDAY[view] || view === "wlist") {
     if (!days.includes(selDay)) selDay = days.includes(today) ? today : days[0];
-    const grid = view === "week" ? weekGrid(days, src, today) : `<div class="cal-wk">${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div>
+    const grid = NDAY[view] ? weekGrid(days, src, today) : `<div class="cal-wk">${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div>
       <div class="cal-bd">${dayItems(d, src).map((x) => itemHtml(x, false)).join("")}</div></div>`).join("")}</div>`;
     // điện thoại: dải 7 ngày + danh sách của ngày đang chọn
-    const strip = `<div class="cal-strip">${days.map((d) => `<button class="${d === selDay ? "on" : ""} ${d === today ? "today" : ""} ${dayItems(d, src).length ? "has" : ""}" data-selday="${d}"><span>${["", "", "T2", "T3", "T4", "T5", "T6", "T7", "CN"][thuOf(d)]}</span><b>${Number(d.slice(8))}</b></button>`).join("")}</div>
+    const strip = `<div class="cal-strip" style="grid-template-columns:repeat(${nd},1fr)">${days.map((d) => `<button class="${d === selDay ? "on" : ""} ${d === today ? "today" : ""} ${dayItems(d, src).length ? "has" : ""}" data-selday="${d}"><span>${["", "", "T2", "T3", "T4", "T5", "T6", "T7", "CN"][thuOf(d)]}</span><b>${Number(d.slice(8))}</b></button>`).join("")}</div>
       <div class="cal-dl"><div class="cal-dl-h">${thuFull(selDay)}, ${selDay.split("-").reverse().join("/")}</div>${dayItems(selDay, src).map((x) => itemHtml(x, false)).join("") || `<p class="muted">Không có lịch.</p>`}</div>`;
     return wrap(grid + `<div class="cal-mob">${strip}</div>`);
   }
@@ -178,7 +183,7 @@ export function myTkbHtml() {
   const n = (S.tkbMine || []).length;
   const top = `<div class="cal-top"><div class="cal-show"><label class="check"><input type="checkbox" id="calDay" ${showDay ? "checked" : ""}> Lịch dạy</label><label class="check"><input type="checkbox" id="calThi" ${showThi ? "checked" : ""}> Lịch coi thi</label><label class="check"><input type="checkbox" id="calHop" ${showHop ? "checked" : ""}> Lịch họp</label></div>
     <span class="grow"></span><div class="cal-legend"><i class="lg-thi"></i>Coi thi <i class="lg-day"></i>Giảng dạy <i class="lg-ch"></i>Đổi lịch <i class="lg-hop"></i>Họp</div></div>`;
-  return n || myHops().length || (S.myYear || []).length ? calHtml(mine(), ["week", "month"], top) : `<div class="card center muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</div>`;
+  return n || myHops().length || (S.myYear || []).length ? calHtml(mine(), ["5day", "week", "month"], top) : `<div class="card center muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</div>`;
 }
 
 /** Lịch dạy của tổ (hoặc cả khoa): xem theo danh sách GV, tuần, tháng; lọc một GV. */
@@ -235,7 +240,7 @@ export function myTkbClick(e) {
   if ((el = e.target.closest("[data-cal]"))) {
     const n = Number(el.dataset.cal);
     if (!n) anchor = todayIso();
-    else if (view === "week" || view === "wlist") anchor = addDays(anchor, 7 * n);
+    else if (view !== "month") anchor = addDays(anchor, 7 * n);
     else { const d = new Date(anchor + "T00:00:00"); d.setDate(1); d.setMonth(d.getMonth() + n); anchor = isoOf(d); }
     S.render(); return true;
   }
