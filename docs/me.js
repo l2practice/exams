@@ -190,19 +190,22 @@ const myCount = (dotId) => S.myYear.filter((r) => r.dotId === dotId).length;
 export function registerHtml() {
   const dots = S.dots.filter((d) => statusOf(d) !== "SOAN" && (isManager() || !notOpenYet(d))).sort(openFirst);   // đợt đang soạn / chưa tới giờ mở: GV chưa thấy
   wakeAtOpen();
-  if (S.regsErr) return `<div class="card center muted">Không tải được danh sách đăng ký. Kiểm tra mạng rồi tải lại trang.</div>`;
-  if (dots.some((d) => !S.regsBy[d.id])) return `<div class="card center muted">Đang tải danh sách ca thi…</div>`;   // chưa đủ dữ liệu thì không hiện số chỗ trống
   if (!dots.length) {
     const soon = S.dots.filter(notOpenYet).map((d) => d.openAt.toMillis()).sort()[0];
     return `<div class="card center"><b>Chưa có đợt thi nào mở đăng ký.</b>${soon ? `<p class="muted" style="margin:8px 0 0">Đợt mới mở lúc <b>${hm(soon)}</b>.</p>` : ""}</div>`;
   }
   if (!dots.some((d) => d.id === S.fDot)) S.fDot = dots[0].id;                 // mặc định: đợt đang mở gần nhất
   const shown = dots.filter((d) => d.id === S.fDot);
+  // Chỉ tải ca thi + đăng ký của đợt đang xem (giảng viên); chưa đủ dữ liệu thì không hiện số chỗ trống
+  if (!S.allRegs) S.loadDot?.(S.fDot);
+  if (S.regsErr) return `<div class="card center muted">Không tải được danh sách đăng ký. Kiểm tra mạng rồi tải lại trang.</div>`;
+  const waiting = !S.regsBy[S.fDot] || !S.slotsBy[S.fDot];
   const dl = (d) => notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
   const bar = dots.length > 1 ? `<div class="dotpick" role="tablist" aria-label="Chọn đợt thi"><span class="dotpick-h">Chọn đợt thi:</span>${dots.map((d) => `<button role="tab" aria-selected="${d.id === S.fDot}" class="${d.id === S.fDot ? "on" : ""}" data-dot="${esc(d.id)}"><b>${esc(d.name)}</b><small>${esc(dl(d))} · ${myCount(d.id)} ca của bạn</small></button>`).join("")}</div>` : "";
   const today = todayIso(), list = regView === "list";
   const viewSeg = `<div class="toolbar reg-view">${list ? `<label class="check"><input type="checkbox" id="regFree" ${regFree ? "checked" : ""}> Chỉ ca còn chỗ</label>` : ""}<span class="grow"></span>
     <div class="seg" role="tablist" aria-label="Kiểu xem"><button class="${list ? "" : "on"}" data-regview="table">${icon("calendar")} Bảng</button><button class="${list ? "on" : ""}" data-regview="list">${icon("list")} Danh sách</button></div></div>`;
+  if (waiting) return bar + `<div class="card center muted">Đang tải danh sách ca thi…</div>`;
   return bar + viewSeg + shown.map((d) => (list ? listFor : gridFor)(d, myIds(), (s) => s.date >= today)).join("");
 }
 

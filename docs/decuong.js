@@ -11,7 +11,7 @@ const tick = () => { if (cur && cur.t0) { cur.sec += (Date.now() - cur.t0) / 100
 const flush = () => { if (!cur?.ref) return; tick(); updateDoc(cur.ref, { sec: Math.round(cur.sec), last: serverTimestamp() }).catch(() => {}); };
 document.addEventListener("visibilitychange", () => { if (!cur) return; if (document.visibilityState === "visible") cur.t0 = Date.now(); else flush(); });
 addEventListener("pagehide", flush);
-setInterval(() => { if (cur && document.visibilityState === "visible") flush(); }, 30000);
+setInterval(() => { if (cur && document.visibilityState === "visible") flush(); }, 300000);   // 5 phút/lần (ẩn tab, đóng đề cương thì ghi ngay): đỡ lượt ghi
 
 function close() {
   flush(); cur = null;

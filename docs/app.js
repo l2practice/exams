@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, getDocs, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, getDocs, documentId, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, isRegOpen, notOpenYet, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -284,7 +284,7 @@ function render() {
     refreshAddList();
     return;
   }
-  if (S.route === "me:register" && !S.allRegs) S.loadAllRegs();
+  if ((S.route === "me:rade" || S.route === "mg:rade") && !S.radeAllOn) { S.loadAllRade(); S.loadAllSlots(); }   // bảng toàn khoa + ngày thi theo lịch
   if (S.route === "mg:news" && !S.newsOn) {        // Hoạt động: chỉ tải khi mở trang này lần đầu (đỡ 300 lượt đọc mỗi lần đăng nhập)
     S.newsOn = true;
     S.unsub.push(onSnapshot(query(collection(db, "news"), orderBy("at", "desc"), limit(300)), (qs) => { S.news = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
@@ -332,7 +332,8 @@ $("pwForm").onsubmit = async (e) => {
 // =====================================================================  Nạp dữ liệu
 onAuthStateChanged(auth, async (u) => {
   S.unsub.forEach((f) => f()); S.unsub = [];
-  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false; S.regsErr = false;
+  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false; S.allSlots = false; S.regsErr = false;
+  S.mySlots = {}; mySlotSeen.clear(); S.vdSlots = []; S.vdOn = false; S.radeAllOn = false; S.rade = []; S.radeMine = [];
   Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
@@ -368,7 +369,7 @@ onAuthStateChanged(auth, async (u) => {
   }));
   // Quản trị (x) thấy mọi GV; tổ trưởng chỉ thấy GV tổ mình. Luật Firestore cũng ép đúng như vậy.
   S.teachersLoaded = !isManager();
-  S.allRegs = isManager();
+  S.allRegs = isManager(); S.allSlots = isManager();
   if (isManager()) {
     const q = isFaculty() ? collection(db, "teachers") : query(collection(db, "teachers"), where("to", "==", S.me.leadTo));
     S.unsub.push(onSnapshot(q, (qs) => { S.teachersAll = qs.docs.map((d) => ({ email: d.id, ...d.data() })); S.teachersLoaded = true; S.render(); }));
@@ -379,7 +380,7 @@ onAuthStateChanged(auth, async (u) => {
     applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
     const ids = new Set(S.dotsAll.map((d) => d.id));
     for (const id of Object.keys(S.unsubDots)) if (!ids.has(id)) { S.unsubDots[id](); delete S.unsubDots[id]; delete S.slotsBy[id]; delete S.regsBy[id]; }
-    for (const id of ids) if (!S.unsubDots[id]) subscribeDot(id); else wantRegs(id);   // đợt mở lại / đổi trạng thái thì tải đăng ký
+    for (const id of ids) { S.unsubDots[id] ||= () => dropDot(id); wantDot(id); }
     S.dotsLoaded = true;
     S.render();
   }));
@@ -392,6 +393,7 @@ onAuthStateChanged(auth, async (u) => {
     : query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || ""), where("to", "==", S.me.leadTo)), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "regs"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.myYear = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    fetchMySlots();
     S.render();
   }));
   // Công bố phân công ra đề & chấm thi (theo học kỳ, từng tổ): chưa công bố thì GV thấy "Chưa phân công"
@@ -401,12 +403,24 @@ onAuthStateChanged(auth, async (u) => {
     S.radePub = Object.fromEntries(qs.docs.map((d) => [d.id, !!d.data().on]));
     S.render();
   }, () => { S.radePub = {}; }));
-  // Ra đề & chấm thi: mọi GV xem phân công toàn khoa trong năm học; "của tôi" = môn mình ra đề / chấm
-  S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
-    S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    S.radeMine = S.rade.filter((r) => r.raDe === email || (r.raDes || []).includes(email) || r.gk1 === email || r.gk2 === email || (r.gks || []).includes(email) || (r.gk1s || []).includes(email) || (r.gk2s || []).includes(email));
-    S.render();
-  }));
+  // Ra đề & chấm thi: "của tôi" = môn mình ra đề / chấm. Quản lý tải cả khoa ngay; giảng viên chỉ tải phần của mình
+  // (7 truy vấn nhỏ theo từng vai trò), bảng toàn khoa chỉ tải khi mở trang Ra đề hoặc tìm kiếm.
+  const isMine = (r) => r.raDe === email || (r.raDes || []).includes(email) || r.gk1 === email || r.gk2 === email || (r.gks || []).includes(email) || (r.gk1s || []).includes(email) || (r.gk2s || []).includes(email);
+  S.loadAllRade = () => {
+    if (S.radeAllOn) return; S.radeAllOn = true;
+    S.unsub.push(onSnapshot(query(collection(db, "rade"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
+      S.rade = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+      S.radeMine = S.rade.filter(isMine);
+      S.render();
+    }));
+  };
+  if (isManager()) S.loadAllRade();
+  else {
+    const part = {};
+    const merge = () => { if (S.radeAllOn) return; const m = new Map(); Object.values(part).flat().forEach((r) => m.set(r.id, r)); S.radeMine = [...m.values()].filter((r) => r.namHoc === S.cfg.namHoc && isMine(r)); S.render(); };
+    [["raDe", "=="], ["gk1", "=="], ["gk2", "=="], ["raDes", "array-contains"], ["gks", "array-contains"], ["gk1s", "array-contains"], ["gk2s", "array-contains"]].forEach(([f, op]) =>
+      S.unsub.push(onSnapshot(query(collection(db, "rade"), where(f, op, email)), (qs) => { part[f] = qs.docs.map((d) => ({ id: d.id, ...d.data() })); merge(); }, () => {})));
+  }
   // Phân công giảng dạy: quản trị / thư ký thấy cả 3 tổ; tổ trưởng và GV chỉ thấy tổ mình (luật Firestore ép như vậy)
   const myTo = Number(S.me.leadTo || S.me.to) || 0;
   if (isFaculty() || myTo) {
@@ -437,18 +451,48 @@ function subRegs(id) {
   });
   return regReady[id];
 }
-function wantRegs(id) {
-  if (S.allRegs) subRegs(id);
+// Ca thi của cả khoa: quản lý tải ngay; giảng viên chỉ tải khi mở trang Đăng ký coi thi, Ra đề, hoặc tìm kiếm.
+// Trang Tổng quan / Lịch / Ca của tôi chỉ cần các ca mình đã đăng ký (fetchMySlots).
+const slotSubs = {}, slotReady = {};
+function subSlots(id) {
+  if (slotSubs[id]) return slotReady[id];
+  slotReady[id] = new Promise((done) => {
+    slotSubs[id] = onSnapshot(query(collection(db, "slots"), where("dotId", "==", id)), (qs) => {
+      S.slotsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.active !== false);
+      done(); S.render();
+    }, () => { S.regsErr = true; done(); S.render(); });
+  });
+  return slotReady[id];
+}
+function wantDot(id) { if (S.allSlots) subSlots(id); if (S.allRegs) subRegs(id); }
+function dropDot(id) {
+  if (slotSubs[id]) { slotSubs[id](); delete slotSubs[id]; delete slotReady[id]; }
+  if (regSubs[id]) { regSubs[id](); delete regSubs[id]; delete regReady[id]; }
+}
+S.loadAllSlots = () => { if (S.allSlots) return; S.allSlots = true; (S.dotsAll || []).forEach((d) => subSlots(d.id)); };
+/** Chỉ các ca vấn đáp của năm học (vài tài liệu): đủ để Tổng quan biết môn nào thi vấn đáp mà không tải cả lịch thi. */
+S.loadVdSlots = () => {
+  if (S.vdOn) return; S.vdOn = true;
+  getDocs(query(collection(db, "slots"), where("vanDap", "==", true), where("namHoc", "==", S.cfg.namHoc || "")))
+    .then((qs) => { S.vdSlots = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.active !== false); S.render(); }).catch(() => { S.vdOn = false; });
+};
+/** Các ca mình đã đăng ký (đọc một lần theo mã ca, 30 mã/lượt): đủ cho Tổng quan, Lịch, Ca của tôi. */
+const mySlotSeen = new Set();
+async function fetchMySlots() {
+  if (S.allSlots) return;
+  const ids = [...new Set((S.myYear || []).map((r) => r.slotId))].filter((id) => id && !mySlotSeen.has(id));
+  if (!ids.length) return;
+  ids.forEach((id) => mySlotSeen.add(id));
+  try {
+    for (let i = 0; i < ids.length; i += 30) {
+      const qs = await getDocs(query(collection(db, "slots"), where(documentId(), "in", ids.slice(i, i + 30))));
+      qs.docs.forEach((d) => { const x = { id: d.id, ...d.data() }; if (x.active !== false) S.mySlots[d.id] = x; });
+    }
+  } catch { ids.forEach((id) => mySlotSeen.delete(id)); }
+  S.render();
 }
 /** Người coi cùng một ca: dùng dữ liệu đã có, chưa có thì đọc một lần đúng ca đó. */
 S.regsOfSlot = async (slotId, dotId) => S.regsBy[dotId] ? S.regsBy[dotId].filter((x) => x.slotId === slotId)
   : (await getDocs(query(collection(db, "regs"), where("slotId", "==", slotId)))).docs.map((d) => ({ id: d.id, ...d.data() }));
-S.loadAllRegs = () => { S.allRegs = true; return Promise.all((S.dotsAll || []).map((d) => subRegs(d.id))); };
-function subscribeDot(id) {
-  const a = onSnapshot(query(collection(db, "slots"), where("dotId", "==", id)), (qs) => {
-    S.slotsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.active !== false);
-    wantRegs(id);
-    S.render();
-  });
-  S.unsubDots[id] = () => { a(); if (regSubs[id]) { regSubs[id](); delete regSubs[id]; delete regReady[id]; } };
-}
+S.loadDot = (id) => { if (id) { subSlots(id); subRegs(id); } };   // trang Đăng ký coi thi: chỉ đợt đang xem
+S.loadAllRegs = () => { S.loadAllSlots(); S.allRegs = true; return Promise.all((S.dotsAll || []).flatMap((d) => [subSlots(d.id), subRegs(d.id)])); };

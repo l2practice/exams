@@ -192,7 +192,7 @@ export function initSearch() {
   if (!inp || inp.dataset.ready) return;
   inp.dataset.ready = "1";
   let t;
-  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (inp.value.trim() && !S.allRegs) S.loadAllRegs?.(); render(); }, 150); });   // chỉ tải đăng ký cả khoa khi thật sự tìm
+  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { if (inp.value.trim() && !S.allRegs) { S.loadAllRade?.(); S.loadAllRegs?.().then(() => setTimeout(render, 300)); } render(); }, 150); });   // chỉ tải dữ liệu cả khoa khi thật sự tìm; tải xong thì tìm lại
   inp.addEventListener("focus", render);
   inp.addEventListener("keydown", (e) => { if (e.key === "Escape") { inp.value = ""; $("qResults").hidden = true; inp.blur(); } });
   // composedPath: nút vừa bấm có thể đã bị vẽ lại (rời khỏi trang) nên không dùng closest

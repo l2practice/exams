@@ -176,7 +176,7 @@ function examDays(hocPhan) {
 }
 export function isVanDap(hocPhan) {
   const k = norm(hocPhan);
-  return /\b(noi|speaking|van dap)\b/.test(k) || Object.values(S.slotsBy).flat().some((s) => s.vanDap && s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon))));
+  return /\b(noi|speaking|van dap)\b/.test(k) || [...Object.values(S.slotsBy).flat(), ...(S.vdSlots || [])].some((s) => s.vanDap && s.mon && (norm(s.mon).includes(k) || k.includes(norm(s.mon))));
 }
 /** Ca thi vấn đáp: chọn trong ô Ca; chưa chọn thì đọc từ chữ "Ca 1…" của ô ca / hình thức. */
 const caOf = (r) => Number(r.caThi) || Number((String(r.thiNote || "").match(/ca\s*([1-4])\b/i) || [])[1] || 0);

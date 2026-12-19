@@ -317,7 +317,8 @@ function scheduleAutoSync() {
     if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'autoSyncRun')) ScriptApp.newTrigger('autoSyncRun').timeBased().after(AUTO_DELAY_MS).create();
   } finally { lock.releaseLock(); }
 }
-function autoSyncRun() {
+function autoSyncRun() { return withUse('autoSyncRun', autoSyncRun_); }
+function autoSyncRun_() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return;
   try {
@@ -398,7 +399,18 @@ function syncUp(opts) {
   const caTimes = {}; [1, 2, 3, 4].forEach((c) => (caTimes[c] = cfg.ca[c]));
   writes.push({ path: 'config/main', data: { namHoc: cfg.namHoc, minCa: cfg.toiThieu, khoaNam1: Number(cfg.khoaNam1 || 0),
     khoaHopLe: cfg.khoaHopLe.split(',').map((x) => Number(x.trim())).filter(Boolean), caTimes } });
-  fsCommit(writes);
+  // Chỉ ghi tài liệu có thay đổi so với lần đồng bộ trước (dấu lưu ở Script Properties). Mỗi 7 ngày, hoặc khi bấm menu
+  // "Đồng bộ lên Firebase", ghi lại toàn bộ một lần để đối soát nếu dữ liệu bị sửa ngoài Sheet.
+  const props0 = PropertiesService.getScriptProperties();
+  const full = opts.full || Date.now() - Number(props0.getProperty('SYNC_FULL_AT') || 0) > 7 * 86400000;
+  const prev = full ? {} : JSON.parse(props0.getProperty('SYNC_SIGS') || '{}'), sigs = {};
+  const sigOf = (w) => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+    JSON.stringify(w.data, (k, v) => (k === 'deadline' && v === far.toISOString() ? 'far' : v)))).slice(0, 12);   // hạn mặc định "1 năm nữa" không tính là đổi
+  writes.forEach((w) => (sigs[w.path] = sigOf(w)));
+  fsCommit(writes.filter((w) => prev[w.path] !== sigs[w.path]));
+  const sigJson = JSON.stringify(sigs);
+  if (sigJson.length < 8500) props0.setProperty('SYNC_SIGS', sigJson); else props0.deleteProperty('SYNC_SIGS');   // quá dài: lần sau ghi lại toàn bộ
+  if (full) props0.setProperty('SYNC_FULL_AT', String(Date.now()));
 
   let acct;
   try { acct = ensureAccounts(teachers); } catch (e) { acct = { created: 0, existing: 0, failed: [String(e.message || e)], createdEmails: [] }; }
@@ -437,7 +449,7 @@ function syncUp(opts) {
 }
 function menuSyncUp() { fullAuth();
   CacheService.getScriptCache().remove('cfg');                                 // vừa sửa CauHinh thì áp dụng ngay
-  const r = syncUp(), a = r.acct;
+  const r = syncUp({ full: true }), a = r.acct;
   SpreadsheetApp.getUi().alert(`Đã đồng bộ ${r.dots} đợt thi và ${r.teachers} giảng viên lên Firebase.\nTài khoản đăng nhập: tạo mới ${a.created}, đã có ${a.existing}.` +
     (r.migrated.length ? `\nĐã chuyển dữ liệu sang email mới:\n${r.migrated.join('\n')}` : '') +
     (r.removed.length ? `\nĐã gỡ ${r.removed.length} giảng viên không còn trong sheet: ${r.removed.join(', ')}.` : '') +
@@ -452,6 +464,11 @@ function menuSyncUp() { fullAuth();
  */
 function doGet() { return ContentService.createTextOutput('OK'); }
 function doPost(e) {
+  let action = '?';
+  try { action = String(JSON.parse((e && e.postData && e.postData.contents) || '{}').action || '?').slice(0, 20); } catch (err) { /* bỏ qua */ }
+  return withUse('doPost:' + action, () => doPost_(e));
+}
+function doPost_(e) {
   const out = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   try {
     const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
@@ -659,6 +676,20 @@ function resetPassword(email) {
 }
 
 // ---------------------------------------------------------------- Firestore REST
+// ---------------------------------------------------------------- Đếm lượt đọc / ghi Firestore theo từng lần chạy (xem ở Apps Script → Lần thực thi)
+// Chỉ ghi ra console: tên tác vụ, thời gian, số đọc / ghi / xoá theo bộ sưu tập. Không ghi email, tên hay nội dung tài liệu.
+const USE = { r: {}, w: 0, d: 0, depth: 0 };
+function useRead(col, n) { USE.r[col] = (USE.r[col] || 0) + Math.max(1, n); }   // truy vấn rỗng vẫn tính 1 lượt
+function withUse(tag, fn) {
+  const t0 = Date.now(), top = USE.depth++ === 0;
+  if (top) { USE.r = {}; USE.w = 0; USE.d = 0; }
+  let ok = 'ok';
+  try { return fn(); } catch (e) { ok = 'lỗi'; throw e; } finally {
+    USE.depth--;
+    if (top) { const reads = Object.values(USE.r).reduce((a, b) => a + b, 0);
+      console.log(`[firestore] ${tag} · ${ok} · ${Date.now() - t0}ms · đọc ${reads} ${JSON.stringify(USE.r)} · ghi ${USE.w} · xoá ${USE.d}`); }
+  }
+}
 function fsBase() { return `https://firestore.googleapis.com/v1/projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents`; }
 function fsFetch(url, method, body) {
   const res = UrlFetchApp.fetch(url, {
@@ -697,6 +728,7 @@ function fromFields(f) { const o = {}; Object.keys(f).forEach((k) => (o[k] = fro
 function fsCommit(writes) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
   for (let i = 0; i < writes.length; i += 400) {
+    USE.w += Math.min(400, writes.length - i);
     fsFetch(fsBase() + ':commit', 'post', {
       writes: writes.slice(i, i + 400).map((w) => ({ update: { name: root + w.path, fields: fields(w.data) }, updateMask: { fieldPaths: Object.keys(w.data) } })),
     });
@@ -705,6 +737,7 @@ function fsCommit(writes) {
 /** Atomic mix of upserts and deletes for member shift operations. */
 function fsCommitOps(ops) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
+  ops.forEach((op) => (op.delete ? USE.d++ : USE.w++));
   fsFetch(fsBase() + ':commit', 'post', { writes: ops.map((op) => op.delete
     ? { delete: root + op.path }
     : { update: { name: root + op.path, fields: fields(op.data) }, updateMask: { fieldPaths: Object.keys(op.data) } }) });
@@ -712,10 +745,13 @@ function fsCommitOps(ops) {
 /** Truy vấn một collection theo field == value (Firestore runQuery). */
 function fsQuery(col, field, value) {
   const r = fsFetch(fsBase() + ':runQuery', 'post', { structuredQuery: { from: [{ collectionId: col }], where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: fv(value) } } } });
-  return (r || []).filter((x) => x.document).map((x) => Object.assign({ _id: x.document.name.split('/').pop() }, fromFields(x.document.fields || {})));
+  const out = (r || []).filter((x) => x.document).map((x) => Object.assign({ _id: x.document.name.split('/').pop() }, fromFields(x.document.fields || {})));
+  useRead(col, out.length);
+  return out;
 }
 function fsDelete(paths) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
+  USE.d += paths.length;
   for (let i = 0; i < paths.length; i += 400) fsFetch(fsBase() + ':commit', 'post', { writes: paths.slice(i, i + 400).map((p) => ({ delete: root + p })) });
 }
 /** Đổi email của một GV trong mọi dữ liệu đã có: đăng ký ca (regs, claims), TKB, đổi giờ giảng, phân công ra đề.
@@ -769,7 +805,7 @@ function menuChangeEmail() { fullAuth();
   if (!t) return ui.alert(`Chưa có ${newE} trong tab GiaoVien. Sửa email trong tab GiaoVien trước rồi chạy lại.`);
   if (ui.alert('Xác nhận', `Chuyển toàn bộ dữ liệu của ${t.name}\ntừ ${oldE}\nsang ${newE}?\n\n(ca coi thi đã đăng ký, thời khoá biểu, đổi giờ giảng, phân công ra đề & chấm thi, phân công giảng dạy)`, ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   const n = migrateEmail(oldE, newE);
-  const r = syncUp();   // tạo tài khoản đăng nhập cho email mới, gỡ email cũ
+  const r = syncUp({ full: true });   // tạo tài khoản đăng nhập cho email mới, gỡ email cũ
   ui.alert(`Đã chuyển ${n} mục sang ${newE}.` + (r.acct.created ? `\nĐã tạo tài khoản đăng nhập mới (mật khẩu mặc định).` : '') +
     `\n\nPhân công ra đề / chấm thi: bấm "Gửi mail báo phân công" trên web để gửi lại tới email mới.`);
 }
@@ -781,12 +817,13 @@ function fsList(col) {
     (r.documents || []).forEach((d) => out.push(Object.assign({ _id: d.name.split('/').pop() }, fromFields(d.fields || {}))));
     token = r.nextPageToken || '';
   } while (token);
+  useRead(col, out.length);
   return out;
 }
 
 // ---------------------------------------------------------------- Đăng ký / đổi / huỷ ca (server authoritative)
 function readDoc(path) {
-  try { const d = fsFetch(fsBase() + '/' + path); return Object.assign({ _id: path.split('/').pop() }, fromFields(d.fields || {})); }
+  try { useRead(path.split('/')[0], 1); const d = fsFetch(fsBase() + '/' + path); return Object.assign({ _id: path.split('/').pop() }, fromFields(d.fields || {})); }
   catch (e) { return null; }
 }
 /** Đọc nhiều tài liệu một lần (batchGet, 100/lượt). Trả Map id → tài liệu; tài liệu không tồn tại thì bỏ qua.
@@ -795,6 +832,7 @@ function fsGetMany(paths) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`, out = new Map();
   for (let i = 0; i < paths.length; i += 100) {
     const res = fsFetch(fsBase() + ':batchGet', 'post', { documents: paths.slice(i, i + 100).map((p) => root + p) });
+    useRead(paths[i].split('/')[0], Math.min(100, paths.length - i));
     (res || []).forEach((x) => { if (x.found) { const id = x.found.name.split('/').pop(); out.set(id, Object.assign({ _id: id }, fromFields(x.found.fields || {}))); } });
   }
   return out;
@@ -1081,7 +1119,15 @@ function syncDown(ma) {
 
 // ---------------------------------------------------------------- Sao lưu Firebase -> Sheet (6 giờ/lần)
 /** Firebase là nơi lưu chính; Sheet chỉ là bản sao lưu: mỗi đợt một tab DangKy_<mã đợt>, cộng tab SaoLuu_DoiGioGiang. */
-function backupAll() {
+function backupAll(e) {
+  // Lịch cài sẵn 6 giờ/lần; chạy theo lịch thì chỉ sao lưu nếu lần trước đã quá 11 giờ (≈ 2 lần/ngày, đỡ ~1.000 lượt đọc/ngày).
+  const props = PropertiesService.getScriptProperties();
+  if (e && e.triggerUid && Date.now() - Number(props.getProperty('BACKUP_AT') || 0) < 11 * 3600000) return null;
+  const r = withUse('backupAll', backupAll_);
+  props.setProperty('BACKUP_AT', String(Date.now()));
+  return r;
+}
+function backupAll_() {
   const cfg = getCfg(true), ss = SpreadsheetApp.getActive(), at = Utilities.formatDate(new Date(), TZ, 'HH:mm dd/MM/yyyy');
   const regs = fsQuery('regs', 'namHoc', cfg.namHoc), slots = new Map();
   const dots = [...new Set(regs.map((r) => r.dotId))], byEmail = new Map(readTeachers().map((x) => [x.email, x]));   // tổ thật của GV lấy từ tab GiaoVien
@@ -1109,7 +1155,7 @@ function installBackup() { fullAuth();
   ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'backupAll').forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('backupAll').timeBased().everyHours(6).create();   // 6 giờ/lần cho đỡ tốn lượt đọc
   const r = backupAll();
-  SpreadsheetApp.getUi().alert(`Đã cài sao lưu tự động 6 giờ/lần và sao lưu ngay: ${r.regs} lượt đăng ký của ${r.dots} đợt, ${r.changes} ghi nhận đổi giờ giảng.`);
+  SpreadsheetApp.getUi().alert(`Đã cài sao lưu tự động (khoảng 12 giờ/lần) và sao lưu ngay: ${r.regs} lượt đăng ký của ${r.dots} đợt, ${r.changes} ghi nhận đổi giờ giảng.`);
 }
 
 // ---------------------------------------------------------------- Xuất MẪU
@@ -1289,7 +1335,8 @@ function installTriggers() { fullAuth();
 }
 
 /** Chạy mỗi giờ: ca nào còn ≤ N giờ nữa tới giờ CÓ MẶT (và chưa nhắc) → gửi mail, gộp các ca của cùng 1 GV vào 1 thư. Người gửi hiển thị là TỔ TRƯỞNG của GV đó. */
-function sendReminders() {
+function sendReminders() { return withUse('sendReminders', sendReminders_); }
+function sendReminders_() {
   const cfg = getCfg();
   const ss = SpreadsheetApp.getActive();
   const log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
@@ -1387,7 +1434,8 @@ function menuDcFolder() { fullAuth();
 
 // ---------------------------------------------------------------- Lịch họp: mail nhắc 2 tiếng trước giờ họp
 /** Chạy 15 phút / lần: cuộc họp bắt đầu trong vòng 2 tiếng tới (và chưa nhắc) → gửi mỗi GV dự họp một thư. Họp Khoa (to = 0): cả khoa; họp Tổ: GV của tổ. */
-function hopReminders() {
+function hopReminders() { return withUse('hopReminders', hopReminders_); }
+function hopReminders_() {
   const cfg = getCfg(), now = Date.now();
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), tmr = Utilities.formatDate(new Date(now + 86400000), TZ, 'yyyy-MM-dd');
   const list = fsQuery('hop', 'date', today).concat(Number(Utilities.formatDate(new Date(), TZ, 'H')) >= 22 ? fsQuery('hop', 'date', tmr) : [])   // chỉ đọc họp sắp tới, không đọc cả năm
@@ -1683,6 +1731,11 @@ function remindLeadsBeforeDeadline(cfg, log, sent, teachers) {
     const left = new Date(d.deadline).getTime() - now;
     if (left <= 0 || left > 48 * 3600000) return;
     if ([1, 2, 3].every((to) => sent.has(`lead48|${d._id}|${to}`))) return;   // đã nhắc đủ 3 tổ: khỏi đọc ca
+    // Tổ không thiếu người thì không bao giờ có dấu "đã nhắc" → trước đây mỗi giờ đều đọc lại cả đợt (48 lần).
+    // Nay kiểm tra tối đa 6 giờ/lần cho mỗi đợt (khoảng 8 lần trong 48 giờ), vẫn bắt được ca mới thiếu người.
+    const pk = 'LEAD48_AT_' + d._id, props = PropertiesService.getScriptProperties();
+    if (now - Number(props.getProperty(pk) || 0) < 6 * 3600000) return;
+    props.setProperty(pk, String(now));
     const slots = fsQuery('slots', 'dotId', d._id).filter((s) => s.active !== false && s.date >= Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
     const allRegs = fsQuery('regs', 'dotId', d._id);
     [1, 2, 3].forEach((to) => {

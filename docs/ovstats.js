@@ -19,6 +19,7 @@ export function statsCardHtml() {
     const s = findSlot(r.slotId), d = dots.find((x) => x.id === r.dotId);
     return { ...r, s, vd: !!s?.vanDap, hk: (d && dotHk(d)) || hkByDate(r.date), dotName: d?.name || "" };
   }).sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca);
+  if (!S.allSlots && (S.radeMine || []).some((r) => r.vanDap === undefined)) S.loadVdSlots?.();   // môn chưa ghi "vấn đáp": suy từ các ca vấn đáp của khoa
   const rade = (S.radeMine || []).filter((r) => r.namHoc === S.cfg.namHoc && radePubOn(r.to, r.hk)).map((r) => ({ ...r, hk: Number(r.hk) || 0, vd: r.vanDap ?? isVanDap(r.hocPhan) }))
     .sort((a, b) => a.hk - b.hk || (a.ngayThi || "9").localeCompare(b.ngayThi || "9") || String(a.hocPhan).localeCompare(String(b.hocPhan), "vi"));
   const has = (r, a, b) => r[b] === e || (r[a] || []).includes(e);

@@ -23,7 +23,7 @@ export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&a
 // ---- Trạng thái toàn app ----
 export const S = {
   user: null, me: null, cfg: null,
-  dots: [], slotsBy: {}, regsBy: {}, roster: [], teachersAll: [], myYear: [],
+  dots: [], slotsBy: {}, mySlots: {}, regsBy: {}, roster: [], teachersAll: [], myYear: [],
   pending: {},                                   // slotId -> "reg" | "cancel": hiện ngay trên bảng trong lúc máy chủ xử lý
   pick: null,                                   // ca đang chọn để xem trước
   route: "me:overview", scope: "to",                        // trang đang mở (mục trên thanh bên trái)
@@ -99,7 +99,7 @@ export const coSoTxt = (s) => (Number(s?.coSo) ? `Cơ sở ${s.coSo}` : "");
 export const slotWho = (s) => (!s ? "" : `${khoaTxt(s)} · ${nganhTxt(s)}${Number(s.coSo) ? ` · ${coSoTxt(s)}` : ""}`);
 export const slotId = (dot, iso, ca, khoa, nganh) => `${dot}-${iso.replace(/-/g, "")}-c${ca}-k${khoa}-${nganh}`;
 export const visibleSlots = (dotId) => (S.slotsBy[dotId] || []).filter((s) => totalNeed(s) > 0);
-export const findSlot = (id) => Object.values(S.slotsBy).flat().find((s) => s.id === id);
+export const findSlot = (id) => Object.values(S.slotsBy).flat().find((s) => s.id === id) || S.mySlots?.[id];   // giảng viên: chỉ có sẵn các ca của mình
 /** Xếp tên người Việt theo TÊN (chữ cuối), rồi tên đệm, rồi họ: "Lê Thu Hà" trước "Trần Văn Bình". */
 export const tenKey = (n) => String(n || "").trim().split(/\s+/).reverse().join(" ");
 export const byTen = (a, b) => tenKey(a).localeCompare(tenKey(b), "vi");
