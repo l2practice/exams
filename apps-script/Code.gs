@@ -1357,13 +1357,23 @@ function menuDcFolder() { fullAuth();
   const ok = ui.alert('Xem trước', lines.join('\n') + (extra.length ? `\n\nFile không khớp học phần nào: ${extra.join(', ')}` : '') + '\n\nGhi link vào web? (link cũ của các học phần này sẽ được thay)', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
   if (writes.length) fsCommit(writes);
-  const sh = ui.alert('Chia sẻ cho giảng viên', 'Giảng viên cần quyền XEM thư mục này mới đọc được đề cương trong app.\n\nChia sẻ thư mục (chỉ xem) cho mọi giảng viên trong tab GiaoVien?\n(Chọn No nếu thư mục đã chia sẻ sẵn.)', ui.ButtonSet.YES_NO);
+  const sh = ui.alert('Chia sẻ cho giảng viên', 'Giảng viên cần quyền XEM thư mục này mới đọc được đề cương trong app.\n\nChia sẻ thư mục (chỉ xem, không gửi email báo) cho mọi giảng viên trong tab GiaoVien?\n(Chọn No nếu thư mục đã chia sẻ sẵn.)', ui.ButtonSet.YES_NO);
   let shared = 0;
   if (sh === ui.Button.YES) {
     const have = new Set(folder.getViewers().concat(folder.getEditors()).map((u) => u.getEmail().toLowerCase()));
-    readTeachers().map((t) => t.email).filter((e) => e && !have.has(e)).forEach((e) => { try { folder.addViewer(e); shared++; } catch (err) { console.error(e + ': ' + err.message); } });
+    readTeachers().map((t) => t.email).filter((e) => e && !have.has(e)).forEach((e) => { try { shareNoMail(fid, e); shared++; } catch (err) { console.error(e + ': ' + err.message); } });
   }
   ui.alert(`Xong. Đã gắn link cho ${writes.length} chương trình.` + (sh === ui.Button.YES ? ` Đã chia sẻ thêm cho ${shared} giảng viên.` : ''));
+}
+
+// Cấp quyền xem qua Drive API, tắt email thông báo (DriveApp.addViewer luôn gửi email).
+function shareNoMail(fileId, email) {
+  const r = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + fileId + '/permissions?sendNotificationEmail=false&supportsAllDrives=true', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ role: 'reader', type: 'user', emailAddress: email }),
+  });
+  if (r.getResponseCode() >= 300) throw new Error(r.getContentText());
 }
 
 // ---------------------------------------------------------------- Lịch họp: mail nhắc 2 tiếng trước giờ họp
