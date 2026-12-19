@@ -1,6 +1,7 @@
 // Lịch dạy của tôi: xem theo tuần / tháng từ thời khoá biểu, kèm ca coi thi và các lần đổi lịch đã ghi; xuất .ics để đưa vào Google / Apple Calendar.
 import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, khoaTxt, nganhTxt, coSoTxt, fmtLong, byTen } from "./core.js";
 import { THU, thuOf, tkbOn, tkbEnd, tkbInHk } from "./tkb.js";
+import { myHops, hopDetail, hopForm, hopName } from "./hop.js";
 
 // Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
 export const TIET = { 1: "07:00", 2: "07:50", 3: "08:40", 4: "09:35", 5: "10:25", 6: "13:00", 7: "13:50", 8: "14:40", 9: "15:35", 10: "16:25", 11: "17:30", 12: "18:20", 13: "19:10", 14: "20:00" };
@@ -26,20 +27,22 @@ export function sessionsOf(t) {
 export const tietOf = (rows) => rows.reduce((a, t) => a + tietCount(t) * sessionsOf(t), 0);
 
 /** Mọi việc trong một ngày: buổi dạy, ghi nhận đổi lịch, ca coi thi. src: nguồn dữ liệu (của tôi hoặc của tổ). */
-let showDay = true, showThi = true;                        // 2 ô tick ở trang Lịch dạy + coi thi (mặc định xem cả hai)
-const mine = () => ({ tkb: showDay ? S.tkbMine || [] : [], changes: S.changesMine || [], regs: showThi ? S.myYear || [] : [], team: false });
+let showDay = true, showThi = true, showHop = true;                        // 2 ô tick ở trang Lịch dạy + coi thi (mặc định xem cả hai)
+const mine = () => ({ tkb: showDay ? S.tkbMine || [] : [], changes: S.changesMine || [], regs: showThi ? S.myYear || [] : [], hop: showHop ? myHops() : [], team: false });
 function dayItems(iso, src = mine()) {
   const teach = src.tkb.filter((t) => tkbOn(t, iso, src.tkb)).sort((a, b) => (tietRange(a.tiet)?.[0] || 0) - (tietRange(b.tiet)?.[0] || 0))
     .map((t) => ({ k: "day", t, team: src.team, ch: src.changes.filter((c) => (!src.team || c.email === t.email) && c.ngay <= iso && iso <= (c.denNgay || c.ngay) && c.hocPhan === t.hocPhan && c.lop === t.lop) }));
   const exams = src.regs.filter((r) => r.date === iso).map((r) => ({ k: "thi", r }));
-  return [...teach, ...exams];
+  const hops = (src.hop || []).filter((h) => h.date === iso).map((h) => ({ k: "hop", h }));
+  return [...teach, ...exams, ...hops].sort((a, b) => (spanOf(a)?.[0] ?? 0) - (spanOf(b)?.[0] ?? 0));
 }
 /** n mục sắp tới (dạy + coi thi) trong 21 ngày, cho trang Tổng quan. */
 export function upcomingItems(n) {
-  const src = { tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], team: false }, out = [];
+  const src = { tkb: S.tkbMine || [], changes: S.changesMine || [], regs: S.myYear || [], hop: myHops(), team: false }, out = [];
   for (let i = 0, d = todayIso(); i < 21 && out.length < n; i++, d = addDays(d, 1)) {
     for (const x of dayItems(d, src)) {
-      if (x.k === "thi") { const s = findSlot(x.r.slotId), ci = caInfo(x.r.ca);
+      if (x.k === "hop") { if (d > todayIso() || (x.h.end || x.h.start) > new Date().toTimeString().slice(0, 5)) out.push({ date: d, kind: "hop", title: x.h.title, time: x.h.end ? `${x.h.start}–${x.h.end}` : x.h.start, where: x.h.place || (x.h.link ? "Họp online" : ""), sub: hopName(x.h.to), hopId: x.h.id }); }
+      else if (x.k === "thi") { const s = findSlot(x.r.slotId), ci = caInfo(x.r.ca);
         out.push({ date: d, kind: "thi", title: s?.mon || `Coi thi ca ${x.r.ca}`, time: ci.start, ca: x.r.ca, arrive: ci.arrive, where: s ? coSoTxt(s) : "", sub: s ? `${khoaTxt(s)} · ${nganhTxt(s)}` : "", vanDap: !!s?.vanDap, id: x.r.id });
       } else if (!x.ch.some((c) => c.type === "NGHI")) {
         out.push({ date: d, kind: "day", title: x.t.hocPhan, time: tietTime(x.t.tiet) || `Tiết ${x.t.tiet}`, tiet: x.t.tiet, where: x.t.phong ? `Phòng ${x.t.phong}` : "", sub: x.t.lop || "" });
@@ -51,7 +54,7 @@ export function upcomingItems(n) {
 const lastName = (n) => String(n || "").trim().split(/\s+/).slice(-2).join(" ");
 const CH = { PHONG: "Đổi phòng", NGHI: "Nghỉ", VESOM: "Về sớm", ONLINE: "Online", DOILICH: "Đổi lịch", KHAC: "Khác" };
 /** Ô lịch: buổi dạy (xanh dương), ca coi thi (xanh lá), đổi lịch (cam). small = ô tháng. */
-const itemHtml = (x, small) => x.k === "thi" ? thiHtml(x.r, small) : dayHtml(x, small) + x.ch.map((c) => chHtml(c, x.t, small)).join("");
+const itemHtml = (x, small) => x.k === "hop" ? hopHtml(x.h, small) : x.k === "thi" ? thiHtml(x.r, small) : dayHtml(x, small) + x.ch.map((c) => chHtml(c, x.t, small)).join("");
 function dayHtml(x, small) {
   const t = x.t, tm = tietTime(t.tiet), off = x.ch.some((c) => c.type === "NGHI") ? " ev-off" : "", who = x.team ? `<div class="ev-gv">${esc(small ? lastName(t.name) : t.name)}</div>` : "";
   if (small) return `<div class="ev ev-day${off}" title="${esc(`${t.hocPhan} · ${t.lop}`)}">${who}${tm ? `${tm.slice(0, 5)} · ` : ""}${esc(t.hocPhan)}</div>`;
@@ -61,6 +64,12 @@ const chHtml = (c, t, small) => small
   ? `<div class="ev ev-chg">${esc(CH[c.type] || c.type)}${c.chiTiet ? ` · ${esc(c.chiTiet)}` : ""}</div>`
   : `<div class="ev ev-chg"><div class="ev-t">${esc(CH[c.type] || c.type)}</div>${c.chiTiet ? `<b>${esc(c.chiTiet)}</b>` : ""}<div class="ev-s">${esc(t.hocPhan)}</div></div>`;
 
+/** Ô họp (tím): giờ, tên cuộc họp, địa điểm; bấm để xem chương trình họp. */
+function hopHtml(h, small) {
+  if (small) return `<button type="button" class="ev ev-hop" data-hop="${esc(h.id)}">${esc(h.start)} · ${esc(h.title)}</button>`;
+  return `<button type="button" class="ev ev-hop" data-hop="${esc(h.id)}"><div class="ev-t">${esc(h.start)}${h.end ? `–${esc(h.end)}` : ""} · ${esc(hopName(h.to))}</div><b>${esc(h.title)}</b>
+    <div class="ev-s">${esc(h.place || (h.link ? "Họp online" : ""))}</div></button>`;
+}
 /** Ô coi thi: ca, giờ, ngành, cơ sở; bấm để xem đầy đủ. */
 function thiHtml(r, small) {
   const s = findSlot(r.slotId), ci = caInfo(r.ca), vd = s?.vanDap ? ` <span class="vd-tag">${small ? "VĐ" : "Vấn đáp"}</span>` : "";
@@ -87,9 +96,10 @@ const THU_FULL = ["", "", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "T
 const thuFull = (iso) => THU_FULL[thuOf(iso)] || THU[thuOf(iso)];
 
 // ---- Tuần dạng lưới giờ (như Google Calendar): mỗi ô đặt đúng giờ, cao theo thời lượng; ô trùng giờ chia cột
-const HPX = 56;   // số px cho 1 giờ
+const HPX = 56, LPX = 22;   // số px cho 1 giờ; cho giờ nghỉ trưa (12–13h) khi không có lịch
 const toMin = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); return h * 60 + (m || 0); };
 function spanOf(x) {
+  if (x.k === "hop") { const st = toMin(x.h.start), en = toMin(x.h.end); return isNaN(st) ? null : [st, en > st ? en : st + 90]; }
   if (x.k === "thi") { const st = toMin(caInfo(x.r.ca).start); return isNaN(st) ? null : [st, st + 90]; }
   const r = tietRange(x.t.tiet); return r ? [toMin(TIET[r[0]]), toMin(TIET[r[1]]) + 45] : null;
 }
@@ -110,11 +120,13 @@ function weekGrid(days, src, today) {
   const per = days.map((d) => lanes(dayItems(d, src)));
   const all = per.flat();
   const lo = Math.floor(Math.min(7 * 60, ...all.map((o) => o.sp[0])) / 60), hi = Math.ceil(Math.max(17 * 60, ...all.map((o) => o.sp[1])) / 60);
-  const H = (hi - lo) * HPX, y = (m) => ((m - lo * 60) / 60) * HPX;
+  // Nghỉ trưa 12:00–13:00 hiếm khi có lịch: thu hẹp còn LPX px (tuần nào có lịch trong giờ này thì giữ nguyên)
+  const cut = lo <= 12 && hi >= 13 && !all.some((o) => o.sp[0] < 780 && o.sp[1] > 720) ? HPX - LPX : 0;
+  const y = (m) => ((m - lo * 60) / 60) * HPX - (m <= 720 ? 0 : m >= 780 ? cut : ((m - 720) / 60) * cut), H = y(hi * 60);
   const hours = [...Array(hi - lo + 1)].map((_, i) => lo + i);
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
-  const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).map((h) => `<span style="top:${y(h * 60)}px">${String(h).padStart(2, "0")}:00</span>`).join("")}</div>`;
-  const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}
+  const axis = `<div class="tg-axis" style="height:${H}px">${hours.slice(0, -1).map((h) => `<span class="${cut && h === 12 ? "lunch" : ""}" style="top:${y(h * 60)}px">${cut && h === 12 ? "Trưa" : `${String(h).padStart(2, "0")}:00`}</span>`).join("")}</div>`;
+  const col = (d, os) => `<div class="tg-col ${d === today ? "today" : ""}" style="height:${H}px">${hours.slice(1, -1).map((h) => `<i class="tg-line" style="top:${y(h * 60)}px"></i>`).join("")}${cut ? `<i class="tg-lunch" style="top:${y(720)}px;height:${LPX}px"></i>` : ""}
     ${d === today && nowM >= lo * 60 && nowM <= hi * 60 ? `<i class="tg-now" style="top:${y(nowM)}px"></i>` : ""}
     ${os.map((o) => `<div class="tg-ev" style="top:${y(o.sp[0]) + 1}px;min-height:${y(o.sp[1]) - y(o.sp[0]) - 2}px;${o.split || o.n < 2 ? `left:calc(${(o.col / o.n) * 100}% + 2px);width:calc(${100 / o.n}% - 4px)` : `left:calc(${o.col * 28}% + 2px);width:calc(${100 - o.col * 28}% - 4px);z-index:${o.col + 1}`}">${itemHtml(o.x, false)}</div>`).join("")}</div>`;
   return `<div class="cal-wk tg"><div class="tg-head"><div></div>${days.map((d) => `<div class="cal-col ${d === today ? "today" : ""}"><div class="cal-hd"><span>${thuFull(d)}</span><b>${Number(d.slice(8))}</b></div></div>`).join("")}</div>
@@ -163,9 +175,9 @@ function listHtml(rows) {
 
 export function myTkbHtml() {
   const n = (S.tkbMine || []).length;
-  const top = `<div class="cal-top"><div class="cal-show"><label class="check"><input type="checkbox" id="calDay" ${showDay ? "checked" : ""}> Lịch dạy</label><label class="check"><input type="checkbox" id="calThi" ${showThi ? "checked" : ""}> Lịch coi thi</label></div>
-    <span class="grow"></span><div class="cal-legend"><i class="lg-thi"></i>Coi thi <i class="lg-day"></i>Giảng dạy <i class="lg-ch"></i>Đổi lịch</div></div>`;
-  return n || (S.myYear || []).length ? calHtml(mine(), ["week", "month"], top) : `<div class="card center muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</div>`;
+  const top = `<div class="cal-top"><div class="cal-show"><label class="check"><input type="checkbox" id="calDay" ${showDay ? "checked" : ""}> Lịch dạy</label><label class="check"><input type="checkbox" id="calThi" ${showThi ? "checked" : ""}> Lịch coi thi</label><label class="check"><input type="checkbox" id="calHop" ${showHop ? "checked" : ""}> Lịch họp</label></div>
+    <span class="grow"></span><div class="cal-legend"><i class="lg-thi"></i>Coi thi <i class="lg-day"></i>Giảng dạy <i class="lg-ch"></i>Đổi lịch <i class="lg-hop"></i>Họp</div></div>`;
+  return n || myHops().length || (S.myYear || []).length ? calHtml(mine(), ["week", "month"], top) : `<div class="card center muted">Chưa có thời khoá biểu của bạn. Báo tổ trưởng nhập ở trang Tạo TKB.</div>`;
 }
 
 /** Lịch dạy của tổ (hoặc cả khoa): xem theo danh sách GV, tuần, tháng; lọc một GV. */
@@ -183,6 +195,7 @@ export function teamTkbHtml() {
 export function teamTkbChange(e) {
   if (e.target.id === "calDay") { showDay = e.target.checked; S.render(); return true; }
   if (e.target.id === "calThi") { showThi = e.target.checked; S.render(); return true; }
+  if (e.target.id === "calHop") { showHop = e.target.checked; S.render(); return true; }
   if (e.target.id !== "teamGv") return false; teamGv = e.target.value; S.render(); return true;
 }
 
@@ -207,6 +220,11 @@ function buildIcs() {
     L.push("BEGIN:VEVENT", `UID:thi-${r.id}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(r.date, ci.arrive || ci.start)}`, `DTEND:${utc(r.date, addMin(ci.start, 90))}`,
       `SUMMARY:${txt(`Coi thi${findSlot(r.slotId)?.vanDap ? " VẤN ĐÁP" : ""} Ca ${r.ca} (bắt đầu ${ci.start})`)}`, "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Coi thi", "END:VALARM", "END:VEVENT");
   });
+  myHops().filter((h) => h.date >= today).forEach((h) => {
+    L.push("BEGIN:VEVENT", `UID:hop-${h.id}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(h.date, h.start)}`, `DTEND:${utc(h.date, h.end || addMin(h.start, 90))}`,
+      `SUMMARY:${txt(`${hopName(h.to)}: ${h.title}`)}`, `LOCATION:${txt(h.place || h.link || "")}`, `DESCRIPTION:${txt([h.agenda, h.prep && "Chuẩn bị: " + h.prep, h.link].filter(Boolean).join("\n"))}`,
+      "BEGIN:VALARM", "TRIGGER:-PT60M", "ACTION:DISPLAY", "DESCRIPTION:Họp", "END:VALARM", "END:VEVENT");
+  });
   L.push("END:VCALENDAR");
   return L.join("\r\n");
 }
@@ -221,6 +239,8 @@ export function myTkbClick(e) {
     S.render(); return true;
   }
   if ((el = e.target.closest("[data-thi]"))) { thiDetail(el.dataset.thi); return true; }
+  if ((el = e.target.closest("[data-hop]"))) { hopDetail(el.dataset.hop); return true; }
+  if (e.target.closest("#hopNew")) { hopForm(); return true; }
   if ((el = e.target.closest("[data-calv]"))) { view = el.dataset.calv; S.render(); return true; }
   if ((el = e.target.closest("[data-pickday]")) && matchMedia("(max-width:860px)").matches) { anchor = selDay = el.dataset.pickday; view = "week"; S.render(); return true; }   // điện thoại: bấm ngày trong tháng → xem ngày đó
   if ((el = e.target.closest("[data-selday]"))) { selDay = el.dataset.selday; S.render(); return true; }

@@ -9,6 +9,7 @@ import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, i
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, trackInput, trackBusy } from "./changes.js";
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
+import { canHop, hopDetail } from "./hop.js";
 import { tkbHtml, tkbClick, tkbChange, tkbBusy } from "./tkb.js";
 import { initSearch } from "./search.js";
 import { pcgdHtml, pcgdClick, pcgdChange, pcgdBusy, pcgdActs, pcgdSubtitle, pcgdInput, ctdtPageHtml } from "./pcgd.js";
@@ -236,7 +237,7 @@ function render() {
   $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const pc = S.route === "mg:pcgd" || S.route === "me:pcgd";
   $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>`
-    : S.route === "me:tkb" ? `<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" || S.route === "me:rade" ? radeActs() : pc ? pcgdActs() : "";
+    : S.route === "me:tkb" ? `${canHop() ? `<button class="primary" id="hopNew">${icon("users")} Tạo lịch họp</button>` : ""}<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" || S.route === "me:rade" ? radeActs() : pc ? pcgdActs() : "";
   const rd = S.route === "mg:rade" || S.route === "me:rade";
   $("awDate").hidden = !(ov || rd || pc || S.route === "me:tkb"); if (pc) $("awDate").textContent = pcgdSubtitle(); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân"; if (rd) $("awDate").textContent = radeSubtitle();
   if ($("awHk") && $("awHk").value !== String(S.hk || 0)) $("awHk").value = String(S.hk || 0);
@@ -273,7 +274,7 @@ function render() {
 S.render = render;
 
 $("pageActs").onclick = (e) => radeClick(e) || pcgdClick(e) || myTkbClick(e);
-$("page").onclick = (e) => { if (pcgdClick(e) || changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e) || myTkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
+$("page").onclick = (e) => { const hp = e.target.closest(".ov-row[data-hop]"); if (hp) { hopDetail(hp.dataset.hop); return; } if (pcgdClick(e) || changesClick(e) || tkbClick(e) || adminClick(e) || radeClick(e) || myTkbClick(e)) return; if (manageClick(e)) return; meClick(e, { store }); };
 // Ô số: lăn chuột khi đang gõ không làm số chạy (bỏ focus để trang cuộn bình thường)
 document.addEventListener("wheel", (e) => { if (e.target === document.activeElement && e.target.matches?.("input[type=number]")) e.target.blur(); }, { passive: true });
 // Bảng phân công (tổng kết + chi tiết từng GV): Tab đi dọc theo cột, hết cột thì sang đầu cột kế bên; Shift+Tab đi ngược
@@ -372,6 +373,8 @@ onAuthStateChanged(auth, async (u) => {
     S.render();
   }));
   // Công bố phân công ra đề & chấm thi (theo học kỳ, từng tổ): chưa công bố thì GV thấy "Chưa phân công"
+  // Lịch họp khoa / tổ trong năm học (lọc "của tôi" ở hop.js)
+  S.unsub.push(onSnapshot(query(collection(db, "hop"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.hop = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }, () => { S.hop = []; }));
   S.unsub.push(onSnapshot(query(collection(db, "radePub"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {
     S.radePub = Object.fromEntries(qs.docs.map((d) => [d.id, !!d.data().on]));
     S.render();

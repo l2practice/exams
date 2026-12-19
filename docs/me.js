@@ -68,9 +68,9 @@ export function overviewHtml() {
       <div class="ov-big"><b>${done}</b> / ${min} ca theo định mức</div>
       <div class="bar stack"><span class="s1" style="width:${w(done)}%"></span><span class="s2" style="width:${w(up)}%"></span></div>
       <p class="small ov-legend"><i class="s1"></i>${done} đã coi thi <i class="s2"></i>${up} sắp tới <i class="s3"></i>${short} còn thiếu</p></div>` : "";
-  const rows = items.map((x) => `<div class="ov-row"><div class="ov-d"><b>${dmOf(x.date)}</b><span>${dowName(x.date)}</span></div>
+  const rows = items.map((x) => `<div class="ov-row"${x.hopId ? ` data-hop="${esc(x.hopId)}" role="button" tabindex="0"` : ""}><div class="ov-d"><b>${dmOf(x.date)}</b><span>${dowName(x.date)}</span></div>
       <div class="ov-t"><b>${esc(x.title)}</b><span>${esc(x.kind === "thi" ? [x.time, x.where].filter(Boolean).join(" · ") : [x.time, x.where || x.sub].filter(Boolean).join(" · "))}</span></div>
-      <span class="pill ${x.kind === "thi" ? (x.vanDap ? "warn" : "ok") : "info"}">${x.kind === "thi" ? (x.vanDap ? "Vấn đáp" : "Coi thi") : "Giảng dạy"}</span></div>`).join("");
+      <span class="pill ${x.kind === "hop" ? "hop" : x.kind === "thi" ? (x.vanDap ? "warn" : "ok") : "info"}">${x.kind === "hop" ? "Họp" : x.kind === "thi" ? (x.vanDap ? "Vấn đáp" : "Coi thi") : "Giảng dạy"}</span></div>`).join("");
   const dots = S.dots.filter((d) => isRegOpen(d)).sort((a, b) => (b.order || 0) - (a.order || 0));
   const dotBox = S.me.to ? `<div class="card"><h2>Đợt thi đang nhận đăng ký</h2>
       ${dots.map((d) => `<div class="ov-dot"><span class="ov-ic">${icon("clock")}</span><div><b>${esc(d.name)}</b><div class="small">${d.deadline ? `Hạn đăng ký ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }))}` : "Đang mở"}</div></div></div>`).join("") || `<p class="muted">Chưa có đợt nào đang mở.</p>`}

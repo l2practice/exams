@@ -258,6 +258,28 @@ service cloud.firestore {
         && request.resource.data.by == me() && request.resource.data.at == request.time;
     }
 
+    // Lịch họp: quản trị / thư ký khoa tạo họp Khoa (to = 0); tổ trưởng tạo họp Tổ của mình (to = tổ). Mọi GV đọc được.
+    function hopOk(d) {
+      return d.keys().hasOnly(['namHoc', 'to', 'title', 'date', 'start', 'end', 'place', 'link', 'chuTri', 'agenda', 'prep', 'docs', 'remind', 'by', 'byName', 'at'])
+        && d.to is int && d.to >= 0 && d.to <= 3 && d.remind is bool
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 150
+        && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && d.start is string && d.start.matches('[0-9]{2}:[0-9]{2}') && d.end is string && d.end.size() <= 5
+        && d.place is string && d.place.size() <= 150 && d.link is string && d.link.size() <= 400
+        && d.chuTri is string && d.chuTri.size() <= 120 && d.agenda is string && d.agenda.size() <= 3000
+        && d.prep is string && d.prep.size() <= 2000 && d.docs is string && d.docs.size() <= 400;
+    }
+    function hopRole(to) { return to == 0 ? (isAdmin() || isMod()) : leadTo() == to; }
+    match /hop/{x} {
+      allow read: if isTeacher();
+      allow create: if isTeacher() && hopOk(request.resource.data) && hopRole(request.resource.data.to)
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow update: if isTeacher() && hopOk(request.resource.data)
+        && request.resource.data.by == resource.data.by && request.resource.data.at == resource.data.at
+        && ((resource.data.by == me() && hopRole(request.resource.data.to)) || ((isAdmin() || isMod()) && request.resource.data.to == resource.data.to));
+      allow delete: if isTeacher() && (resource.data.by == me() || isAdmin() || isMod());
+    }
+
     match /regs/{r} {
       allow read: if isTeacher();
       allow create, update, delete: if false;

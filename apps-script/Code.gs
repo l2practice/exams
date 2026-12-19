@@ -1267,6 +1267,8 @@ function installTriggers() { fullAuth();
   const [h, m] = getCfg().nhacLuc.split(':').map(Number);
   ScriptApp.newTrigger('sendReminders').timeBased().everyDays(1).atHour(h).nearMinute(m).create();   // gửi đúng giờ nhacLuc (Google lệch tối đa ±15 phút)
   ScriptApp.newTrigger('sendReminders').timeBased().everyHours(1).create();                           // bắt kịp người đăng ký muộn + nhắc tổ trưởng trước hạn chót
+  ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === 'hopReminders').forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('hopReminders').timeBased().everyMinutes(15).create();                         // nhắc họp 2 tiếng trước giờ họp
   SpreadsheetApp.getActive().toast(`Đã cài: gửi mail nhắc lúc ${getCfg().nhacLuc} tối hôm trước (gộp các ca của ngày hôm sau).`);
 }
 
@@ -1311,7 +1313,69 @@ function sendReminders() {
     u.items.forEach((i) => log.appendRow([i.key, new Date(), email]));
   });
   remindLeadsBeforeDeadline(cfg, log, sent, allRegs, teachers);
-  try { radeDeadlines(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
+  try { radeDeadlines(cfg, log, sent, teachers); } catch (e) { console.error('rade: ' + e.message); }
+  try { hopReminders(); } catch (e) { console.error('hop: ' + e.message); }   // dự phòng khi chưa cài lịch 15 phút   // phân công mới KHÔNG gửi tự động: chỉ khi bấm nút trên web
+}
+
+// ---------------------------------------------------------------- Lịch họp: mail nhắc 2 tiếng trước giờ họp
+/** Chạy 15 phút / lần: cuộc họp bắt đầu trong vòng 2 tiếng tới (và chưa nhắc) → gửi mỗi GV dự họp một thư. Họp Khoa (to = 0): cả khoa; họp Tổ: GV của tổ. */
+function hopReminders() {
+  const cfg = getCfg(), now = Date.now();
+  const list = fsList('hop').filter((h) => h.namHoc === cfg.namHoc && h.remind !== false && h.date && h.start);
+  const due = list.filter((h) => { const t = new Date(`${h.date}T${h.start}:00+07:00`).getTime() - now; return t > 0 && t <= 2 * 3600000; });
+  if (!due.length) return 0;
+  const ss = SpreadsheetApp.getActive(), log = ss.getSheetByName(SH.LOG) || ss.insertSheet(SH.LOG);
+  const sent = new Set(log.getLastRow() > 1 ? log.getRange(2, 1, log.getLastRow() - 1, 1).getValues().map((r) => r[0]) : []);
+  const teachers = readTeachers();
+  let n = 0;
+  due.forEach((h) => {
+    const to = Number(h.to) || 0;
+    teachers.filter((t) => t.email && (to === 0 || t.to === to)).forEach((t) => {
+      const key = `hop|${h._id}|${h.date} ${h.start}|${t.email}`;
+      if (sent.has(key)) return;
+      const mail = buildHopMail(cfg, t.name, h);
+      sendMail({ to: t.email, name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai', subject: mail.subject, body: mail.text, htmlBody: mail.html });
+      log.appendRow([key, new Date(), t.email]); sent.add(key); n++;
+    });
+  });
+  return n;
+}
+
+function buildHopMail(cfg, name, h) {
+  const kind = Number(h.to) ? `Họp Tổ ${({ 1: 'Chuyên 1 (SPA)', 2: 'Chuyên 2 (NNA)', 3: 'Cơ bản' })[h.to] || h.to}` : 'Họp Khoa';
+  const url = (s) => (/^https?:\/\//i.test(String(s || '').trim()) ? String(s).trim() : '');
+  const ag = String(h.agenda || '').split('\n').map((x) => x.replace(/^\s*[-•*\d.)]+\s*/, '').trim()).filter(Boolean);
+  const when = `${h.start}${h.end ? ' – ' + h.end : ''}, ${dateLongVN(h.date)}`, lk = url(h.link), tl = url(h.docs);
+  const subject = `[Nhắc họp] ${h.title} – ${h.start} hôm nay`;
+  const row = (k, v) => (v ? `<tr><td style="padding:4px 12px 4px 0;color:#556070;font-size:15px;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:4px 0;font-size:16px;color:#18202c"><b>${v}</b></td></tr>` : '');
+  const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9"><tr><td align="center" style="padding:16px 10px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden">
+    <tr><td style="background:#6d28d9;padding:18px 20px">
+      <div style="font-size:14px;color:#ede4ff">Khoa Ngoại ngữ · Trường ĐH Đồng Nai</div>
+      <div style="font-size:24px;font-weight:700;color:#ffffff;margin-top:2px">Nhắc lịch họp</div>
+    </td></tr>
+    <tr><td style="padding:20px">
+      <p style="font-size:18px;line-height:1.5;margin:0 0 12px;color:#18202c">Chào thầy/cô <b>${esc(name)}</b>,</p>
+      <p style="font-size:18px;line-height:1.5;margin:0 0 12px;color:#18202c">Khoa xin nhắc thầy/cô tham dự cuộc họp sau:</p>
+      <div style="border:1px solid #d9dfe8;border-left:6px solid #6d28d9;border-radius:10px;padding:14px 16px">
+        <div style="font-size:14px;color:#6d28d9;font-weight:700">${esc(kind)}</div>
+        <div style="font-size:22px;font-weight:700;color:#18202c;margin:2px 0 8px">${esc(h.title)}</div>
+        <table role="presentation" cellpadding="0" cellspacing="0">${row('Thời gian', esc(when))}${row('Địa điểm', esc(h.place))}${row('Chủ trì', esc(h.chuTri))}${lk ? row('Họp online', `<a href="${esc(lk)}">${esc(lk)}</a>`) : ''}</table>
+      </div>
+      ${ag.length ? `<p style="font-size:17px;margin:16px 0 4px;color:#18202c"><b>Chương trình họp</b></p><ol style="font-size:16px;line-height:1.6;margin:0;padding-left:22px;color:#18202c">${ag.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+      ${h.prep ? `<p style="font-size:17px;margin:16px 0 4px;color:#18202c"><b>Cần chuẩn bị</b></p><p style="font-size:16px;line-height:1.6;margin:0;color:#18202c">${esc(h.prep).replace(/\n/g, '<br>')}</p>` : ''}
+      ${tl ? `<p style="font-size:16px;margin:16px 0 0"><a href="${esc(tl)}" style="color:#6d28d9;font-weight:700">Mở tài liệu họp</a></p>` : ''}
+      ${cfg.webUrl ? `<p style="text-align:center;margin:20px 0 4px"><a href="${esc(cfg.webUrl)}" style="display:inline-block;background:#6d28d9;color:#ffffff;text-decoration:none;font-size:18px;font-weight:700;padding:14px 28px;border-radius:10px">Xem lịch</a></p>` : ''}
+      <p style="font-size:14px;color:#7a8596;margin:14px 0 0">Thư này gửi tự động, vui lòng không trả lời.</p>
+    </td></tr>
+  </table>
+  <div style="font-size:13px;color:#7a8596;padding:12px 0">${esc(cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai')}</div>
+</td></tr></table></body></html>`;
+  const text = `Chào thầy/cô ${name},\n\nKhoa xin nhắc thầy/cô tham dự: ${kind} – ${h.title}\nThời gian: ${when}` + (h.place ? `\nĐịa điểm: ${h.place}` : '') + (lk ? `\nHọp online: ${lk}` : '') +
+    (ag.length ? `\n\nChương trình họp:\n${ag.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : '') + (h.prep ? `\n\nCần chuẩn bị:\n${h.prep}` : '') + (tl ? `\n\nTài liệu: ${tl}` : '');
+  return { subject, html, text };
 }
 
 // ---------------------------------------------------------------- Ra đề & chấm thi
