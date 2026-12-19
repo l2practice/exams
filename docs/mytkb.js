@@ -82,8 +82,9 @@ function thiHtml(r, small) {
     <div class="ev-s">Coi thi${s && Number(s.coSo) ? ` · Cơ sở ${s.coSo}` : ""}</div></button>`;
 }
 /** Chi tiết ca coi thi: ca thứ mấy trong năm (n/20), ngày giờ, khoá ngành, cơ sở, và GV toàn khoa coi thi cùng ngày. */
-function thiDetail(id) {
+async function thiDetail(id) {
   const r = (S.myYear || []).find((x) => x.id === id); if (!r) return;
+  if (!S.allRegs) await S.loadAllRegs?.();                     // cần danh sách người coi cùng ca
   const s = findSlot(r.slotId), ci = caInfo(r.ca), min = S.cfg.minCa || 20;
   const mineSorted = [...S.myYear].sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca), k = Number(S.me.prior || 0) + mineSorted.findIndex((x) => x.id === id) + 1;
   const nameOf = (e) => S.roster.find((x) => x.email === e)?.name || e;

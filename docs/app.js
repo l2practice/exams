@@ -284,6 +284,7 @@ function render() {
     refreshAddList();
     return;
   }
+  if (S.route === "me:register" && !S.allRegs) S.loadAllRegs();
   if (S.route === "mg:news" && !S.newsOn) {        // Hoạt động: chỉ tải khi mở trang này lần đầu (đỡ 300 lượt đọc mỗi lần đăng nhập)
     S.newsOn = true;
     S.unsub.push(onSnapshot(query(collection(db, "news"), orderBy("at", "desc"), limit(300)), (qs) => { S.news = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
@@ -331,7 +332,7 @@ $("pwForm").onsubmit = async (e) => {
 // =====================================================================  Nạp dữ liệu
 onAuthStateChanged(auth, async (u) => {
   S.unsub.forEach((f) => f()); S.unsub = [];
-  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {};
+  Object.values(S.unsubDots).forEach((f) => f()); S.unsubDots = {}; S.allRegs = false;
   Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
   if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
@@ -367,6 +368,7 @@ onAuthStateChanged(auth, async (u) => {
   }));
   // Quản trị (x) thấy mọi GV; tổ trưởng chỉ thấy GV tổ mình. Luật Firestore cũng ép đúng như vậy.
   S.teachersLoaded = !isManager();
+  S.allRegs = isManager();
   if (isManager()) {
     const q = isFaculty() ? collection(db, "teachers") : query(collection(db, "teachers"), where("to", "==", S.me.leadTo));
     S.unsub.push(onSnapshot(q, (qs) => { S.teachersAll = qs.docs.map((d) => ({ email: d.id, ...d.data() })); S.teachersLoaded = true; S.render(); }));
@@ -377,7 +379,7 @@ onAuthStateChanged(auth, async (u) => {
     applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
     const ids = new Set(S.dotsAll.map((d) => d.id));
     for (const id of Object.keys(S.unsubDots)) if (!ids.has(id)) { S.unsubDots[id](); delete S.unsubDots[id]; delete S.slotsBy[id]; delete S.regsBy[id]; }
-    for (const id of ids) if (!S.unsubDots[id]) subscribeDot(id);
+    for (const id of ids) if (!S.unsubDots[id]) subscribeDot(id); else wantRegs(id);   // đợt mở lại / đổi trạng thái thì tải đăng ký
     S.dotsLoaded = true;
     S.render();
   }));
@@ -422,14 +424,30 @@ onAuthStateChanged(auth, async (u) => {
   S.render();
 });
 
+// Đăng ký của cả khoa trong một đợt. Giảng viên (không quản lý) chỉ tải ngay với đợt chưa đóng hoặc còn ca sắp tới;
+// đợt đã đóng và đã thi xong thì chờ tới khi mở trang Đăng ký coi thi, ô tìm kiếm hoặc chi tiết ca (đỡ lượt đọc mỗi lần mở app).
+const regSubs = {}, regReady = {};
+function subRegs(id) {
+  if (regSubs[id]) return regReady[id];
+  regReady[id] = new Promise((done) => {
+    regSubs[id] = onSnapshot(query(collection(db, "regs"), where("dotId", "==", id)), (qs) => {
+      S.regsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+      done(); S.render();
+    }, () => done());
+  });
+  return regReady[id];
+}
+function wantRegs(id) {
+  const d = (S.dotsAll || []).find((x) => x.id === id), sl = S.slotsBy[id];
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (S.allRegs || statusOf(d) !== "DONG" || (sl && sl.some((s) => s.date >= today))) subRegs(id);
+}
+S.loadAllRegs = () => { S.allRegs = true; return Promise.all((S.dotsAll || []).map((d) => subRegs(d.id))); };
 function subscribeDot(id) {
   const a = onSnapshot(query(collection(db, "slots"), where("dotId", "==", id)), (qs) => {
     S.slotsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.active !== false);
+    wantRegs(id);
     S.render();
   });
-  const b = onSnapshot(query(collection(db, "regs"), where("dotId", "==", id)), (qs) => {
-    S.regsBy[id] = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    S.render();
-  });
-  S.unsubDots[id] = () => { a(); b(); };
+  S.unsubDots[id] = () => { a(); if (regSubs[id]) { regSubs[id](); delete regSubs[id]; delete regReady[id]; } };
 }
