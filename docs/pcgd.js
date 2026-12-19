@@ -4,7 +4,7 @@
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, S, $, esc, toast, khoaList, manageTos, setHk, isManager, byTen } from "./core.js";
 import { post } from "./manage.js";
-import { openDc, setDcLink, keepDc, dcLogHtml, dcLogLoad, dcLogInput } from "./decuong.js";
+import { openDc, keepDc, dcLogHtml, dcLogLoad, dcLogInput } from "./decuong.js";
 import { icon } from "./icons.js";
 import { loadExcelJS, exportPcgdXlsx } from "./xlsx-export.js";
 
@@ -508,8 +508,8 @@ function ctTable(page = false) {
   const shown = rs.filter((m) => ctMatch(m, q));
   const th = ([k, l, c]) => `<th class="${c || ""}"><button class="pc-sort ${ctSort === k ? "on" : ""}" data-pcctsort="${k}" title="Bấm để sắp xếp">${l}<span aria-hidden="true">${ctSort === k ? (ctDir > 0 ? " ▲" : " ▼") : " ↕"}</span></button></th>`;
   const v = (x) => (num(x) ? fmt(num(x)) : "");
-  const dcCol = page && (isManager() || rs.some((m) => m.dc));   // cột Đề cương ngay sau Tên học phần
-  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td>${dcCol ? `<td class="dc-td">${m.dc || isManager() ? `<span class="dc-cell">${m.dc ? `<button class="mini dc-btn" data-dcopen="${m.key}|${m.i}">📄 Đề cương</button>` : ""}${isManager() ? `<button class="mini dc-set" data-dcset="${m.key}|${m.i}" title="${m.dc ? "Sửa / gỡ link đề cương" : "Gắn link đề cương (Google Drive)"}">${m.dc ? "Sửa link" : "+ Link đề cương"}</button>` : ""}</span>` : ""}</td>` : ""}<td class="small">${esc(m.khoi || "")}</td>
+  const dcCol = page && rs.some((m) => m.dc);   // link gắn hàng loạt bằng menu Apps Script "Gắn đề cương từ thư mục Drive…"   // cột Đề cương ngay sau Tên học phần
+  const row = (m) => `<tr data-s="${esc(norm([m.khoa, m.ma, m.ten, m.khoi, m.loai, m.dv, m.nhom].join(" ")))}" data-tc="${num(m.tc)}" ${ctMatch(m, q) ? "" : "hidden"}>${page ? "" : `<td class="c">${esc(m.khoa)}</td>`}<td class="c small">${esc(m.ma || "")}</td><td>${esc(m.ten)}${m.nhom ? `<div class="small muted">${esc(m.nhom)}</div>` : ""}</td>${dcCol ? `<td class="dc-td">${m.dc ? `<button class="mini dc-btn" data-dcopen="${m.key}|${m.i}">📄 Đề cương</button>` : ""}</td>` : ""}<td class="small">${esc(m.khoi || "")}</td>
     <td class="c">${v(m.tc)}</td><td class="c">${v(m.lt)}</td><td class="c">${v(m.th)}</td><td class="c">${v(m.bt)}</td><td class="c"><b>${v(m.tiet)}</b></td><td class="c">${m.hk || ""}</td><td class="c small">${esc(m.loai || "")}</td><td class="c small">${esc(m.dv || "")}</td></tr>`;
   return `<div class="pc-ct-view"><div class="pc-ct-f">
       <input class="field" type="search" id="pcCtQ" value="${esc(ctQ)}" placeholder="Tìm học phần, mã, khối, đơn vị…" aria-label="Tìm trong CTĐT">
@@ -677,7 +677,6 @@ export function pcgdClick(e) {
   if (!t.closest("#pcPage") && !t.closest("#pageActs")) return false;
   if (t.dataset.pcctpick) { ctF = t.dataset.pcctpick; ctKh = ""; ctQ = ""; S.render(); return true; }
   if (t.dataset.dcopen) { const [k, i] = t.dataset.dcopen.split("|"), m = (S.ctdt || []).find((x) => x.id === k)?.mon?.[i]; if (m) openDc(m, k); return true; }
-  if (t.dataset.dcset) { const [k, i] = t.dataset.dcset.split("|"); setDcLink(k, Number(i)); return true; }
   if (t.dataset.dclog) { dcLogLoad(S.render); return true; }
   if (t.dataset.pcctsort) { const k = t.dataset.pcctsort; ctDir = ctSort === k ? -ctDir : 1; ctSort = k; S.render(); return true; }
   const to = curTo(), d = docOf(to);

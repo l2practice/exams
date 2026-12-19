@@ -1,6 +1,6 @@
 // Đề cương chi tiết: PDF trên Google Drive, gắn link vào từng học phần của CTĐT.
 // Mọi GV xem được; mỗi lần mở ghi nhật ký (ai, học phần nào, lúc nào, xem bao lâu) để quản trị / thư ký khoa theo dõi.
-import { collection, doc, addDoc, updateDoc, setDoc, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, addDoc, updateDoc, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { db, S, esc, toast, isFaculty } from "./core.js";
 
 /** Link Drive bất kỳ (…/file/d/ID/view, open?id=ID) → link xem nhúng /preview. */
@@ -39,15 +39,6 @@ export function openDc(m, khoa) {
 }
 
 /** Quản lý gắn / sửa link đề cương cho một học phần (ghi lại cả danh sách môn của khoá – ngành đó). */
-export function setDcLink(key, i) {
-  const c = (S.ctdt || []).find((x) => x.id === key), m = c?.mon?.[i]; if (!m) return;
-  const v = prompt(`Link Google Drive của đề cương "${m.ten}" (${key.replace("_", " ")}).\nĐể trống để gỡ link.`, m.dc || "");
-  if (v === null) return;
-  const u = v.trim(); if (u && !dcPreview(u)) { toast("Link phải là link Google Drive (https://drive.google.com/…)."); return; }
-  const mon = c.mon.map((x, j) => (j === i ? { ...x, dc: u } : x));
-  const { id, ...rest } = c;
-  setDoc(doc(db, "ctdt", key), { ...rest, mon, by: S.me.email, at: serverTimestamp() }).then(() => toast(u ? "Đã gắn link đề cương." : "Đã gỡ link đề cương.")).catch((e) => toast("Không lưu được: " + e.message));
-}
 
 /** Nhập lại CTĐT từ Excel không có cột link: giữ link cũ theo mã / tên học phần. */
 export const keepDc = (key, mon) => {
