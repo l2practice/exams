@@ -1207,6 +1207,8 @@ td .rd-nop.ok{border-color:#2e9e5b;background:#e8f6ee;color:#1a7f37}
 .dc-ov .dc-fw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* che nút "mở cửa sổ mới" của trình xem Drive (góc trên phải): chỉ xem trong app */
 .dc-cover{position:absolute;top:0;right:0;width:96px;height:72px;cursor:default;background:#1e1e1e}
+/* điện thoại: trình xem Drive không có thanh tối, lớp che trong suốt (vẫn chặn bấm) */
+@media (max-width:760px){.dc-cover{background:transparent}}
 .dc-x{top:6px}
 .nowrap{white-space:nowrap}
 .dc-cell{display:inline-flex;gap:6px;vertical-align:middle}
