@@ -74,8 +74,8 @@ export function overviewHtml() {
   const dotBox = S.me.to ? `<div class="card"><h2>Đợt thi đang nhận đăng ký</h2>
       ${dots.map((d) => `<div class="ov-dot"><span class="ov-ic">${icon("clock")}</span><div><b>${esc(d.name)}</b><div class="small">${d.deadline ? `Hạn đăng ký ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }))}` : "Đang mở"}</div></div></div>`).join("") || `<p class="muted">Chưa có đợt nào đang mở.</p>`}
       ${dots.length ? `<button class="link ov-go" data-go="me:register">→ Xem ca còn chỗ</button>` : ""}</div>` : "";
-  return `${agendaHtml()}${hero}${teach || exam ? `<div class="ov-two">${teach}${exam}</div>` : ""}${statsCardHtml()}
-    <div class="ov-two ov-bottom"><div class="card"><div class="card-h"><h2>Lịch sắp tới</h2><button class="link" data-go="me:tkb">Xem tất cả ›</button></div>${rows || `<p class="muted">Chưa có lịch nào trong 3 tuần tới.</p>`}</div>${dotBox}</div>`;
+  return `${agendaHtml()}${hero}${teach || exam ? `<div class="ov-two">${teach}${exam}</div>` : ""}
+    <div class="ov-two ov-bottom"><div class="card"><div class="card-h"><h2>Lịch sắp tới</h2><button class="link" data-go="me:tkb">Xem tất cả ›</button></div>${rows || `<p class="muted">Chưa có lịch nào trong 3 tuần tới.</p>`}</div>${dotBox}</div>${statsCardHtml()}`;
 }
 
 // =====================================================================  Ca của tôi / Lịch sử
