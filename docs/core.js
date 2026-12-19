@@ -1,13 +1,15 @@
 // Dùng chung cho mọi màn hình: khởi tạo Firebase, trạng thái, hằng số, hàm tiện ích.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { icon } from "./icons.js";
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Lưu dữ liệu đã tải vào máy (IndexedDB): mở lại trong khoảng 30 phút chỉ tải phần thay đổi => đỡ tốn lượt đọc (gói miễn phí 50.000 lượt/ngày).
+// Khi thoát / hết phiên thì xoá (app.js, expireSession). Trình duyệt không cho dùng IndexedDB thì Firebase tự quay về bộ nhớ tạm.
+export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 // ---- Hằng số ----
 export const TO_LABEL = { 1: "Chuyên 1 (SPA)", 2: "Chuyên 2 (NNA)", 3: "Cơ bản" };

@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -36,8 +36,11 @@ async function wipeLocal() {
 async function expireSession(msg) {
   await wipeLocal();
   try { await signOut(auth); } catch { /* bỏ qua */ }
-  if (msg) { $("loginErr").textContent = msg; }
+  try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* bỏ qua */ }   // xoá dữ liệu Firestore lưu trong máy (máy dùng chung)
+  try { if (msg) sessionStorage.setItem("gacthi.msg", msg); } catch { /* bỏ qua */ }
+  location.reload();                                                                      // db đã đóng: tải lại trang để đăng nhập lại
 }
+try { const m = sessionStorage.getItem("gacthi.msg"); if (m) { sessionStorage.removeItem("gacthi.msg"); $("loginErr").textContent = m; } } catch { /* bỏ qua */ }
 const EXPIRED_MSG = "Phiên làm việc đã hết (90 phút). Hãy đăng nhập lại.";
 setInterval(() => { if (auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG); });
@@ -352,7 +355,7 @@ onAuthStateChanged(auth, async (u) => {
     S.unsub.push(onSnapshot(q, (qs) => { S.teachersAll = qs.docs.map((d) => ({ email: d.id, ...d.data() })); S.teachersLoaded = true; S.render(); }));
   }
   // Các đợt thi của năm học hiện tại; mỗi đợt có listener riêng cho ca thi và đăng ký
-  S.unsub.push(onSnapshot(collection(db, "dots"), (qs) => {
+  S.unsub.push(onSnapshot(query(collection(db, "dots"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {   // chỉ đợt của năm học hiện tại
     S.dotsAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.namHoc === S.cfg.namHoc).sort((a, b) => (a.order || 0) - (b.order || 0));
     applyHk();                                                                  // S.dots = các đợt của học kỳ đang xem
     const ids = new Set(S.dotsAll.map((d) => d.id));
