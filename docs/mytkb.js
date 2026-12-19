@@ -3,12 +3,13 @@ import { S, esc, todayIso, caInfo, isoOf, manageTos, TO_SHORT, ask, findSlot, kh
 import { THU, thuOf, tkbOn, tkbEnd, tkbInHk } from "./tkb.js";
 import { myHops, hopDetail, hopForm, hopName } from "./hop.js";
 
-// Giờ bắt đầu từng tiết (45 phút/tiết). Sửa ở đây nếu trường đổi giờ học.
-export const TIET = { 1: "07:00", 2: "07:50", 3: "08:40", 4: "09:35", 5: "10:25", 6: "13:00", 7: "13:50", 8: "14:40", 9: "15:35", 10: "16:25", 11: "17:30", 12: "18:20", 13: "19:10", 14: "20:00" };
+// Giờ học theo Bảng 1 của Trường (mỗi giờ học 50 phút; giải lao 20 phút sau giờ 2, 6; 10 phút sau giờ 10).
+export const TIET = { 1: "07:30", 2: "08:20", 3: "09:30", 4: "10:20", 5: "13:30", 6: "14:20", 7: "15:30", 8: "16:20", 9: "18:00", 10: "18:50", 11: "19:50", 12: "20:40" };
+const TIET_END = (n) => addMin(TIET[n], 50);
 const addMin = (hm, m) => { const [h, mm] = hm.split(":").map(Number), t = h * 60 + mm + m; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 /** "1-3", "1,2,3", "7 - 9" → [đầu, cuối] */
 export const tietRange = (s) => { const n = String(s || "").match(/\d+/g)?.map(Number).filter((x) => TIET[x]) || []; return n.length ? [Math.min(...n), Math.max(...n)] : null; };
-export const tietTime = (s) => { const r = tietRange(s); return r ? `${TIET[r[0]]}–${addMin(TIET[r[1]], 45)}` : ""; };
+export const tietTime = (s) => { const r = tietRange(s); return r ? `${TIET[r[0]]}–${TIET_END(r[1])}` : ""; };
 
 
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -101,7 +102,7 @@ const toMin = (hm) => { const [h, m] = String(hm || "").split(":").map(Number); 
 function spanOf(x) {
   if (x.k === "hop") { const st = toMin(x.h.start), en = toMin(x.h.end); return isNaN(st) ? null : [st, en > st ? en : st + 90]; }
   if (x.k === "thi") { const st = toMin(caInfo(x.r.ca).start); return isNaN(st) ? null : [st, st + 90]; }
-  const r = tietRange(x.t.tiet); return r ? [toMin(TIET[r[0]]), toMin(TIET[r[1]]) + 45] : null;
+  const r = tietRange(x.t.tiet); return r ? [toMin(TIET[r[0]]), toMin(TIET_END(r[1]))] : null;
 }
 /** Xếp các ô trùng giờ thành nhiều cột cạnh nhau (như Google Calendar). */
 function lanes(items) {
@@ -211,7 +212,7 @@ function buildIcs() {
     while (thuOf(d) !== t.thu) d = addDays(d, 1);
     const end = tkbEnd(t, S.tkbMine);
     if (end && d > end) return;
-    L.push("BEGIN:VEVENT", `UID:tkb-${t.id || i}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(d, TIET[r[0]])}`, `DTEND:${utc(d, addMin(TIET[r[1]], 45))}`,
+    L.push("BEGIN:VEVENT", `UID:tkb-${t.id || i}@gacthi-dnu`, `DTSTAMP:${stamp}`, `DTSTART:${utc(d, TIET[r[0]])}`, `DTEND:${utc(d, TIET_END(r[1]))}`,
       `RRULE:FREQ=WEEKLY;${end ? `UNTIL=${utc(end, "23:59")}` : "COUNT=16"}`,
       `SUMMARY:${txt(`${t.hocPhan} – ${t.lop}`)}`, `LOCATION:${txt(t.phong ? "Phòng " + t.phong : "")}`, `DESCRIPTION:${txt(`Tiết ${t.tiet}`)}`, "END:VEVENT");
   });
