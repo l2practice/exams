@@ -7,7 +7,8 @@ import {
 import { icon } from "./icons.js";
 import { agendaHtml } from "./agenda.js";
 import { statsCardHtml } from "./ovstats.js";
-import { tietOf, TIET_CHUAN, upcomingItems } from "./mytkb.js";
+import { tietOf, upcomingItems } from "./mytkb.js";
+import { sumOf } from "./pcgd.js";
 import { scriptUrl } from "./firebase-config.js";
 
 const dotOf = (s) => (S.dotsAll || S.dots).find((d) => d.id === s.dotId);
@@ -45,20 +46,30 @@ function reason(s, cnts) {
 }
 
 // =====================================================================  Tổng quan
-/** Giảng dạy so với định mức: thanh 2 đoạn khi vượt (đoạn định mức + đoạn vượt, cùng nằm trong thẻ), có % và số tiết vượt / thiếu. */
-function teachBar(tiet, chuan, nBuoi) {
-  const buoi = nBuoi ? ` · ${nBuoi} buổi/tuần` : "";
-  if (!nBuoi && !tiet) return `<div class="ov-big"><b>0</b>${chuan > 0 ? ` / ${chuan} tiết chuẩn` : " tiết"}</div><div class="bar teach"><span style="width:0"></span></div><p class="small">Chưa có thời khoá biểu</p>`;
-  if (!(chuan > 0)) return `<div class="ov-big"><b>${tiet}</b> tiết</div><p class="small">Chưa thiết lập định mức tiết chuẩn${buoi}</p>`;
-  const pct = Math.round((tiet / chuan) * 100), over = tiet - chuan;
-  const head = `<div class="ov-big ov-big-pct"><span><b>${tiet}</b> / ${chuan} tiết chuẩn</span><span class="ov-pct ${over > 0 ? "over" : over === 0 ? "ok" : ""}">${pct}%</span></div>`;
+/** Giảng dạy so với định mức (nguồn chính thức: bảng Phân công giảng dạy, như trang Phân công).
+ *  Thanh 2 đoạn khi vượt (định mức + phần vượt), có %, Phụ trội · Hợp đồng; số buổi/tuần lấy từ thời khoá biểu. */
+const f1 = (x) => String(Math.round((Number(x) || 0) * 100) / 100).replace(".", ",");
+function teachCard() {
+  const tkb = S.tkbMine || [], nBuoi = tkb.length;
+  const d = (S.pcgd || []).find((x) => Number(x.to) === Number(S.me.to) && x.state && x.state !== "soan");
+  const s = d ? sumOf(d, S.me.email) : null;
+  if (!s || s.ext || !(s.rows.length || s.U)) {   // tổ chưa gửi phân công: chỉ báo số tiết theo TKB, không so với định mức
+    const t = tietOf(tkb);
+    return t ? `<div class="ov-big"><b>${f1(t)}</b> tiết theo thời khoá biểu</div>${nBuoi ? `<p class="small">${nBuoi} buổi/tuần</p>` : ""}<p class="small ov-st">Số tạm tính: chưa quy đổi hệ số, chưa gồm NCKH, kiêm nhiệm. Định mức và phụ trội tính khi tổ gửi <b>Phân công giảng dạy</b>.</p>`
+      : `<div class="ov-big"><b>0</b> tiết</div><p class="small">Chưa có phân công giảng dạy và thời khoá biểu.</p>`;
+  }
+  const tiet = s.U, chuan = Number(s.m.dmNam) || 0, over = Math.round((tiet - chuan) * 100) / 100;
+  const sub = `<p class="small ov-st">${s.rows.length} lớp học phần${nBuoi ? ` · ${nBuoi} buổi/tuần` : ""}</p>`;
+  if (!(chuan > 0)) return `<div class="ov-big"><b>${f1(tiet)}</b> tiết</div><p class="small">Chưa thiết lập định mức năm</p>${sub}`;
+  const pct = Math.round((tiet / chuan) * 1000) / 10;
+  const head = `<div class="ov-big ov-big-pct"><span><b>${f1(tiet)}</b> / ${f1(chuan)} tiết chuẩn</span><span class="ov-pct ${over > 0 ? "over" : over === 0 ? "ok" : ""}">${f1(pct)}%</span></div>`;
   if (over > 0) {
     const a = (chuan / tiet) * 100;   // phần định mức trên tổng chiều dài thanh
-    return head + `<div class="bar teach seg2" role="img" aria-label="Định mức ${chuan} tiết, vượt ${over} tiết"><span class="base" style="width:${a.toFixed(1)}%"></span><span class="over" style="width:${(100 - a).toFixed(1)}%"></span></div>
-      <div class="ov-bar-l small"><span>Định mức ${chuan} tiết</span><span>Vượt ${over} tiết</span></div><p class="small ov-st ok">${icon("checkCircle")} Vượt định mức ${over} tiết (+${pct - 100}%)${buoi}</p>`;
+    return head + `<div class="bar teach seg2" role="img" aria-label="Định mức ${f1(chuan)} tiết, vượt ${f1(over)} tiết"><span class="base" style="width:${a.toFixed(1)}%"></span><span class="over" style="width:${(100 - a).toFixed(1)}%"></span></div>
+      <div class="ov-bar-l small"><span>Định mức ${f1(chuan)} tiết</span><span>Vượt ${f1(over)} tiết</span></div><p class="small ov-st ok">${icon("checkCircle")} Phụ trội ${f1(s.phuTroi)}${s.hopDong ? ` · Hợp đồng ${f1(s.hopDong)}` : ""}</p>${sub}`;
   }
-  return head + `<div class="bar teach" role="img" aria-label="${pct}% định mức"><span style="width:${Math.min(100, pct)}%"></span></div>
-    <p class="small ov-st ${over === 0 ? "ok" : ""}">${over === 0 ? `${icon("checkCircle")} Đã đạt định mức` : `Còn thiếu ${-over} tiết`}${buoi}</p>`;
+  return head + `<div class="bar teach" role="img" aria-label="${f1(pct)}% định mức"><span style="width:${Math.min(100, pct)}%"></span></div>
+    <p class="small ov-st ${over === 0 ? "ok" : ""}">${over === 0 ? `${icon("checkCircle")} Đã đạt định mức` : `Còn thiếu ${f1(-over)} tiết`}</p>${sub}`;
 }
 
 export function overviewHtml() {
@@ -75,9 +86,8 @@ export function overviewHtml() {
           ? `<span>${icon("clock")} Ca ${next.ca} · ${next.time}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}<span>${icon("calendar")} Có mặt lúc ${next.arrive}</span>`
           : `<span>${icon("clock")} ${esc(next.time)}</span><span>${icon("users")} ${esc(next.sub)}</span>${next.where ? `<span>${icon("building")} ${esc(next.where)}</span>` : ""}`}</div></div>
       <button class="ov-hero-btn" data-go="me:tkb">${icon("calendar")} Xem lịch cá nhân</button></div>` : "";
-  const list = S.tkbMine || [], tiet = tietOf(list), chuan = TIET_CHUAN(), thua = Math.max(0, tiet - chuan);
   const teach = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendar")}</span>Giảng dạy</h2><button class="link" data-go="me:tkb">Xem lịch ›</button></div>
-      ${teachBar(tiet, chuan, list.length)}</div>` : "";
+      ${teachCard()}</div>` : "";
   const exam = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendarCheck")}</span>Chỉ tiêu coi thi</h2><button class="link" data-go="me:mine">Xem thống kê ›</button></div>
       <div class="ov-big"><b>${done}</b> / ${min} ca theo định mức</div>
       <div class="bar stack"><span class="s1" style="width:${w(done)}%"></span><span class="s2" style="width:${w(up)}%"></span></div>
