@@ -1,7 +1,7 @@
 // Đề cương chi tiết: PDF trên Google Drive, gắn link vào từng học phần của CTĐT.
 // Mọi GV xem được; mỗi lần mở ghi nhật ký (ai, học phần nào, lúc nào, xem bao lâu) để quản trị / thư ký khoa theo dõi.
 import { collection, addDoc, updateDoc, getDocs, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, esc, toast, isFaculty } from "./core.js";
+import { db, S, esc, toast } from "./core.js";
 
 /** Link Drive bất kỳ (…/file/d/ID/view, open?id=ID) → link xem nhúng /preview. */
 export const dcPreview = (u) => { const id = String(u || "").match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); return id ? `https://drive.google.com/file/d/${id[1] || id[2]}/preview` : /^https:\/\//.test(u || "") ? u : ""; };
@@ -52,7 +52,7 @@ let logs = null, logQ = "";
 const dur = (s) => (s < 60 ? `${s} giây` : `${Math.floor(s / 60)} phút${s % 60 ? ` ${s % 60} giây` : ""}`);
 const when = (t) => { const d = t?.toDate?.(); return d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : ""; };
 export function dcLogHtml() {
-  if (!isFaculty()) return "";
+  if (!S.me?.admin) return "";   // nhật ký xem đề cương: chỉ quản trị
   const q = logQ.trim().toLowerCase();
   const rs = (logs || []).filter((r) => !q || [r.name, r.email, r.ten, r.ma, r.key].join(" ").toLowerCase().includes(q));
   const body = logs === null ? `<button class="mini" data-dclog="1">Tải nhật ký</button>`

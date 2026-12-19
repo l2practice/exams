@@ -234,9 +234,9 @@ service cloud.firestore {
         && request.resource.data.at == request.time;
       allow delete: if false;
     }
-    // Nhật ký xem đề cương: GV tự ghi lượt xem của mình; chỉ quản trị / thư ký khoa đọc. Thời gian xem không vượt quá thời gian thật từ lúc mở.
+    // Nhật ký xem đề cương: GV tự ghi lượt xem của mình; chỉ quản trị đọc. Thời gian xem không vượt quá thời gian thật từ lúc mở.
     match /dcLog/{x} {
-      allow read: if isAdmin() || isMod();
+      allow read: if isAdmin();
       allow create: if isTeacher() && request.resource.data.keys().hasOnly(['email', 'name', 'key', 'ma', 'ten', 'at', 'sec'])
         && request.resource.data.email == me() && request.resource.data.at == request.time && request.resource.data.sec == 0
         && request.resource.data.name is string && request.resource.data.name.size() <= 120

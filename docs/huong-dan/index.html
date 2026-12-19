@@ -257,7 +257,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
 <section class="ch" id="ctdt" data-t="Chương trình đào tạo">
   <h2><span class="no">5</span>Chương trình đào tạo</h2>
   <p class="lead">Danh sách học phần của từng khoá – ngành (ví dụ K15 Sư phạm tiếng Anh), chia theo khối kiến thức. Dùng để tra mã học phần, số tín chỉ, số tiết, học kỳ.</p>
-  <figure><img src="img/05-ctdt.jpg" alt="Trang Chương trình đào tạo" loading="lazy"><figcaption>Hình 5.1 · Bảng chương trình đào tạo</figcaption></figure>
+  <figure><img src="img/05-ctdt.jpg" alt="Trang Chương trình đào tạo" loading="lazy"><figcaption>Hình 5.1 · Bảng chương trình đào tạo; cột Đề cương có nút 📄 ở học phần đã có đề cương</figcaption></figure>
   <div class="tbl"><table>
     <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
     <tr><td>Nút chọn chương trình</td><td>Hàng nút trên cùng (K13 STA, K14 STA, K15 STA…): bấm để xem chương trình đó.</td></tr>
@@ -268,6 +268,23 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>Bấm tiêu đề cột</td><td>Sắp xếp theo cột đó (Mã HP, Tên, Khối, TC, LT, TH, Tổng tiết, HK…). Bấm lần nữa để đảo chiều.</td></tr>
     <tr><td>Dòng đếm</td><td>“N học phần · X tín chỉ” của các dòng đang hiện.</td></tr>
   </table></div>
+  <h3>Đọc đề cương chi tiết</h3>
+  <ol class="steps">
+    <li>Bấm nút chọn chương trình (ví dụ <b>K16 STA</b>).</li>
+    <li>Ở cột <b>Đề cương</b>, bấm <span class="btn">📄 Đề cương</span> của học phần cần xem. Đề cương (PDF) mở ngay trong app, phóng to được, cuộn để đọc.</li>
+    <li>Bấm ✕ hoặc phím Esc để đóng.</li>
+  </ol>
+  <div class="tip">Học phần chưa có nút 📄 là Khoa chưa đưa đề cương lên. Đề cương chỉ để giảng viên trong Khoa tham khảo, xin không tải về chia sẻ ra ngoài.</div>
+  <h3>Đưa đề cương lên (quản trị)</h3>
+  <ol class="steps">
+    <li>Đặt các file PDF vào một thư mục Google Drive. <b>Tên file bắt đầu bằng Mã học phần</b>, rồi dấu gạch dưới, ví dụ <code>2110124_Noi 3.pdf</code>.</li>
+    <li>Mở Sheet quản lý › menu <b>Coi thi › Gắn đề cương từ thư mục Drive…</b>, dán link thư mục.</li>
+    <li>Gõ chương trình cần gắn: <code>K16_STA</code> (một khoá – ngành), <code>K15_NNA, K16_NNA</code> (nhiều), hoặc <code>NNA</code> (mọi khoá của ngành).</li>
+    <li>Xem bảng xem trước: số học phần gắn được, học phần chưa có file, file không khớp học phần nào. Bấm <b>Yes</b> để ghi lên web.</li>
+    <li>Chọn <b>Yes</b> ở câu hỏi chia sẻ để mọi giảng viên trong tab GiaoVien được quyền <b>xem</b> thư mục (không ai ngoài Khoa xem được).</li>
+  </ol>
+  <div class="tip">Cần thay một đề cương: thay file trong thư mục (giữ tên bắt đầu bằng Mã học phần) rồi chạy lại menu. Sai Mã học phần trong chương trình đào tạo thì sửa trong file Excel CTĐT và nhập lại (Phân công giảng dạy › Chương trình đào tạo › Nhập / cập nhật CTĐT), sau đó chạy lại menu.</div>
+  <div class="tip"><b>Nhật ký xem đề cương</b> (ai mở đề cương nào, lúc nào, xem bao lâu) chỉ <b>quản trị</b> thấy, ở cuối trang Chương trình đào tạo. Tổ trưởng và giảng viên không thấy.</div>
 </section>
 
 <!-- 6 -->
@@ -520,6 +537,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <details class="qa"><summary>Ca vấn đáp sao tôi không tự đăng ký được?</summary><p>Ca vấn đáp do tổ trưởng phân công theo môn và lớp. Thầy cô chỉ có thể đổi với giảng viên khác bằng nút <b>Đổi người coi thi</b>.</p></details>
   <details class="qa"><summary>Tôi lỡ đăng ký nhầm, huỷ thế nào?</summary><p>Bấm ô ✔ hoặc <b>Đổi / Huỷ</b> › <b>Huỷ ca này</b>. Nếu đã qua hạn chót hoặc còn dưới 48 giờ tới ca thi thì phải nhờ người coi thay.</p></details>
   <details class="qa"><summary>Lịch dạy hiện sai phòng hoặc thiếu lớp?</summary><p>Lịch lấy từ thời khoá biểu Khoa nhập. Nếu chỉ thay đổi một vài buổi, ghi ở <b>Đổi giờ giảng</b>. Nếu sai cả học kỳ, báo thư ký khoa sửa thời khoá biểu.</p></details>
+  <details class="qa"><summary>Bấm 📄 Đề cương mà không hiện nội dung?</summary><p>Đề cương nằm trên Google Drive nên cần đăng nhập Google bằng đúng Gmail đã khai với Khoa. Bấm <b>Mở trong Drive</b> ở góc trên để mở bằng Drive; nếu Drive báo “cần quyền truy cập”, báo quản trị chia sẻ lại thư mục đề cương.</p></details>
   <details class="qa"><summary>Tôi có cần báo đã nhận lịch họp không?</summary><p>Không. Lịch họp tự hiện trên lịch của thầy cô, và khoảng 2 tiếng trước giờ họp sẽ có mail nhắc. Không dự được thì báo trực tiếp người chủ trì hoặc tổ trưởng.</p></details>
   <details class="qa"><summary>Ghi đổi giờ giảng có cần ai duyệt không?</summary><p>Không. Bản ghi dùng để Khoa tổng hợp báo cáo. Ghi nhầm thì bấm <b>Xoá (ghi nhầm)</b>.</p></details>
   <details class="qa"><summary>Số tiết ở Tổng quan khác số tôi tự tính?</summary><p>Số tiết tính theo khoảng <b>Từ ngày – Đến ngày</b> của từng môn trong Phân công giảng dạy (không ghi ngày thì tính 15 tuần), có nhân hệ số lớp đông. Hãy ghi đủ ngày và sĩ số thực tế.</p></details>
