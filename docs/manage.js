@@ -44,12 +44,32 @@ function detailHtml(p, cols) {
     <tbody>${rows || `<tr><td colspan="7" class="muted">Chưa đăng ký ca nào trên app.</td></tr>`}</tbody></table></div></td></tr>`;
 }
 
-/** Ô "Đã đăng ký": số người; bấm để xem tên. */
+/** Ô "Đã đăng ký": số người; bấm để xem tên. Tổ trưởng / thư ký / quản trị: xoá tên người không đi coi thi,
+ *  ghi thêm người coi thay (cả khi ca đã qua, đợt đã đóng). Tổ trưởng chỉ sửa GV tổ mình (máy chủ cũng kiểm tra). */
+const regOpen = new Set(), regBusy = new Set(), regSel = new Map();   // ô tên đang mở / đang gửi / GV đã chọn (giữ khi bảng vẽ lại)
+const canFix = (r) => isFaculty() || Number(r.homeTo || r.to) === Number(S.me.leadTo) || r.addedBy === S.me.email;
 function regCell(dotId, id) {
   const rs = (S.regsBy[dotId] || []).filter((r) => r.slotId === id);
-  if (!rs.length) return "0";
   const nm = (e) => S.roster.find((x) => x.email === e)?.name || e;
-  return `<details class="reg-who"><summary><b>${rs.length}</b> người · Xem tên</summary><ol>${rs.map((r) => `<li>${esc(nm(r.email) || r.name)}</li>`).join("")}</ol></details>`;
+  const has = new Set(rs.map((r) => r.email));
+  const pool = S.roster.filter((g) => !has.has(g.email) && (isFaculty() || Number(g.to) === Number(S.me.leadTo))).sort((a, b) => byTen(a.name, b.name));
+  const li = (r) => { const k = id + "|" + r.email;
+    return `<li><span>${esc(nm(r.email) || r.name)}</span>${regBusy.has(k) ? `<span class="small muted">…</span>` : canFix(r) ? `<button class="linkbtn bad-t" data-regrm="${esc(id)}" data-email="${esc(r.email)}" data-name="${esc(nm(r.email) || r.name)}" aria-label="Xoá ${esc(nm(r.email) || r.name)} khỏi ca này">Xoá</button>` : ""}</li>`; };
+  const add = pool.length ? `<div class="reg-add"><select class="field" data-regaddsel="${esc(id)}" aria-label="Chọn giảng viên để ghi thêm"><option value="">+ Ghi thêm người coi thi…</option>${pool.map((g) => `<option value="${esc(g.email)}" ${regSel.get(id) === g.email ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select><button class="mini" data-regadd="${esc(id)}">Ghi</button></div>` : "";
+  return `<details class="reg-who" ${regOpen.has(id) ? "open" : ""}><summary data-regwho="${esc(id)}"><b>${rs.length}</b> người · Xem tên</summary><ol>${rs.map(li).join("")}</ol>${add}</details>`;
+}
+async function regFix(slotId, email, name, mode) {
+  const s = findSlot(slotId); if (!s || !email) return;
+  const add = mode === "add";
+  if (!(await ask({ title: add ? `Ghi ${name} vào ca này?` : `Xoá ${name} khỏi ca này?`, ok: add ? "Ghi tên" : "Xoá tên", cancel: "Thôi", danger: !add,
+    rows: [["Ngày", fmtLong(s.date)], ["Ca", `Ca ${s.ca} · ${caInfo(s.ca).start}`], ["Khoá - Ngành", slotWho(s)]],
+    text: add ? "Dùng khi người này đã coi thi thay." : "Dùng khi người này không đi coi thi. Ca bị bỏ khỏi lịch và số ca của người này." }))) return;
+  const k = slotId + "|" + email; regBusy.add(k); S.render();
+  try {
+    const j = await post("assign", { mode, items: [{ slotId, email }] }), why = j.skipped?.[0]?.why;
+    toast(j.ok && j.done ? (add ? `Đã ghi ${name}.` : `Đã xoá ${name}.`) : "Chưa làm được: " + ({ full: "ca đã đủ người, xoá tên người không coi trước", overlap: "người này đã có ca trùng giờ", already: "đã có trong ca", forbidden: "ngoài quyền của bạn (chỉ sửa GV tổ mình)", registration: "không tìm thấy đăng ký", teacher: "GV chưa thuộc tổ nào", slot: "không tìm thấy ca" }[why] || j.error || "lỗi"));
+  } catch { toast("Lỗi mạng, thử lại."); }
+  regBusy.delete(k); if (add) regSel.delete(slotId); S.render();
 }
 function missingHtml() {
   const tos = manageTos(), rows = [];
@@ -673,6 +693,7 @@ async function applyScan() {
 export function manageChange(e) {
   const t = e.target;
   if (t.id === "visitDay") { visits.day = t.value || todayIso(); loadVisits(); S.render(); return true; }
+  if (t.dataset?.regaddsel) { regSel.set(t.dataset.regaddsel, t.value); return true; }
   if (t.id === "slotDot") { knSel.clear(); refreshAddList(); return true; }
   if (t.id === "newDotRemind") { $("newDotDlBox").hidden = t.checked; return true; }
   if (t.dataset && t.dataset.mon) { updateDoc(doc(db, "slots", t.dataset.mon), { mon: t.value.trim().slice(0, 120) }).then(() => toast("Đã lưu tên môn.")).catch(() => toast("Chưa lưu được tên môn. Thử lại.")); return true; }
@@ -840,6 +861,10 @@ async function delRow(id) {
 
 /** Gọi từ app.js cho mọi cú bấm trong trang; trả true nếu là thao tác của tổ trưởng. */
 export function manageClick(e) {
+  { const sm = e.target.closest("[data-regwho]"); if (sm) { const id = sm.dataset.regwho; setTimeout(() => (sm.parentElement.open ? regOpen.add(id) : regOpen.delete(id))); return false; } }
+  { const b = e.target.closest("[data-regrm]"); if (b) { regFix(b.dataset.regrm, b.dataset.email, b.dataset.name, "remove"); return true; } }
+  { const b = e.target.closest("[data-regadd]"); if (b) { const sel = document.querySelector(`[data-regaddsel="${CSS.escape(b.dataset.regadd)}"]`), em = sel?.value;
+    if (!em) { toast("Chọn giảng viên trước."); return true; } regFix(b.dataset.regadd, em, sel.selectedOptions[0].textContent, "add"); return true; } }
   if (e.target.closest("#btnAiKeySave")) {
     const k = $("aiKeyIn").value.replace(/\s+/g, "");   // khoá đúng hay sai do Gemini xác nhận lúc quét
     if (k.length < 20 || k.length > 300) { $("scanErr").textContent = "Khoá quá ngắn hoặc quá dài. Hãy sao chép lại toàn bộ khoá từ AI Studio."; return true; }

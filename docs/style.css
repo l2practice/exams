@@ -1363,3 +1363,6 @@ tr.ct-det dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1f
 /* Máy tính màn nhỏ (861–1100px): thanh trên cùng chỉ giữ ảnh đại diện để không tràn ngang */
 @media(min-width:861px) and (max-width:1100px){.topbar .uname{display:none}}
 .tg-ev[data-evd]{cursor:pointer}
+.reg-who li{display:flex;align-items:center;gap:10px;justify-content:space-between}.reg-who li .linkbtn{min-height:32px;padding:2px 6px}
+.reg-add{display:flex;gap:6px;margin-top:8px}.reg-add select{min-width:0;flex:1;min-height:38px;padding:4px 8px}
+.reg-who[open]{display:block;min-width:260px}.reg-who[open] ol{padding-left:22px}
