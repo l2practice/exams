@@ -27,15 +27,21 @@ const store = {
 };
 // ---- Đếm ước tính số lượt đọc Firestore theo từng bộ sưu tập (gõ gacthiReads() trong Console để xem)
 const READS = {};
-const onSnapshot = (q, next, err) => fsSnap(q, (qs) => {
+// Lần đầu nhận từ máy chủ: tính đủ số tài liệu (Firestore tính phí đọc lại cả bộ nếu lần mở trước đã quá 30 phút,
+// dù dữ liệu trong máy giống hệt); các lần sau: chỉ tính tài liệu thay đổi. Là ước tính trên, chi phí thật có thể thấp hơn.
+const onSnapshot = (q, next, err) => { let first = true, shown = false; return fsSnap(q, { includeMetadataChanges: true }, (qs) => {
   try {
     if (!qs.metadata.fromCache) {
       const k = q.id || q._query?.path?.lastSegment?.() || q.path || "?";
-      READS[k] = (READS[k] || 0) + (qs.docChanges ? qs.docChanges().length : 1);
+      const n = qs.docs ? (first ? qs.size : qs.docChanges().length) : 1;   // qs.docs: truy vấn; không có: một tài liệu
+      if (first || n) READS[k] = (READS[k] || 0) + (first ? Math.max(1, n) : n);
+      first = false;
     }
+    if (shown && qs.docs && !qs.docChanges().length) return;   // chỉ đổi metadata (cache → máy chủ), dữ liệu y nguyên: khỏi vẽ lại
   } catch { /* bỏ qua */ }
+  shown = true;
   next(qs);
-}, err);
+}, err); };
 window.gacthiReads = () => { const t = Object.entries(READS).sort((a, b) => b[1] - a[1]); console.table(Object.fromEntries(t)); return t.reduce((n, [, v]) => n + v, 0); };
 // ---- Phiên làm việc tối đa 90 phút kể từ lúc đăng nhập: hết giờ thì xoá bộ nhớ đệm và bắt đăng nhập lại
 const SESSION_MS = 90 * 60 * 1000, LOGIN_AT = "gacthi.loginAt", KEEP = new Set([EMAIL_KEY, "gacthi.geminiKey"]);
