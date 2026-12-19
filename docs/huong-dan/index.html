@@ -230,9 +230,9 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <div class="tbl"><table>
     <tr><th>Khối</th><th>Nội dung và nút</th></tr>
     <tr><td>Hôm nay / Ngày mai</td><td>Dưới lời chào: việc trong <b>hôm nay</b> (đậm) và <b>ngày mai</b> (nhạt): buổi dạy, ca coi thi, hạn nộp đề, ngày thi mình chấm, hạn chót đăng ký coi thi. Ô viền cam nhắc việc chưa làm: <b>quá hạn / chưa nộp đề</b> (chỉ khi Khoa đã <b>công bố</b> phân công ra đề &amp; chấm thi), <b>còn thiếu ca coi thi</b>. Bấm vào một dòng để mở trang tương ứng.</td></tr>
-    <tr><td>Đăng ký coi thi</td><td>Nút xanh góc phải: đi thẳng tới trang đăng ký.</td></tr>
+    <tr><td>Đăng ký coi thi</td><td>Nút góc phải. Khi có đợt <b>đang mở</b>: nút xanh <b>Đăng ký coi thi</b>. Đợt sắp mở: <b>Xem đợt sắp mở</b>. Không có đợt nào: <b>Xem các đợt thi</b>.</td></tr>
     <tr><td>Lịch gần nhất</td><td>Buổi dạy hoặc ca coi thi sắp tới gần nhất: ngày, giờ, lớp, phòng. Với ca coi thi có thêm giờ <b>có mặt</b>. Nút <span class="btn">Xem lịch cá nhân</span>.</td></tr>
-    <tr><td>Giảng dạy</td><td>Số tiết đã được phân / tiết chuẩn, thanh tiến độ, “Còn … tiết để đủ chuẩn” hoặc “Thừa … tiết”, số buổi mỗi tuần. <b>Xem lịch ›</b> mở trang Lịch dạy.</td></tr>
+    <tr><td>Giảng dạy</td><td>Số tiết đã được phân / tiết chuẩn, phần trăm, thanh tiến độ, số buổi mỗi tuần. Chưa đủ: “Còn thiếu … tiết”. Vượt: thanh chia hai phần (đậm = định mức, xanh lá = phần vượt) và ghi “Vượt định mức … tiết (+…%)”. <b>Xem lịch ›</b> mở trang Lịch dạy.</td></tr>
     <tr><td>Chỉ tiêu coi thi</td><td>Số ca đã nhận / định mức cả năm. Thanh màu: <b>đã coi thi</b> (đậm), <b>sắp tới</b> (nhạt), <b>còn thiếu</b> (xám). <b>Xem thống kê ›</b> mở trang Thống kê.</td></tr>
     <tr><td>Lịch sắp tới</td><td>Các buổi dạy và ca thi trong 3 tuần tới, nhãn <b>Giảng dạy</b> / <b>Coi thi</b> / <b>Vấn đáp</b>. <b>Xem tất cả ›</b>.</td></tr>
     <tr><td>Đợt thi đang nhận đăng ký</td><td>Tên đợt và hạn chót đăng ký. <b>→ Xem ca còn chỗ</b> mở trang đăng ký.</td></tr>
@@ -257,11 +257,14 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
 <section class="ch" id="ctdt" data-t="Chương trình đào tạo">
   <h2><span class="no">5</span>Chương trình đào tạo</h2>
   <p class="lead">Danh sách học phần của từng khoá – ngành (ví dụ K15 Sư phạm tiếng Anh), chia theo khối kiến thức. Dùng để tra mã học phần, số tín chỉ, số tiết, học kỳ.</p>
-  <figure><img src="img/05-ctdt.jpg" alt="Trang Chương trình đào tạo" loading="lazy"><figcaption>Hình 5.1 · Bảng chương trình đào tạo; cột Đề cương có nút 📄 ở học phần đã có đề cương</figcaption></figure>
+  <figure><img src="img/05-ctdt.jpg" alt="Trang Chương trình đào tạo" loading="lazy"><figcaption>Hình 5.1 · Bảng chương trình đào tạo; cột Đề cương có nút ở học phần đã có đề cương</figcaption></figure>
   <div class="tbl"><table>
     <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
     <tr><td>Nút chọn chương trình</td><td>Hàng nút trên cùng (K13 STA, K14 STA, K15 STA…): bấm để xem chương trình đó.</td></tr>
-    <tr><td>📄 Đề cương</td><td>Nút ở cột <b>Đề cương</b>, ngay sau tên học phần (nếu Khoa đã gắn): mở đề cương chi tiết ngay trong app (chỉ xem trong app); bấm ✕ hoặc phím Esc để đóng. Mỗi lần mở, hệ thống ghi lại người xem, thời điểm và thời gian xem.</td></tr>
+    <tr><td>Đề cương</td><td>Nút ở cột <b>Đề cương</b>, ngay sau tên học phần (nếu Khoa đã gắn): mở đề cương chi tiết ngay trong app (chỉ xem trong app); bấm ✕ hoặc phím Esc để đóng. Mỗi lần mở, hệ thống ghi lại người xem, thời điểm và thời gian xem.</td></tr>
+    <tr><td>Bấm tên học phần</td><td>Mở / đóng dòng chi tiết ngay bên dưới: khối kiến thức, tín chỉ, LT / TH / BT, tổng tiết, học kỳ, loại, đơn vị (kể cả cột đang ẩn).</td></tr>
+    <tr><td>Tùy chỉnh cột</td><td>Đánh dấu cột muốn hiện, bỏ dấu cột muốn ẩn. Mặc định ẩn LT, TH, BT, Đơn vị cho bảng gọn. Lựa chọn được nhớ trên máy này; <b>Về mặc định</b> để trả lại như cũ. Cột <b>Mã HP</b> và <b>Tên học phần</b> luôn hiện và đứng yên khi cuộn ngang.</td></tr>
+    <tr><td>Hướng dẫn</td><td>Bấm để xem nhanh cách dùng trang.</td></tr>
     <tr><td>Ô tìm</td><td>Gõ tên hoặc mã học phần, bảng lọc ngay khi gõ (không cần dấu: “noi” tìm được “Nói”).</td></tr>
     <tr><td>Ô chọn Khoá – ngành</td><td>Chỉ hiện học phần của một khoá – ngành.</td></tr>
     <tr><td>Ô chọn Khối</td><td>Chỉ hiện một khối kiến thức: chung, cơ sở ngành, chuyên ngành, thực tập, khoá luận.</td></tr>
@@ -279,10 +282,10 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <h3>Đọc đề cương chi tiết</h3>
   <ol class="steps">
     <li>Bấm nút chọn chương trình (ví dụ <b>K16 STA</b>).</li>
-    <li>Ở cột <b>Đề cương</b>, bấm <span class="btn">📄 Đề cương</span> của học phần cần xem. Đề cương (PDF) mở ngay trong app, phóng to được, cuộn để đọc.</li>
+    <li>Ở cột <b>Đề cương</b>, bấm <span class="btn">Đề cương</span> của học phần cần xem. Đề cương (PDF) mở ngay trong app, phóng to được, cuộn để đọc.</li>
     <li>Bấm ✕ hoặc phím Esc để đóng.</li>
   </ol>
-  <div class="tip">Học phần chưa có nút 📄 là Khoa chưa đưa đề cương lên. Đề cương chỉ để giảng viên trong Khoa tham khảo, xin không tải về chia sẻ ra ngoài.</div>
+  <div class="tip">Học phần chưa có nút Đề cương là Khoa chưa đưa đề cương lên. Đề cương chỉ để giảng viên trong Khoa tham khảo, xin không tải về chia sẻ ra ngoài.</div>
   <h3>Đưa đề cương lên (quản trị)</h3>
   <ol class="steps">
     <li>Đặt các file PDF vào một thư mục Google Drive. <b>Tên file bắt đầu bằng Mã học phần</b>, rồi dấu gạch dưới, ví dụ <code>2110124_Noi 3.pdf</code>.</li>
@@ -301,10 +304,11 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <h2><span class="no">6</span>Phân công giảng dạy</h2>
   <p class="lead">Bảng phân công năm học của tổ do tổ trưởng lập. Thầy cô xem phần của mình, góp ý trong vòng góp ý, và ghi thời gian dạy từng môn.</p>
   <figure><img src="img/06-pcgd.jpg" alt="Phân công giảng dạy, tab Của tôi" loading="lazy"><figcaption>Hình 6.1 · Tab Của tôi</figcaption></figure>
+  <p>Dưới tiêu đề là tên tổ và năm học; bên phải là <b>trạng thái bảng</b> (Đang soạn / Đã gửi dự kiến · hạn góp ý / Chính thức) và nút <span class="btn">Hướng dẫn</span>.</p>
   <h3>Các tab</h3>
   <div class="tbl"><table>
     <tr><th>Tab</th><th>Nội dung</th></tr>
-    <tr><td>Của tôi</td><td>Các lớp học phần được giao, số tiết LT/TH/BT, hệ số lớp đông, NCKH, công tác khác, tổng số tiết so với định mức (“Còn thiếu …” hoặc “Vượt …”).</td></tr>
+    <tr><td>Của tôi</td><td>3 ô số: <b>Tổng số tiết</b>, <b>Định mức năm</b>, <b>Còn thiếu</b> (hoặc <b>Vượt định mức</b> / <b>Đã đủ</b>). Dưới là bảng các lớp học phần được giao, số tiết LT/TH/BT, hệ số lớp đông, NCKH, công tác khác, tổng số tiết so với định mức (“Còn thiếu …” hoặc “Vượt …”).</td></tr>
     <tr><td>Cả tổ</td><td>Bảng tổng của mọi GV trong tổ.</td></tr>
     <tr><td>Chi tiết cả tổ</td><td>Từng lớp học phần của từng GV.</td></tr>
     <tr><td>Theo lớp</td><td>Gom theo lớp: lớp đó học những môn nào, ai dạy.</td></tr>
@@ -317,6 +321,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
     <tr><td>Đồng ý / Có ý kiến</td><td>Chỉ hiện khi tổ trưởng gửi bản <b>dự kiến</b> để góp ý. <span class="btn p">Đồng ý</span> nếu không có gì cần đổi; <span class="btn">Có ý kiến</span> → gõ ý kiến → <span class="btn">Gửi</span>.</td></tr>
   </table></div>
   <div class="note"><b>Trạng thái bảng</b>“Dự kiến” = đang lấy ý kiến. “Chính thức” = đã chốt; muốn thay đổi hãy liên hệ tổ trưởng.</div>
+  <div class="tip">Bảng rộng: cuộn ngang trong bảng, cột <b>STT</b> và <b>Nhiệm vụ được giao</b> đứng yên; cuộn dọc thì dòng tiêu đề đứng yên.</div>
 </section>
 
 <!-- 7 -->
@@ -324,15 +329,17 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <h2><span class="no">7</span>Lịch làm việc</h2>
   <p class="lead">Lịch cá nhân ghép từ thời khoá biểu, ca coi thi đã đăng ký, những lần đổi giờ giảng đã ghi và <b>lịch họp</b> của Khoa, của tổ.</p>
   <figure><img src="img/07-lich-tuan.jpg" alt="Lịch dạy dạng tuần" loading="lazy"><figcaption>Hình 7.1 · Xem theo tuần: mỗi ô nằm đúng khung giờ; giờ nghỉ trưa thu gọn thành dải “Trưa”; ô tím là lịch họp</figcaption></figure>
-  <figure><img src="img/08-lich-thang.jpg" alt="Lịch dạy dạng tháng" loading="lazy"><figcaption>Hình 7.2 · Xem theo tháng</figcaption></figure>
+  <figure><img src="img/08-lich-thang.jpg" alt="Lịch dạy dạng tháng" loading="lazy"><figcaption>Hình 7.2 · Xem theo tháng; rê chuột lên một việc để xem đủ thông tin, bấm vào ngày để xem cả ngày</figcaption></figure>
   <div class="tbl"><table>
     <tr><th>Nút / tuỳ chọn</th><th>Tác dụng</th></tr>
     <tr><td>☑ Lịch dạy / ☑ Lịch coi thi / ☑ Lịch họp</td><td>Bỏ dấu để ẩn bớt loại lịch đó.</td></tr>
     <tr><td>‹ Hôm nay ›</td><td>Lùi / về hôm nay / tới tuần hoặc tháng kế.</td></tr>
     <tr><td>5 ngày · Tuần · Tháng</td><td>Đổi cách xem. <b>5 ngày</b>: Thứ Hai – Thứ Sáu, ô rộng hơn. <b>Tuần</b>: cả 7 ngày.</td></tr>
     <tr><td>Dạng 5 ngày, Tuần</td><td>Giống Google Calendar: cột giờ bên trái, mỗi buổi dạy / ca thi nằm đúng khung giờ, ô cao theo thời lượng. Hai việc trùng giờ đứng cạnh nhau hoặc xếp so le. Giờ nghỉ trưa 11:30–13:30 thu gọn thành dải “Trưa” (khi có lịch trong giờ trưa thì hiện đủ). Hôm nay có nền nhạt và <b>vạch đỏ</b> chỉ giờ hiện tại. Bấm ô coi thi để xem chi tiết và người coi cùng ca. Trên điện thoại: bấm một ngày ở dải ngày để xem danh sách của ngày đó; ở dạng Tháng, bấm một ngày để xem ngày đó.</td></tr>
+    <tr><td>Dạng Tháng (máy tính)</td><td>Rê chuột lên một việc để xem giờ, tiết, lớp, phòng. Bấm vào ô một ngày để mở <b>ô xem nhanh</b> ghi đầy đủ mọi việc của ngày đó; bấm <b>Đóng</b>, phím <b>Esc</b> hoặc bấm ra ngoài để đóng.</td></tr>
+    <tr><td>Trùng lịch</td><td>Hai việc <b>giao nhau thật sự</b> về giờ (vd dạy 07:30–10:10 và coi thi ca 09:00) được gắn nhãn đỏ <b>Trùng lịch</b>, và dòng đỏ trên lịch liệt kê các ngày bị trùng. Hai việc <b>nối tiếp</b> (việc này kết thúc đúng lúc việc kia bắt đầu) không tính là trùng. Buổi đã báo nghỉ không tính.</td></tr>
     <tr><td>Tải lịch (.ics)</td><td>Tải tệp lịch để mở bằng Google Calendar, Lịch trên iPhone, Outlook.</td></tr>
-    <tr><td>Màu ô</td><td>Xanh dương: <b>giảng dạy</b>. Xanh lá: <b>coi thi</b> (“VĐ” là vấn đáp). Cam: <b>đổi lịch</b> (đổi phòng, nghỉ, online…). Tím: <b>họp</b>. Buổi nghỉ bị gạch mờ.</td></tr>
+    <tr><td>Màu ô (chú thích góc phải)</td><td>Xanh dương: <b>giảng dạy</b>. Xanh lá: <b>coi thi</b> (“VĐ” là vấn đáp). Cam: <b>đổi lịch</b> (đổi phòng, nghỉ, online…). Tím: <b>họp</b>. Buổi nghỉ bị gạch mờ.</td></tr>
   </table></div>
   <div class="tip">Lịch dạy lấy từ thời khoá biểu Khoa đã nhập. Thấy sai giờ, phòng, lớp thì báo thư ký khoa.</div>
   <h3>Lịch họp</h3>
@@ -356,7 +363,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <p class="lead">Ghi lại khi đổi phòng, nghỉ dạy bù sau, về sớm, học online… để Khoa tổng hợp báo cáo. <b>Không cần chờ duyệt.</b></p>
   <figure><img src="img/10-doigio-form.jpg" alt="Form ghi nhận đổi giờ giảng" loading="lazy"><figcaption>Hình 8.1 · Chọn loại “Nghỉ, dạy bù sau” và điền form</figcaption></figure>
   <ol class="steps">
-    <li>Chọn loại thay đổi (bảng dưới).</li>
+    <li>Chọn loại thay đổi (bảng dưới). Sáu nút xếp thành 1 hàng trên màn hình rộng, 2 hàng × 3 trên màn hình vừa, 3 hàng × 2 trên điện thoại.</li>
     <li>Chọn <b>Ngày áp dụng</b>. Ứng dụng tự điền Học phần, Lớp, Tiết, Phòng theo thời khoá biểu ngày đó. Nếu hôm đó có nhiều buổi, bấm chọn đúng buổi.</li>
     <li>Nghỉ nhiều buổi liền thì ghi thêm <b>Đến ngày</b>.</li>
     <li>Điền ô chi tiết (nếu có), <b>Lý do</b>, phần <b>Dạy bù</b> (nếu có).</li>
@@ -455,9 +462,16 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <h2><span class="no">12</span>Ra đề &amp; chấm thi</h2>
   <p class="lead">Phân công ra đề và giám khảo (GK1, GK2) cho từng học phần. Giảng viên chỉ xem; tổ trưởng phân công và đánh dấu đã nộp đề.</p>
   <p>Phân công chỉ hiện cho giảng viên sau khi Khoa <b>công bố</b>. Trước đó trang ghi “Chưa phân công ra đề &amp; chấm thi … Khoa sẽ thông báo khi có.”</p>
+  <p>Mở từ menu <b>Cá nhân</b> là trang của riêng thầy cô (tab <b>Của tôi</b>). Quản trị tổ và Quản trị khoa có trang <b>Ra đề &amp; chấm thi</b> riêng trong vùng quản trị để phân công (xem phần Tổ trưởng).</p>
   <h3>Tab Của tôi</h3>
-  <figure><img src="img/17b-rade-cuatoi.jpg" alt="Ra đề và chấm thi, tab Của tôi" loading="lazy"><figcaption>Hình 12.1 · Chỉ các môn có tên mình (tô vàng)</figcaption></figure>
-  <p>Bảng giống hệt tab Toàn khoa (giải thích các cột ở bảng dưới), nhưng chỉ giữ những môn thầy cô <b>ra đề</b> hoặc làm <b>giám khảo</b> (GK1, GK2). Tên mình được tô vàng. Đầu mỗi bảng ghi <b>Hạn nộp đề</b> (nếu tổ trưởng đã đặt).</p>
+  <figure><img src="img/17b-rade-cuatoi.jpg" alt="Ra đề và chấm thi, tab Của tôi" loading="lazy"><figcaption>Hình 12.1 · Nhiệm vụ ra đề và chấm thi của tôi</figcaption></figure>
+  <div class="tbl"><table>
+    <tr><th>Phần</th><th>Nội dung</th></tr>
+    <tr><td>Học kỳ</td><td>Học kỳ cần xem.</td></tr>
+    <tr><td>3 ô số</td><td><b>Ra đề</b> và <b>Chấm thi</b>: số học phần được giao. <b>Đề chưa nộp</b>: số đề còn phải nộp (vàng); bằng 0 là đã nộp đủ (xanh).</td></tr>
+    <tr><td>Tất cả · Ra đề · Chấm thi</td><td>Lọc bảng theo loại nhiệm vụ.</td></tr>
+    <tr><td>Bảng nhiệm vụ</td><td>Mỗi dòng một nhiệm vụ: học phần, lớp, nhiệm vụ (Ra đề / Chấm thi GK1, GK2), ngày thi, hạn nộp đề, trạng thái. Đề <b>chưa nộp</b> đứng đầu, có vạch cam bên trái.</td></tr>
+  </table></div>
   <h3>Tab Toàn khoa</h3>
   <figure><img src="img/17-rade.jpg" alt="Ra đề và chấm thi, tab Toàn khoa" loading="lazy"><figcaption>Hình 12.2 · Bảng phân công toàn khoa</figcaption></figure>
   <div class="tbl"><table>
@@ -546,7 +560,7 @@ mark{background:var(--warn-soft);color:inherit;padding:0 2px;border-radius:3px}
   <details class="qa"><summary>Ca vấn đáp sao tôi không tự đăng ký được?</summary><p>Ca vấn đáp do tổ trưởng phân công theo môn và lớp. Thầy cô chỉ có thể đổi với giảng viên khác bằng nút <b>Đổi người coi thi</b>.</p></details>
   <details class="qa"><summary>Tôi lỡ đăng ký nhầm, huỷ thế nào?</summary><p>Bấm ô ✔ hoặc <b>Đổi / Huỷ</b> › <b>Huỷ ca này</b>. Nếu đã qua hạn chót hoặc còn dưới 48 giờ tới ca thi thì phải nhờ người coi thay.</p></details>
   <details class="qa"><summary>Lịch dạy hiện sai phòng hoặc thiếu lớp?</summary><p>Lịch lấy từ thời khoá biểu Khoa nhập. Nếu chỉ thay đổi một vài buổi, ghi ở <b>Đổi giờ giảng</b>. Nếu sai cả học kỳ, báo thư ký khoa sửa thời khoá biểu.</p></details>
-  <details class="qa"><summary>Bấm 📄 Đề cương mà không hiện nội dung?</summary><p>Đợi vài giây hoặc đóng rồi mở lại. Nếu báo “cần quyền truy cập”, báo quản trị chạy lại menu gắn đề cương cho khoá đó.</p></details>
+  <details class="qa"><summary>Bấm Đề cương mà không hiện nội dung?</summary><p>Đợi vài giây hoặc đóng rồi mở lại. Nếu báo “cần quyền truy cập”, báo quản trị chạy lại menu gắn đề cương cho khoá đó.</p></details>
   <details class="qa"><summary>Tôi có cần báo đã nhận lịch họp không?</summary><p>Không. Lịch họp tự hiện trên lịch của thầy cô, và khoảng 2 tiếng trước giờ họp sẽ có mail nhắc. Không dự được thì báo trực tiếp người chủ trì hoặc tổ trưởng.</p></details>
   <details class="qa"><summary>Ghi đổi giờ giảng có cần ai duyệt không?</summary><p>Không. Bản ghi dùng để Khoa tổng hợp báo cáo. Ghi nhầm thì bấm <b>Xoá (ghi nhầm)</b>.</p></details>
   <details class="qa"><summary>Số tiết ở Tổng quan khác số tôi tự tính?</summary><p>Số tiết tính theo khoảng <b>Từ ngày – Đến ngày</b> của từng môn trong Phân công giảng dạy (không ghi ngày thì tính 15 tuần), có nhân hệ số lớp đông. Hãy ghi đủ ngày và sĩ số thực tế.</p></details>

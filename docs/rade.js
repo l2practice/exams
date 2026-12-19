@@ -192,7 +192,8 @@ const setFilt = (f) => store.set(filtKey(), JSON.stringify(f));
 
 export const radeBusy = () => !!document.activeElement?.closest?.("#radePage input[type=text], #radePage textarea");
 
-export const radeSubtitle = () => (syncCtx(), ctx() === "personal" || tab === "mine" ? "Theo dõi nhiệm vụ ra đề và chấm thi của bạn."
+export const radeSubtitle = () => (syncCtx(), ctx() === "personal" && pTab === "all" ? "Xem phân công ra đề & chấm thi toàn khoa (chỉ xem)."
+  : ctx() === "personal" || tab === "mine" ? "Theo dõi nhiệm vụ ra đề và chấm thi của bạn."
   : ctx() === "to" ? `Xem phân công toàn khoa. Bạn có thể chỉnh sửa phân công của tổ ${TO_CHIP[S.me.leadTo]}.`
   : S.me?.admin || S.me?.mod ? "Xem và chỉnh sửa phân công của cả 3 tổ."
   : S.me?.leadTo ? `Xem phân công toàn khoa. Bạn có thể chỉnh sửa phân công của tổ ${TO_CHIP[S.me.leadTo]}.`
@@ -205,19 +206,22 @@ const hkSelect = () => `<select class="sel field" id="rdHk" aria-label="Học k�
 export function radeHtml() {
   if (S.hk && S.hk !== hk) hk = S.hk;   // học kỳ đang xem trên thanh trên cùng
   syncCtx();
-  if (ctx() === "personal") return personalHtml();
-  const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" aria-selected="${tab === "all"}" class="${tab === "all" ? "on" : ""}" data-rdtab="all">${ctx() === "to" ? `Tổ ${esc(TO_CHIP[S.me.leadTo])}` : "Toàn khoa"}</button><button role="tab" aria-selected="${tab === "mine"}" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
   const hkSel = `<div class="rd-f-hk"><label for="rdHk">Học kỳ</label>${hkSelect()}</div>`;
+  if (ctx() === "personal") {   // Cá nhân: mặc định "Của tôi"; "Toàn khoa" chỉ xem (không có nút sửa)
+    const pt = `<div class="rd-tabs" role="tablist">${[["mine", "Của tôi"], ["all", "Toàn khoa"]].map(([k, l]) => `<button role="tab" aria-selected="${pTab === k}" class="${pTab === k ? "on" : ""}" data-rdptab="${k}">${l}</button>`).join("")}</div>`;
+    return pTab === "all" ? `<div id="radePage">${pt}${allHtml(hkSel)}</div>` : personalHtml(pt);
+  }
+  const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" aria-selected="${tab === "all"}" class="${tab === "all" ? "on" : ""}" data-rdtab="all">${ctx() === "to" ? `Tổ ${esc(TO_CHIP[S.me.leadTo])}` : "Toàn khoa"}</button><button role="tab" aria-selected="${tab === "mine"}" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
   return `<div id="radePage">${tabs}${tab === "mine" ? mineHtml(hkSel) : allHtml(hkSel)}</div>`;
 }
 export const radeMineHtml = radeHtml;
 
 // ---------------------------------------------------------------- Cá nhân: nhiệm vụ ra đề / chấm thi của tôi (chỉ xem; trạng thái lấy từ "Đã nộp đề")
-let pTask = "all";
-function personalHtml() {
+let pTask = "all", pTab = "mine";
+function personalHtml(pt = "") {
   const me = S.me.email;
   const bar = `<div class="rd-p-bar"><span class="grow"></span><label class="rd-p-hk"><span>Học kỳ</span>${hkSelect()}</label></div>`;
-  if (notYet()) return `<div id="radePage">${bar}${notYetBox()}</div>`;
+  if (notYet()) return `<div id="radePage">${pt}${bar}${notYetBox()}</div>`;
   const rs = subjects().filter((r) => radePubOn(r.to, r.hk || hk) && !r.ngoai);
   const tasks = [];
   rs.forEach((r) => {
@@ -240,7 +244,7 @@ function personalHtml() {
     <td class="c" data-l="Ngày thi">${day(x.r)}</td><td class="c" data-l="Hạn nộp đề">${x.han ? `<b>${dmy(x.han)}</b>` : `<span class="muted">—</span>`}</td><td data-l="Trạng thái">${st(x)}</td></tr>`).join("");
   const table = list.length ? `<section class="card flush rd-tb"><div class="tbl-wrap"><table class="rd-t rd-p-t"><thead><tr><th class="l">Học phần</th><th class="l">Lớp</th><th class="l">Nhiệm vụ</th><th>Ngày thi</th><th>Hạn nộp đề</th><th class="l">Trạng thái</th></tr></thead><tbody>${rows}</tbody></table></div></section>`
     : `<div class="card"><p class="muted">${tasks.length ? "Không có nhiệm vụ nào thuộc loại này." : `Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.`}</p></div>`;
-  return `<div id="radePage">${bar}${kpis}<div class="rd-sec"><h3>Phân công của tôi</h3><span class="small muted">${list.length} nhiệm vụ</span><span class="grow"></span>${seg}</div>${table}</div>`;
+  return `<div id="radePage">${pt}${bar}${kpis}<div class="rd-sec"><h3>Phân công của tôi</h3><span class="small muted">${list.length} nhiệm vụ</span><span class="grow"></span>${seg}</div>${table}</div>`;
 }
 
 /** GV (không sửa được): học kỳ chưa có phân công nào được lưu → báo rõ, tránh nhớ nhầm với học kỳ khác. */
@@ -552,6 +556,7 @@ function vdSoon() {   // gom nhiều lần sửa liền nhau thành một lần 
 export function radeClick(e) {
   const t = e.target.closest("button");
   if (!t) return false;
+  if (t.dataset.rdptab) { pTab = t.dataset.rdptab; S.render(); return true; }
   if (t.dataset.rdtab) { tab = t.dataset.rdtab; S.render(); return true; }
   if (t.dataset.rdptask) { pTask = t.dataset.rdptask; S.render(); return true; }
   if (t.dataset.rdall) {
