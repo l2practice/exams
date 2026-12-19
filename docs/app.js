@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, onSnapshot, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
-import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
+import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, isRegOpen, notOpenYet, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
 import { changesHtml, changesClick, changesChange, changesBusy, trackHtml, trackInput, trackBusy } from "./changes.js";
 import { myTkbHtml, myTkbClick, teamTkbHtml, teamTkbChange } from "./mytkb.js";
@@ -136,12 +136,12 @@ const ROUTES = {
   "mg:slots": { label: "Danh sách ca thi", short: "Danh sách", title: "Danh sách ca thi", icon: "list" },
   "mg:tkb": { label: "Tạo TKB cho tổ", short: "Tạo TKB", title: "Tạo thời khoá biểu", icon: "calendarPlus" },
   "mg:team": { label: "Lịch dạy của tổ", short: "Lịch dạy", title: "Lịch dạy của tổ", icon: "calendar" },
-  "me:tkb": { label: "Lịch dạy + coi thi", short: "Lịch", title: "Lịch dạy + coi thi", icon: "calendar" },
+  "me:tkb": { label: "Lịch làm việc", short: "Lịch", title: "Lịch làm việc", icon: "calendar" },
   "mg:changes": { label: "Theo dõi đổi lịch dạy", short: "Đổi lịch", title: "Theo dõi đổi lịch dạy", icon: "repeat" },
   "mg:pcgd": { label: "Phân công giảng dạy", short: "Phân công", title: "Phân công giảng dạy", icon: "book" },
   "me:pcgd": { label: "Phân công giảng dạy", short: "Phân công", title: "Phân công giảng dạy", icon: "book" },
   "mg:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
-  "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Phân công ra đề & chấm thi", icon: "pencil" },
+  "me:rade": { label: "Ra đề & chấm thi", short: "Ra đề", title: "Ra đề & chấm thi", icon: "pencil" },
   "mg:news": { label: "Hoạt động", short: "Hoạt động", title: "Hoạt động đăng ký", icon: "history" },
   "settings": { label: "Cài đặt", short: "Cài đặt", title: "Cài đặt", icon: "settings" },
 };
@@ -239,7 +239,9 @@ function render() {
   const ov = S.route === "me:overview";
   $("awDate").hidden = !ov; if (ov) $("awDate").textContent = new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const pc = S.route === "mg:pcgd" || S.route === "me:pcgd";
-  $("pageActs").innerHTML = ov && S.me.to ? `<button class="primary" data-nav="me:register">${icon("calendarCheck")} Đăng ký coi thi</button>`
+  // Nút đăng ký theo trạng thái thật của các đợt: đang mở → nút chính; sắp mở / không có đợt → nút phụ
+  const regOpen = S.dots.some(isRegOpen), regSoon = !regOpen && S.dots.some((d) => statusOf(d) === "MO" && notOpenYet(d));
+  $("pageActs").innerHTML = ov && S.me.to ? `<button class="${regOpen ? "primary" : ""}" data-nav="me:register">${icon("calendarCheck")} ${regOpen ? "Đăng ký coi thi" : regSoon ? "Xem đợt sắp mở" : "Xem các đợt thi"}</button>`
     : S.route === "me:tkb" ? `${canHop() ? `<button class="primary" id="hopNew">${icon("users")} Tạo lịch họp</button>` : ""}<button id="calIcs">${icon("download")} Tải lịch (.ics)</button>` : S.route === "mg:rade" || S.route === "me:rade" ? radeActs() : pc ? pcgdActs() : "";
   const rd = S.route === "mg:rade" || S.route === "me:rade";
   $("awDate").hidden = !(ov || rd || pc || S.route === "me:tkb"); if (pc) $("awDate").textContent = pcgdSubtitle(); if (S.route === "me:tkb") $("awDate").textContent = "Lịch cá nhân"; if (rd) $("awDate").textContent = radeSubtitle();

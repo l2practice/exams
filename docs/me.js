@@ -45,6 +45,22 @@ function reason(s, cnts) {
 }
 
 // =====================================================================  Tổng quan
+/** Giảng dạy so với định mức: thanh 2 đoạn khi vượt (đoạn định mức + đoạn vượt, cùng nằm trong thẻ), có % và số tiết vượt / thiếu. */
+function teachBar(tiet, chuan, nBuoi) {
+  const buoi = nBuoi ? ` · ${nBuoi} buổi/tuần` : "";
+  if (!nBuoi && !tiet) return `<div class="ov-big"><b>0</b>${chuan > 0 ? ` / ${chuan} tiết chuẩn` : " tiết"}</div><div class="bar teach"><span style="width:0"></span></div><p class="small">Chưa có thời khoá biểu</p>`;
+  if (!(chuan > 0)) return `<div class="ov-big"><b>${tiet}</b> tiết</div><p class="small">Chưa thiết lập định mức tiết chuẩn${buoi}</p>`;
+  const pct = Math.round((tiet / chuan) * 100), over = tiet - chuan;
+  const head = `<div class="ov-big ov-big-pct"><span><b>${tiet}</b> / ${chuan} tiết chuẩn</span><span class="ov-pct ${over > 0 ? "over" : over === 0 ? "ok" : ""}">${pct}%</span></div>`;
+  if (over > 0) {
+    const a = (chuan / tiet) * 100;   // phần định mức trên tổng chiều dài thanh
+    return head + `<div class="bar teach seg2" role="img" aria-label="Định mức ${chuan} tiết, vượt ${over} tiết"><span class="base" style="width:${a.toFixed(1)}%"></span><span class="over" style="width:${(100 - a).toFixed(1)}%"></span></div>
+      <div class="ov-bar-l small"><span>Định mức ${chuan} tiết</span><span>Vượt ${over} tiết</span></div><p class="small ov-st ok">${icon("checkCircle")} Vượt định mức ${over} tiết (+${pct - 100}%)${buoi}</p>`;
+  }
+  return head + `<div class="bar teach" role="img" aria-label="${pct}% định mức"><span style="width:${Math.min(100, pct)}%"></span></div>
+    <p class="small ov-st ${over === 0 ? "ok" : ""}">${over === 0 ? `${icon("checkCircle")} Đã đạt định mức` : `Còn thiếu ${-over} tiết`}${buoi}</p>`;
+}
+
 export function overviewHtml() {
   const min = S.cfg.minCa || 20, prior = Number(S.me.prior || 0), today = todayIso();
   const regs = S.myYear || [], up = regs.filter((r) => r.date >= today).length, done = prior + regs.length - up;
@@ -61,9 +77,7 @@ export function overviewHtml() {
       <button class="ov-hero-btn" data-go="me:tkb">${icon("calendar")} Xem lịch cá nhân</button></div>` : "";
   const list = S.tkbMine || [], tiet = tietOf(list), chuan = TIET_CHUAN(), thua = Math.max(0, tiet - chuan);
   const teach = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendar")}</span>Giảng dạy</h2><button class="link" data-go="me:tkb">Xem lịch ›</button></div>
-      <div class="ov-big"><b>${tiet}</b> / ${chuan} tiết chuẩn</div>
-      <div class="bar teach"><span style="width:${Math.min(100, (tiet / chuan) * 100).toFixed(1)}%"></span></div>
-      <p class="small">${!list.length ? "Chưa có thời khoá biểu" : thua ? `Thừa ${thua} tiết` : `Còn ${chuan - tiet} tiết để đủ chuẩn`} · ${list.length} buổi mỗi tuần</p></div>` : "";
+      ${teachBar(tiet, chuan, list.length)}</div>` : "";
   const exam = S.me.to ? `<div class="card ov-card"><div class="card-h"><h2><span class="ov-ic">${icon("calendarCheck")}</span>Chỉ tiêu coi thi</h2><button class="link" data-go="me:mine">Xem thống kê ›</button></div>
       <div class="ov-big"><b>${done}</b> / ${min} ca theo định mức</div>
       <div class="bar stack"><span class="s1" style="width:${w(done)}%"></span><span class="s2" style="width:${w(up)}%"></span></div>
@@ -73,7 +87,7 @@ export function overviewHtml() {
       <span class="pill ${x.kind === "hop" ? "hop" : x.kind === "thi" ? (x.vanDap ? "warn" : "ok") : "info"}">${x.kind === "hop" ? "Họp" : x.kind === "thi" ? (x.vanDap ? "Vấn đáp" : "Coi thi") : "Giảng dạy"}</span></div>`).join("");
   const dots = S.dots.filter((d) => isRegOpen(d)).sort((a, b) => (b.order || 0) - (a.order || 0));
   const dotBox = S.me.to ? `<div class="card"><h2>Đợt thi đang nhận đăng ký</h2>
-      ${dots.map((d) => `<div class="ov-dot"><span class="ov-ic">${icon("clock")}</span><div><b>${esc(d.name)}</b><div class="small">${d.deadline ? `Hạn đăng ký ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }))}` : "Đang mở"}</div></div></div>`).join("") || `<p class="muted">Chưa có đợt nào đang mở.</p>`}
+      ${dots.map((d) => `<div class="ov-dot"><span class="ov-ic">${icon("clock")}</span><div><b>${esc(d.name)}</b><div class="small">${d.deadline ? `Hạn đăng ký ${esc(d.deadline.toDate().toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" }))}` : "Đang mở"}</div></div></div>`).join("") || `<p class="muted">Hiện chưa có đợt đăng ký đang mở. Thầy cô vẫn xem được các ca đã đăng ký ở <b>Thống kê coi thi</b>.</p>`}
       ${dots.length ? `<button class="link ov-go" data-go="me:register">→ Xem ca còn chỗ</button>` : ""}</div>` : "";
   return `${agendaHtml()}${hero}${teach || exam ? `<div class="ov-two">${teach}${exam}</div>` : ""}
     <div class="ov-two ov-bottom"><div class="card"><div class="card-h"><h2>Lịch sắp tới</h2><button class="link" data-go="me:tkb">Xem tất cả ›</button></div>${rows || `<p class="muted">Chưa có lịch nào trong 3 tuần tới.</p>`}</div>${dotBox}</div>${statsCardHtml()}`;

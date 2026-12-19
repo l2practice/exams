@@ -64,7 +64,7 @@ export function changesChange(e) {
 function formHtml() {
   const t = TYPES[form.type];
   const recent = [...new Map((S.changesMine || []).map((c) => [`${c.hocPhan}|${c.lop}|${c.tiet}|${c.phong}`, c])).values()].slice(0, 5);
-  const types = `<div class="ctypes">${Object.entries(TYPES).map(([k, v]) => `<button type="button" class="${form.type === k ? "on" : ""}" data-ctype="${k}"><span class="ctype-ic">${icon(v.ic)}</span>${v.label}</button>`).join("")}</div>`;
+  const types = `<div class="ctypes-w"><div class="ctypes">${Object.entries(TYPES).map(([k, v]) => `<button type="button" class="${form.type === k ? "on" : ""}" data-ctype="${k}"><span class="ctype-ic">${icon(v.ic)}</span>${v.label}</button>`).join("")}</div></div>`;
   if (!t) return `<div class="card"><h2>Bạn muốn ghi lại thay đổi gì?</h2><p class="small">Chỉ để khoa tổng hợp báo cáo, không cần chờ duyệt.</p>${types}</div>`;
   return `<div class="card" id="cform"><h2>Bạn muốn ghi lại thay đổi gì?</h2>${types}
     ${recent.length && !(S.tkbMine || []).length ? `<p class="small" style="margin:14px 0 6px">Dùng lại lớp đã khai:</p><div class="chips">${recent.map((c, i) => `<button type="button" class="chip" data-reuse="${i}">${esc(c.hocPhan)} · ${esc(c.lop)} · tiết ${esc(c.tiet)}</button>`).join("")}</div>` : ""}

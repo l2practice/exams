@@ -2,7 +2,7 @@
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask, byTen } from "./core.js";
+import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask, byTen, dualRole } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";
 import { tkbHk } from "./tkb.js";
@@ -83,7 +83,13 @@ const phoneLines = (r) => r.raDes.filter((e) => phoneOf(e)).map((e) => `${shortN
 const noteOf = (r) => { const known = phoneLines(r).map((x) => x.replace(/\D/g, ""));
   return String(r.ghiChu || "").replace(/(?:\+?84|0)\d{2,3}[ .]?\d{3}[ .]?\d{3,4}/g, (m) => (known.includes(m.replace(/\D/g, "")) ? "" : m)).replace(/^[\s,;·-]+|[\s,;·-]+$/g, "").replace(/\s*([,;])\s*(?=[,;]|$)/g, ""); };
 export const canEditTo = (to) => !!(S.me?.admin || S.me?.mod || (S.me?.leadTo && Number(S.me.leadTo) === Number(to)));
-const editTos = () => [1, 2, 3].filter(canEditTo);
+/** Ngữ cảnh mở trang (theo menu, không theo quyền): "personal" (Cá nhân), "to" (Quản trị tổ), "khoa" (Quản trị khoa). Quyền sửa vẫn do canEditTo + rules. */
+const ctx = () => (S.route === "me:rade" ? "personal" : dualRole() && S.scope !== "all" ? "to" : "khoa");
+let lastCtx = "";
+/** Đổi ngữ cảnh (khoa ↔ tổ ↔ cá nhân): về tab mặc định, đóng các khung đang mở; gọi ở mọi hàm vẽ phần đầu trang để không chớp nút của ngữ cảnh cũ. */
+const syncCtx = () => { if (ctx() !== lastCtx) { lastCtx = ctx(); tab = "all"; oneOpen = addOpen = false; } };
+/** Các tổ được sửa trong ngữ cảnh đang mở: Cá nhân thì chỉ xem; Quản trị tổ (người kiêm 2 vai) thì chỉ tổ mình. */
+const editTos = () => (ctx() === "personal" ? [] : [1, 2, 3].filter(canEditTo).filter((t) => ctx() !== "to" || Number(t) === Number(S.me?.leadTo)));
 // Công bố theo học kỳ, từng tổ (collection "radePub", id <năm học>_hk<n>_t<tổ>): chưa công bố thì GV không thấy phân công của tổ đó.
 const pubId = (to, h = hk) => `${S.cfg.namHoc}_hk${h}_t${to}`;
 export const radePubOn = (to, h = hk) => !!(S.radePub || {})[pubId(to, h)];
@@ -178,27 +184,64 @@ const notes = () => [1, 2, 3, 4].map((c) => `Ca ${c} – ${caInfo(c).start.repla
 
 // ---------------------------------------------------------------- Bộ lọc (nhớ trên máy): lưu các ô BỎ chọn để tổ / khoá mới mặc định được chọn
 const filt = () => {
-  const def = { to: S.me?.leadTo && !S.me?.admin && !S.me?.mod ? ["1", "2", "3"].filter((t) => t !== String(S.me.leadTo)) : [], kh: [] };   // tổ trưởng: mặc định chỉ tổ mình
-  try { const f = JSON.parse(store.get("gacthi.radeOff")); return f ? { to: f.to || [], kh: f.kh || [] } : def; } catch { return def; }
+  const def = { to: S.me?.leadTo && (ctx() === "to" || (!S.me?.admin && !S.me?.mod)) ? ["1", "2", "3"].filter((t) => t !== String(S.me.leadTo)) : [], kh: [] };   // tổ trưởng: mặc định chỉ tổ mình
+  try { const f = JSON.parse(store.get(filtKey())); return f ? { to: f.to || [], kh: f.kh || [] } : def; } catch { return def; }
 };
-const setFilt = (f) => store.set("gacthi.radeOff", JSON.stringify(f));
+const filtKey = () => (ctx() === "to" ? "gacthi.radeOff.to" : "gacthi.radeOff");   // mỗi ngữ cảnh nhớ bộ lọc riêng, không ghi đè nhau
+const setFilt = (f) => store.set(filtKey(), JSON.stringify(f));
 
 export const radeBusy = () => !!document.activeElement?.closest?.("#radePage input[type=text], #radePage textarea");
 
-export const radeSubtitle = () => (S.me?.admin || S.me?.mod ? "Xem và chỉnh sửa phân công của cả 3 tổ."
+export const radeSubtitle = () => (syncCtx(), ctx() === "personal" || tab === "mine" ? "Theo dõi nhiệm vụ ra đề và chấm thi của bạn."
+  : ctx() === "to" ? `Xem phân công toàn khoa. Bạn có thể chỉnh sửa phân công của tổ ${TO_CHIP[S.me.leadTo]}.`
+  : S.me?.admin || S.me?.mod ? "Xem và chỉnh sửa phân công của cả 3 tổ."
   : S.me?.leadTo ? `Xem phân công toàn khoa. Bạn có thể chỉnh sửa phân công của tổ ${TO_CHIP[S.me.leadTo]}.`
   : "Giảng viên trong Khoa có thể xem phân công của tất cả các tổ.");
 
 /** Nút trên đầu trang (cạnh tiêu đề): chỉ người được sửa. */
-export const radeActs = () => (editTos().length ? `<button class="mini" id="rdAddOpen">${icon("listCheck")} Phân công nhanh</button><button id="rdDocx">${icon("download")} Xuất Word</button><button class="primary" id="rdOneOpen">+ Thêm môn</button>` : "");
+export const radeActs = () => (syncCtx(), editTos().length && tab !== "mine" ? `<button class="primary" id="rdOneOpen">+ Thêm môn</button><button id="rdAddOpen">${icon("listCheck")} Phân công nhanh</button><button id="rdDocx">${icon("download")} Xuất Word</button>` : "");
 
+const hkSelect = () => `<select class="sel field" id="rdHk" aria-label="Học kỳ">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select>`;
 export function radeHtml() {
   if (S.hk && S.hk !== hk) hk = S.hk;   // học kỳ đang xem trên thanh trên cùng
-  const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" class="${tab === "all" ? "on" : ""}" data-rdtab="all">Toàn khoa</button><button role="tab" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
-  const hkSel = `<div class="rd-f-hk"><label for="rdHk">Học kỳ</label><select class="sel field" id="rdHk">${Object.entries(HK).map(([k, v]) => `<option value="${k}" ${Number(k) === hk ? "selected" : ""}>${v} – ${esc(S.cfg.namHoc || "")}</option>`).join("")}</select></div>`;
+  syncCtx();
+  if (ctx() === "personal") return personalHtml();
+  const tabs = `<div class="rd-tabs" role="tablist"><button role="tab" aria-selected="${tab === "all"}" class="${tab === "all" ? "on" : ""}" data-rdtab="all">${ctx() === "to" ? `Tổ ${esc(TO_CHIP[S.me.leadTo])}` : "Toàn khoa"}</button><button role="tab" aria-selected="${tab === "mine"}" class="${tab === "mine" ? "on" : ""}" data-rdtab="mine">Của tôi</button></div>`;
+  const hkSel = `<div class="rd-f-hk"><label for="rdHk">Học kỳ</label>${hkSelect()}</div>`;
   return `<div id="radePage">${tabs}${tab === "mine" ? mineHtml(hkSel) : allHtml(hkSel)}</div>`;
 }
 export const radeMineHtml = radeHtml;
+
+// ---------------------------------------------------------------- Cá nhân: nhiệm vụ ra đề / chấm thi của tôi (chỉ xem; trạng thái lấy từ "Đã nộp đề")
+let pTask = "all";
+function personalHtml() {
+  const me = S.me.email;
+  const bar = `<div class="rd-p-bar"><span class="grow"></span><label class="rd-p-hk"><span>Học kỳ</span>${hkSelect()}</label></div>`;
+  if (notYet()) return `<div id="radePage">${bar}${notYetBox()}</div>`;
+  const rs = subjects().filter((r) => radePubOn(r.to, r.hk || hk) && !r.ngoai);
+  const tasks = [];
+  rs.forEach((r) => {
+    if (r.raDes.includes(me)) tasks.push({ r, k: "ra", label: "Ra đề", done: !!r.daNop, han: uniq([r.hanNop])[0] || "" });
+    if (r.gk1s.includes(me)) tasks.push({ r, k: "gk", label: "Chấm thi (GK1)" });
+    if (r.gk2s.includes(me)) tasks.push({ r, k: "gk", label: "Chấm thi (GK2)" });
+  });
+  const nRa = new Set(tasks.filter((x) => x.k === "ra").map((x) => x.r.id)).size, nGk = new Set(tasks.filter((x) => x.k === "gk").map((x) => x.r.id)).size;
+  const open = tasks.filter((x) => x.k === "ra" && !x.done).length;
+  const kpi = (n, l, sub, cls = "") => `<div class="rd-kpi ${cls}"><b>${n}</b><span>${l}</span><small>${sub}</small></div>`;
+  const kpis = `<div class="rd-kpis">${kpi(nRa, "Ra đề", "học phần")}${kpi(nGk, "Chấm thi", "học phần")}${kpi(open, "Đề chưa nộp", open ? "cần hoàn tất" : "đã nộp đủ", open ? "warn" : "ok")}</div>`;
+  const seg = `<div class="seg rd-p-seg" role="group" aria-label="Lọc nhiệm vụ">${[["all", "Tất cả"], ["ra", "Ra đề"], ["gk", "Chấm thi"]].map(([k, l]) => `<button type="button" class="${pTask === k ? "on" : ""}" aria-pressed="${pTask === k}" data-rdptask="${k}">${l}</button>`).join("")}</div>`;
+  // Thứ tự: đề chưa nộp (hạn gần trước) → việc chấm thi (ngày thi gần trước) → đề đã nộp
+  const rank = (x) => (x.k === "ra" && !x.done ? 0 : x.k === "gk" ? 1 : 2), when = (x) => x.han || x.r.ngayThi || "9999";
+  const list = tasks.filter((x) => pTask === "all" || x.k === pTask).sort((a, b) => rank(a) - rank(b) || when(a).localeCompare(when(b)) || byTen(a.r.hocPhan, b.r.hocPhan));
+  const st = (x) => (x.k === "ra" ? `<span class="rd-nop ${x.done ? "ok" : ""}"><span aria-hidden="true">${x.done ? "✓" : "○"}</span> ${x.done ? "Đã nộp đề" : "Chưa nộp đề"}</span>` : `<span class="muted">—</span>`);
+  const day = (r) => (r.ngayThi ? dmy(r.ngayThi) + (r.thiNote ? `<div class="small muted">${esc(r.thiNote)}</div>` : r.vanDap && caOf(r) ? `<div class="small muted">Ca ${caOf(r)}</div>` : "") : examDays(r.hocPhan) ? `<span class="small">${esc(examDays(r.hocPhan))}</span>` : `<span class="muted">—</span>`);
+  const rows = list.map((x) => `<tr class="${x.k === "ra" && !x.done ? "rd-p-open" : ""}"><td class="rd-hp"><b>${esc(x.r.hocPhan)}</b>${x.r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(TO_CHIP[x.r.to])} ${esc(khLabel(x.r.khoa))}</div></td>
+    <td data-l="Lớp">${esc(x.r.lop || "")}</td><td data-l="Nhiệm vụ"><span class="pill ${x.k === "ra" ? "" : "info"}">${x.label}</span></td>
+    <td class="c" data-l="Ngày thi">${day(x.r)}</td><td class="c" data-l="Hạn nộp đề">${x.han ? `<b>${dmy(x.han)}</b>` : `<span class="muted">—</span>`}</td><td data-l="Trạng thái">${st(x)}</td></tr>`).join("");
+  const table = list.length ? `<section class="card flush rd-tb"><div class="tbl-wrap"><table class="rd-t rd-p-t"><thead><tr><th class="l">Học phần</th><th class="l">Lớp</th><th class="l">Nhiệm vụ</th><th>Ngày thi</th><th>Hạn nộp đề</th><th class="l">Trạng thái</th></tr></thead><tbody>${rows}</tbody></table></div></section>`
+    : `<div class="card"><p class="muted">${tasks.length ? "Không có nhiệm vụ nào thuộc loại này." : `Chưa được phân công ra đề hay chấm thi trong ${esc(HK[hk])}.`}</p></div>`;
+  return `<div id="radePage">${bar}${kpis}<div class="rd-sec"><h3>Phân công của tôi</h3><span class="small muted">${list.length} nhiệm vụ</span><span class="grow"></span>${seg}</div>${table}</div>`;
+}
 
 /** GV (không sửa được): học kỳ chưa có phân công nào được lưu → báo rõ, tránh nhớ nhầm với học kỳ khác. */
 const notYet = () => !editTos().length && !(S.rade || []).some((r) => r.namHoc === S.cfg.namHoc && r.hk === hk && radePubOn(r.to));
@@ -222,12 +265,15 @@ function allHtml(hkSel) {
   const waiting = mgr ? list.filter((r) => canEditTo(r.to) && (r.raDes.some((e) => !isExt(e) && !((r.notified || {}).raDes || [(r.notified || {}).raDe]).includes(e)) || uniq([...r.gk1s, ...r.gk2s]).some((e) => !isExt(e) && !((r.notified || {}).gks || []).includes(e)))).length : 0;
   // GV ra đề chưa nộp (GV có email trong khoa)
   const chuaNop = mgr ? uniq(list.filter((r) => canEditTo(r.to) && !r.daNop).flatMap((r) => r.raDes.filter((e) => !isExt(e)))).length : 0;
-  const head = `<div class="rd-sec"><h3>Bảng phân công toàn khoa</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
-    ${mgr ? `<span class="grow"></span><label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
-    <button id="rdVd" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
-    ${chuaNop && allPub ? `<button id="rdRemind" title="Gửi mail nhắc các GV ra đề chưa nộp đề (môn đã lưu phân công)">${icon("mail")} Nhắc GV chưa nộp đề (${chuaNop})</button>` : ""}
-    ${allPub ? `<button id="rdMail">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}
-    <button id="rdPub" class="${allPub ? "" : "primary"}">${icon("checkCircle")} ${allPub ? "Thu hồi công bố" : `Công bố ${esc(HK[hk])}`}</button>` : ""}</div>
+  // Thao tác thường dùng hiện ngay; thao tác ít dùng / ảnh hưởng lớn (gửi mail hàng loạt, thu hồi công bố) gom vào "Thêm"
+  const more = mgr ? `<details class="rd-more"><summary class="btn">Thêm ${icon("chevron")}</summary><div class="rd-more-m" role="menu">
+      <button id="rdVd" role="menuitem" title="Ghi ca coi thi cho giám khảo các môn vấn đáp đã có ngày thi và ca">${icon("calendarCheck")} Cập nhật lịch coi thi vấn đáp</button>
+      ${chuaNop && allPub ? `<button id="rdRemind" role="menuitem" title="Gửi mail nhắc các GV ra đề chưa nộp đề (môn đã lưu phân công)">${icon("mail")} Nhắc GV chưa nộp đề (${chuaNop})</button>` : ""}
+      ${allPub ? `<button id="rdMail" role="menuitem">${icon("mail")} Gửi mail báo phân công${waiting ? ` (${waiting})` : ""}</button>` : ""}
+      <label class="rd-sign small">Người ký bản Word <input class="field" type="text" id="rdSign" value="${esc(store.get("gacthi.radeSign") || "")}" placeholder="VD: Lê Tiến"></label>
+      ${allPub ? `<button id="rdPub" role="menuitem" class="rd-danger">${icon("checkCircle")} Thu hồi công bố</button>` : ""}</div></details>` : "";
+  const head = `<div class="rd-sec"><h3>Bảng phân công ${ctx() === "to" ? `tổ ${esc(TO_CHIP[S.me.leadTo])}` : "toàn khoa"}</h3><span class="small muted">${groups.size} bảng · ${shown.length} học phần</span>
+    ${mgr ? `<span class="grow"></span>${allPub ? "" : `<button id="rdPub" class="primary">${icon("checkCircle")} Công bố ${esc(HK[hk])}</button>`}${more}` : ""}</div>
     ${mgr ? `<div class="rd-pubbar small">${pubBar} <span class="muted">Chưa công bố thì giảng viên chỉ thấy “Chưa phân công”.</span></div>` : ""}<div class="err" id="rdErr" role="alert"></div>`;
   const unpubBox = unpub.length ? `<div class="warnbox rd-notyet"><b>${esc(unpub.map((t) => TO_CHIP[t]).join(", "))}: chưa phân công ra đề & chấm thi ${esc(HK[hk])}.</b> Khoa sẽ thông báo khi có.</div>` : "";
   const body = unpubBox + (groups.size ? [...groups].map(([g, rs]) => tableHtml(g, rs)).join("") : unpub.length ? ""
@@ -507,6 +553,7 @@ export function radeClick(e) {
   const t = e.target.closest("button");
   if (!t) return false;
   if (t.dataset.rdtab) { tab = t.dataset.rdtab; S.render(); return true; }
+  if (t.dataset.rdptask) { pTask = t.dataset.rdptask; S.render(); return true; }
   if (t.dataset.rdall) {
     const f = filt(), k = t.dataset.rdall, vals = k === "to" ? ["1", "2", "3"] : khOpts();
     f[k] = vals.every((v) => !f[k].includes(v)) ? uniq([...f[k], ...vals]) : f[k].filter((v) => !vals.includes(v));
