@@ -199,19 +199,22 @@ export function registerHtml() {
   const dl = (d) => notOpenYet(d) ? `Mở lúc ${hm(d.openAt.toMillis())}` : (isRegOpen(d) && d.deadline ? `Hạn chót ${d.deadline.toDate().toLocaleDateString("vi-VN")}` : statusOf(d) === "MO" && !isRegOpen(d) ? "Đã hết hạn" : STATUS_LABEL[statusOf(d)]);
   const bar = dots.length > 1 ? `<div class="dotpick" role="tablist" aria-label="Chọn đợt thi"><span class="dotpick-h">Chọn đợt thi:</span>${dots.map((d) => `<button role="tab" aria-selected="${d.id === S.fDot}" class="${d.id === S.fDot ? "on" : ""}" data-dot="${esc(d.id)}"><b>${esc(d.name)}</b><small>${esc(dl(d))} · ${myCount(d.id)} ca của bạn</small></button>`).join("")}</div>` : "";
   const today = todayIso(), list = regView === "list";
-  const viewSeg = `<div class="toolbar reg-view">${list ? `<label class="check"><input type="checkbox" id="regFree" ${regFree ? "checked" : ""}> Chỉ ca còn chỗ</label>` : ""}<span class="grow"></span>
+  const past = !list && isManager() && regPast;   // tổ trưởng / thư ký / quản trị: hiện cả ca đã qua để sửa người coi thi
+  const viewSeg = `<div class="toolbar reg-view">${list ? `<label class="check"><input type="checkbox" id="regFree" ${regFree ? "checked" : ""}> Chỉ ca còn chỗ</label>` : isManager() ? `<label class="check"><input type="checkbox" id="regPast" ${regPast ? "checked" : ""}> Hiện cả ca đã qua (để sửa người coi thi)</label>` : ""}<span class="grow"></span>
     <div class="seg" role="tablist" aria-label="Kiểu xem"><button class="${list ? "" : "on"}" data-regview="table">${icon("calendar")} Bảng</button><button class="${list ? "on" : ""}" data-regview="list">${icon("list")} Danh sách</button></div></div>`;
-  return bar + viewSeg + shown.map((d) => (list ? listFor : gridFor)(d, myIds(), (s) => s.date >= today)).join("");
+  return bar + viewSeg + (past ? `<div class="warnbox">Đang hiện cả ca đã qua. Bấm <b>X</b> để xoá tên, bấm <b>+</b> để ghi tên người đã coi thi thay. Đổi người: xoá tên người cũ rồi ghi người mới.</div>` : "")
+    + shown.map((d) => (list ? listFor : gridFor)(d, myIds(), past ? () => true : (s) => s.date >= today)).join("");
 }
 
 // Kiểu xem trang đăng ký: bảng (mặc định) hoặc danh sách; nhớ theo máy
+let regPast = false;
 let regView = (() => { try { return localStorage.getItem("gacthi.regView") || "table"; } catch { return "table"; } })(), regFree = false;
 export function regViewClick(e) {
   const b = e.target.closest("[data-regview]"); if (!b) return false;
   regView = b.dataset.regview; try { localStorage.setItem("gacthi.regView", regView); } catch {}
   S.render(); return true;
 }
-export function regViewChange(e) { if (e.target.id !== "regFree") return false; regFree = e.target.checked; S.render(); return true; }
+export function regViewChange(e) { if (e.target.id === "regPast") { regPast = e.target.checked; S.render(); return true; } if (e.target.id !== "regFree") return false; regFree = e.target.checked; S.render(); return true; }
 
 /** Dạng danh sách: mỗi ca một dòng, nút Đăng ký / Đổi – Huỷ rõ ràng. */
 function listFor(d, mine, pass) {
@@ -277,8 +280,11 @@ function gridFor(d, mine, pass) {
   const rowKn = slots.map((s) => `<th title="${esc(s.mon || "")}">${esc(khoaTxt(s))}<br><small>${esc(nganhTxt(s))}</small></th>`).join("");
   const rowLeft = slots.map((s) => { const need = totalNeed(s), taken = totalTaken(regs, s.id), left = need - taken; return `<th class="${!need ? "na" : left > 0 ? "okc" : "bad"}">${!need ? "–" : `${taken}/${need}`}</th>`; }).join("");
   const meRow = S.roster.find((r) => r.email === S.me.email) || { name: S.me.name, to: S.me.to };
+  const today = todayIso();
   const myCells = slots.map((s) => {
     const has = who.has(s.id + "|" + S.me.email);
+    if (s.date < today && isManager()) { const a = `data-slot-id="${esc(s.id)}" data-email="${esc(S.me.email)}" data-name="${esc(meRow.name || "")}"`;   // ca đã qua: sửa như hàng của người khác
+      return S.pending[s.id + "|" + S.me.email] ? `<td><span class="cell na pending">…</span></td>` : `<td class="${has ? "mine" : ""}">${has ? `<button class="cell xbtn" data-unassign ${a} aria-label="Xoá ca của mình">X</button>` : `<button class="cell ghost" data-assign ${a} aria-label="Ghi ca cho mình">+</button>`}</td>`; }
     const pend = S.pending[s.id];
     if ((pend === "reg" && has) || ((pend === "cancel" || pend === "gone") && !has)) delete S.pending[s.id];   // dữ liệu realtime đã khớp
     if (S.pending[s.id] === "gone") return `<td><button class="cell free" data-reg="${esc(s.id)}" aria-label="Đăng ký lại ca ${s.ca} ngày ${dmOf(s.date)}">+</button></td>`;   // đã huỷ xong, dữ liệu realtime chưa kịp về
