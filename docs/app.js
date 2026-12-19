@@ -199,7 +199,7 @@ function navHtml() {
   if (!areas.length) return personal + foot;
   areas.push(["me", "Cá nhân", "home", personal]);
   const cur = curArea();
-  if (cur !== lastArea) { navOpenSet.add(cur); lastArea = cur; }
+  if (cur !== lastArea) { navOpenSet.clear(); navOpenSet.add(cur); lastArea = cur; }   // chuyển vùng: chỉ mở vùng đang xem, thu gọn các vùng khác
   return areas.map(([k, t, ic, body]) => `<details class="nav-area" data-area="${k}" ${navOpenSet.has(k) ? "open" : ""}><summary>${icon(ic)}<span>${esc(t)}</span>${icon("chevron")}</summary><div class="nav-body">${body}</div></details>`).join("") + foot;
 }
 const navOpenSet = new Set();
