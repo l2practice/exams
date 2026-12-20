@@ -726,13 +726,16 @@ function fromFv(v) {
 }
 function fromFields(f) { const o = {}; Object.keys(f).forEach((k) => (o[k] = fromFv(f[k]))); return o; }
 
+// Mọi lần ghi đều đặt "u" = giờ máy chủ: web app dựa vào đó để mỗi lần mở chỉ tải các tài liệu đã đổi (docs/app.js, deltaSnap).
+const STAMP_U = [{ fieldPath: 'u', setToServerValue: 'REQUEST_TIME' }];
+const noU = (d) => { if (!('u' in d)) return d; const o = Object.assign({}, d); delete o.u; return o; };   // dữ liệu đọc ra rồi ghi lại: bỏ u cũ
 /** writes: [{path:'slots/abc', data:{...}}] – chỉ ghi các field top-level có trong data */
 function fsCommit(writes) {
   const root = `projects/${getCfg().FIREBASE_PROJECT_ID}/databases/(default)/documents/`;
   for (let i = 0; i < writes.length; i += 400) {
     USE.w += Math.min(400, writes.length - i);
     fsFetch(fsBase() + ':commit', 'post', {
-      writes: writes.slice(i, i + 400).map((w) => ({ update: { name: root + w.path, fields: fields(w.data) }, updateMask: { fieldPaths: Object.keys(w.data) } })),
+      writes: writes.slice(i, i + 400).map((w) => { const d = noU(w.data); return { update: { name: root + w.path, fields: fields(d) }, updateMask: { fieldPaths: Object.keys(d) }, updateTransforms: STAMP_U }; }),
     });
   }
 }
@@ -742,7 +745,7 @@ function fsCommitOps(ops) {
   ops.forEach((op) => (op.delete ? USE.d++ : USE.w++));
   fsFetch(fsBase() + ':commit', 'post', { writes: ops.map((op) => op.delete
     ? { delete: root + op.path }
-    : { update: { name: root + op.path, fields: fields(op.data) }, updateMask: { fieldPaths: Object.keys(op.data) } }) });
+    : ((d) => ({ update: { name: root + op.path, fields: fields(d) }, updateMask: { fieldPaths: Object.keys(d) }, updateTransforms: STAMP_U }))(noU(op.data))) });
 }
 /** Truy vấn một collection theo field == value (Firestore runQuery). */
 function fsQuery(col, field, value) {
@@ -784,13 +787,14 @@ function migrateEmail(oldE, newE) {
         Object.keys(d.fields || {}).forEach((k) => (f[k] = swap(d.fields[k], k)));
         const id = d.name.split('/').pop(), nid = fix(id);
         if (JSON.stringify(f) === before && nid === id) return;
-        writes.push({ update: { name: root + col + '/' + nid, fields: f } });
+        delete f.u; writes.push({ update: { name: root + col + '/' + nid, fields: f }, updateTransforms: STAMP_U });
         if (nid !== id) writes.push({ delete: d.name });
       });
       token = r.nextPageToken || '';
     } while (token);
   });
   for (let i = 0; i < writes.length; i += 400) fsFetch(fsBase() + ':commit', 'post', { writes: writes.slice(i, i + 400) });
+  if (writes.length) { USE.w += writes.length; fsCommit([{ path: 'config/main', data: { syncAt: Date.now() } }]); }   // có xoá mã cũ: báo mọi máy tải đủ lại một lần
   return writes.filter((w) => w.update).length;
 }
 

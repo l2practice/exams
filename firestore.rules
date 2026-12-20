@@ -81,12 +81,12 @@ service cloud.firestore {
         && needCreateOk(request.resource.data.need);
       allow update: if isTeacher() && isManager()
         && dotEditable(resource.data.dotId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap', 'khoas', 'nganhs', 'coSo'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap', 'khoas', 'nganhs', 'coSo', 'u'])
         && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && needUpdateOk(request.resource.data.need, resource.data.need);
       // Ghi rõ khoá / ngành, địa điểm, môn, vấn đáp: quản lý sửa được cả khi đợt đã đóng
       allow update: if isTeacher() && isManager()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs', 'coSo', 'mon', 'vanDap'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['khoas', 'nganhs', 'coSo', 'mon', 'vanDap', 'u'])
         && (!('mon' in request.resource.data) || (request.resource.data.mon is string && request.resource.data.mon.size() <= 120))
         && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
         && (!('coSo' in request.resource.data) || request.resource.data.coSo in [0, 1, 2, 3])
@@ -110,7 +110,7 @@ service cloud.firestore {
       allow read: if isTeacher() && (resource.data.email == me() || isFacultyAdmin() || (leadTo() > 0 && resource.data.to == leadTo()));
       allow create: if isTeacher()
         && request.resource.data.email == me()
-        && request.resource.data.keys().hasOnly(['type', 'email', 'name', 'to', 'namHoc', 'createdAt', 'hocPhan', 'lop', 'tiet', 'phong', 'ngay', 'denNgay', 'chiTiet', 'lyDo', 'ghiChu', 'buBaoSau', 'buNgay', 'buHinhThuc', 'buPhong'])
+        && request.resource.data.keys().hasOnly(['type', 'email', 'name', 'to', 'namHoc', 'createdAt', 'hocPhan', 'lop', 'tiet', 'phong', 'ngay', 'denNgay', 'chiTiet', 'lyDo', 'ghiChu', 'buBaoSau', 'buNgay', 'buHinhThuc', 'buPhong', 'u'])
         && request.resource.data.type in ['PHONG', 'NGHI', 'VESOM', 'ONLINE', 'DOILICH', 'KHAC']
         && request.resource.data.createdAt == request.time
         && request.resource.data.ngay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -125,14 +125,14 @@ service cloud.firestore {
     match /tkb/{x} {
       allow read: if isTeacher() && (resource.data.email == me() || isManager());
       allow create: if isManager() && (isFacultyAdmin() || request.resource.data.to == leadTo())
-        && request.resource.data.keys().hasOnly(['email', 'name', 'to', 'thu', 'tiet', 'hocPhan', 'lop', 'phong', 'tuNgay', 'denNgay', 'namHoc', 'createdBy', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['email', 'name', 'to', 'thu', 'tiet', 'hocPhan', 'lop', 'phong', 'tuNgay', 'denNgay', 'namHoc', 'createdBy', 'createdAt', 'u'])
         && request.resource.data.thu is int && request.resource.data.thu >= 2 && request.resource.data.thu <= 8
         && request.resource.data.createdBy == me() && request.resource.data.createdAt == request.time
         && shortStr(request.resource.data, 'hocPhan') && shortStr(request.resource.data, 'lop') && shortStr(request.resource.data, 'tiet') && shortStr(request.resource.data, 'phong');
       allow delete: if isManager() && (isFacultyAdmin() || resource.data.to == leadTo());
       // Sửa khoảng ngày áp dụng (thêm nhầm "cả học kỳ"): chỉ 2 trường ngày
       allow update: if isManager() && (isFacultyAdmin() || resource.data.to == leadTo())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tuNgay', 'denNgay'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tuNgay', 'denNgay', 'u'])
         && request.resource.data.tuNgay is string && request.resource.data.denNgay is string
         && (request.resource.data.tuNgay == '' || request.resource.data.tuNgay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
         && (request.resource.data.denNgay == '' || request.resource.data.denNgay.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
@@ -152,16 +152,16 @@ service cloud.firestore {
     }
     match /tasks/{t} {
       allow read, delete: if isFacultyAdmin();
-      allow create: if isFacultyAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at'])
+      allow create: if isFacultyAdmin() && request.resource.data.keys().hasOnly(['title', 'due', 'done', 'by', 'at', 'u'])
         && request.resource.data.title is string && request.resource.data.title.size() <= 300
         && request.resource.data.by == me() && request.resource.data.at == request.time;
-      allow update: if isFacultyAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done']);
+      allow update: if isFacultyAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'u']);
     }
 
     // Ra đề & chấm thi: tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa; mọi GV chỉ xem toàn khoa; "đã nộp đề" do tổ trưởng / quản trị đánh dấu.
     // Trường "notified" (đã gửi mail cho ai) chỉ Apps Script ghi.
     function radeOk(d) {
-      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'khoa', 'hocPhan', 'lop', 'raDe', 'raDes', 'gk1', 'gk2', 'gks', 'gk1s', 'gk2s', 'vanDap', 'gvDay', 'ngayThi', 'thiNote', 'caThi', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified'])
+      return d.keys().hasOnly(['namHoc', 'hk', 'to', 'khoa', 'hocPhan', 'lop', 'raDe', 'raDes', 'gk1', 'gk2', 'gks', 'gk1s', 'gk2s', 'vanDap', 'gvDay', 'ngayThi', 'thiNote', 'caThi', 'hanNop', 'ghiChu', 'daNop', 'by', 'at', 'notified', 'u'])
         && (!('gks' in d) || (d.gks is list && d.gks.size() <= 20)) && (!('raDes' in d) || (d.raDes is list && d.raDes.size() <= 10)) && (!('gk1s' in d) || (d.gk1s is list && d.gk1s.size() <= 10)) && (!('gk2s' in d) || (d.gk2s is list && d.gk2s.size() <= 10))
         && shortStr(d, 'khoa') && shortStr(d, 'ngayThi') && shortStr(d, 'thiNote') && (!('vanDap' in d) || d.vanDap is bool) && (!('caThi' in d) || d.caThi in [0, 1, 2, 3, 4]) && shortStr(d, 'gvDay')
         && d.to is int && canEditTo(d.to) && d.hk in [1, 2, 3] && d.daNop is bool
@@ -181,7 +181,7 @@ service cloud.firestore {
     function myTo() { return teacher().get('to', 0); }
     function seeTo(n) { return isAdmin() || isMod() || leadTo() == n || myTo() == n; }
     function pcgdOk(x, d) {
-      return d.keys().hasOnly(['namHoc', 'to', 'rows', 'gvs', 'state', 'han', 'vong', 'sentAt', 'doneAt', 'by', 'at'])
+      return d.keys().hasOnly(['namHoc', 'to', 'rows', 'gvs', 'state', 'han', 'vong', 'sentAt', 'doneAt', 'by', 'at', 'u'])
         && d.to is int && canEditTo(d.to) && d.namHoc is string && x == d.namHoc + '_t' + string(d.to)
         && d.rows is list && d.rows.size() <= 800 && d.gvs is map && d.state in ['soan', 'dukien', 'chinhthuc']
         && (!('vong' in d) || d.vong is int) && shortStr(d, 'han')
@@ -190,7 +190,7 @@ service cloud.firestore {
     // Công bố phân công ra đề & chấm thi theo học kỳ, từng tổ (id <năm học>_hk<n>_t<tổ>): chưa công bố thì GV thấy "Chưa phân công"
     match /radePub/{x} {
       allow read: if isTeacher();
-      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'hk', 'to', 'on', 'by', 'at'])
+      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'hk', 'to', 'on', 'by', 'at', 'u'])
         && request.resource.data.to is int && canEditTo(request.resource.data.to) && request.resource.data.hk is int && request.resource.data.on is bool
         && x == request.resource.data.namHoc + '_hk' + string(request.resource.data.hk) + '_t' + string(request.resource.data.to)
         && request.resource.data.by == me() && request.resource.data.at == request.time;
@@ -205,7 +205,7 @@ service cloud.firestore {
     // Ý kiến của GV về bản dự kiến: mỗi GV một doc, chỉ ghi của mình, đúng tổ mình
     match /pcgdFb/{x} {
       allow read: if isTeacher() && seeTo(resource.data.to);
-      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'name', 'vong', 'ok', 'note', 'at'])
+      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'name', 'vong', 'ok', 'note', 'at', 'u'])
         && request.resource.data.email == me() && request.resource.data.to is int && request.resource.data.to == myTo()
         && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_' + me()
         && request.resource.data.ok is bool && request.resource.data.vong is int
@@ -217,7 +217,7 @@ service cloud.firestore {
     // Môn tổ này giao cho GV tổ khác (chỉ các dòng của GV tổ đích), để tổ đích thấy mà không lộ cả bảng
     match /pcgdShare/{x} {
       allow read: if isTeacher() && (seeTo(resource.data.dest) || seeTo(resource.data.to));
-      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'dest', 'rows', 'state', 'at'])
+      allow create, update: if isManager() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'dest', 'rows', 'state', 'at', 'u'])
         && request.resource.data.to is int && canEditTo(request.resource.data.to) && request.resource.data.dest is int
         && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_d' + string(request.resource.data.dest)
         && request.resource.data.rows is list && request.resource.data.rows.size() <= 400 && request.resource.data.at == request.time;
@@ -226,7 +226,7 @@ service cloud.firestore {
     // Ghi chú của GV trong phân công giảng dạy: ngày bắt đầu – kết thúc từng môn (rows) do GV tự điền phần của mình
     match /pcgdNote/{x} {
       allow read: if isTeacher() && seeTo(resource.data.to);
-      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'hk1Tu', 'hk1Den', 'hk2Tu', 'hk2Den', 'note', 'rows', 'at'])
+      allow create, update: if isTeacher() && request.resource.data.keys().hasOnly(['namHoc', 'to', 'email', 'hk1Tu', 'hk1Den', 'hk2Tu', 'hk2Den', 'note', 'rows', 'at', 'u'])
         && (!('rows' in request.resource.data) || (request.resource.data.rows is map && request.resource.data.rows.size() <= 200))
         && request.resource.data.email == me() && request.resource.data.to is int && request.resource.data.to == myTo()
         && x == request.resource.data.namHoc + '_t' + string(request.resource.data.to) + '_' + me()
@@ -253,14 +253,14 @@ service cloud.firestore {
     // Chương trình đào tạo theo khoá – ngành (gợi ý học phần, số tiết khi phân công)
     match /ctdt/{k} {
       allow read: if isTeacher();
-      allow write: if isManager() && request.resource.data.keys().hasOnly(['khoa', 'nganh', 'phienBan', 'mon', 'by', 'at'])
+      allow write: if isManager() && request.resource.data.keys().hasOnly(['khoa', 'nganh', 'phienBan', 'mon', 'by', 'at', 'u'])
         && request.resource.data.mon is list && request.resource.data.mon.size() <= 200
         && request.resource.data.by == me() && request.resource.data.at == request.time;
     }
 
     // Lịch họp: quản trị / thư ký khoa tạo họp Khoa (to = 0); tổ trưởng tạo họp Tổ của mình (to = tổ). Mọi GV đọc được.
     function hopOk(d) {
-      return d.keys().hasOnly(['namHoc', 'to', 'title', 'date', 'start', 'end', 'place', 'link', 'chuTri', 'agenda', 'prep', 'docs', 'remind', 'by', 'byName', 'at'])
+      return d.keys().hasOnly(['namHoc', 'to', 'title', 'date', 'start', 'end', 'place', 'link', 'chuTri', 'agenda', 'prep', 'docs', 'remind', 'by', 'byName', 'at', 'u'])
         && d.to is int && d.to >= 0 && d.to <= 3 && d.remind is bool
         && d.title is string && d.title.size() > 0 && d.title.size() <= 150
         && d.date is string && d.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')

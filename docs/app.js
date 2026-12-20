@@ -3,7 +3,7 @@ import {
   signInWithEmailAndPassword, sendPasswordResetEmail, EmailAuthProvider, reauthenticateWithCredential,
   updatePassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, getDocs, documentId, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, getDoc, updateDoc, addDoc, serverTimestamp, collection, query, where, getDocs, getDocsFromCache, getCountFromServer, Timestamp, documentId, onSnapshot as fsSnap, orderBy, limit, terminate, clearIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { resetUrl } from "./firebase-config.js";
 import { auth, db, S, $, esc, toast, TO_LABEL, TO_SHORT, isManager, manageTos, isFaculty, statusOf, isRegOpen, notOpenYet, roleLabel, dualRole, allScope, applyHk, setHk, byTen } from "./core.js";
 import { IC, LOGO, icon } from "./icons.js";
@@ -27,14 +27,16 @@ const store = {
 };
 // ---- Đếm ước tính số lượt đọc Firestore theo từng bộ sưu tập (gõ gacthiReads() trong Console để xem)
 const READS = {};
-// Lần đầu nhận từ máy chủ: tính đủ số tài liệu (Firestore tính phí đọc lại cả bộ nếu lần mở trước đã quá 30 phút,
-// dù dữ liệu trong máy giống hệt); các lần sau: chỉ tính tài liệu thay đổi. Là ước tính trên, chi phí thật có thể thấp hơn.
-const onSnapshot = (q, next, err) => { let first = true, shown = false; return fsSnap(q, { includeMetadataChanges: true }, (qs) => {
+const addRead = (k, n) => { READS[k] = (READS[k] || 0) + n; };
+const colOf = (q) => q.id || q._query?.path?.lastSegment?.() || q.path || "?";
+// Theo dõi trực tiếp, tải đủ: lần đầu nhận từ máy chủ tính đủ số tài liệu (Firestore tính phí đọc lại cả bộ nếu lần mở
+// trước đã quá 30 phút, dù dữ liệu trong máy giống hệt); các lần sau: chỉ tính tài liệu thay đổi.
+const fullSnap = (q, next, err, done) => { let first = true, shown = false; return fsSnap(q, { includeMetadataChanges: true }, (qs) => {
   try {
     if (!qs.metadata.fromCache) {
-      const k = q.id || q._query?.path?.lastSegment?.() || q.path || "?";
       const n = qs.docs ? (first ? qs.size : qs.docChanges().length) : 1;   // qs.docs: truy vấn; không có: một tài liệu
-      if (first || n) READS[k] = (READS[k] || 0) + (first ? Math.max(1, n) : n);
+      if (first || n) addRead(colOf(q), first ? Math.max(1, n) : n);
+      if (first) done?.();
       first = false;
     }
     if (shown && qs.docs && !qs.docChanges().length) return;   // chỉ đổi metadata (cache → máy chủ), dữ liệu y nguyên: khỏi vẽ lại
@@ -42,26 +44,105 @@ const onSnapshot = (q, next, err) => { let first = true, shown = false; return f
   shown = true;
   next(qs);
 }, err); };
+
+// ---- Chỉ tải phần thay đổi. Mọi lần ghi đều kèm "u" = giờ máy chủ (fsw.js, Apps Script). Truy vấn đã tải đủ trong 24 giờ qua:
+// hiện ngay dữ liệu trong máy (không tốn lượt đọc), rồi mỗi bộ sưu tập một truy vấn "u > mốc" lấy các tài liệu đổi từ lần tải đủ
+// gần nhất (Firebase lưu vào máy, nên đọc lại từ máy là có bản mới). Tài liệu bị xoá thì không có "u": đếm số tài liệu trên máy chủ
+// (1 lượt / 1000 tài liệu), lệch với trong máy thì tải đủ lại truy vấn đó. Quá 24 giờ thì tải đủ một lần cho chắc.
+const SYNC_KEY = "gacthi.sync", DAY = 864e5, SKEW = 15 * 60e3, RECHECK = 10 * 60e3;
+// Bộ sưu tập không bao giờ bị xoá tài liệu (luật chặn xoá, Apps Script không xoá): khỏi đếm. Trường hợp hiếm (đổi email GV)
+// Apps Script đặt config/main.syncAt => mọi máy tải đủ lại một lần.
+const NO_DEL = new Set(["rade", "radePub", "pcgd", "pcgdFb", "pcgdShare", "pcgdNote", "ctdt", "dots"]);
+let sync = { email: "", q: {} };
+try { const x = JSON.parse(localStorage.getItem(SYNC_KEY) || "null"); if (x && x.q) sync = x; } catch { /* bỏ qua */ }
+const saveSync = () => store.set(SYNC_KEY, JSON.stringify(sync));
+/** Khoá của truy vấn (bộ sưu tập + điều kiện lọc); null = không dùng được cách này (tài liệu đơn, có limit / orderBy). */
+const qKey = (q) => {
+  try {
+    const x = q._query;
+    if (q.type === "document" || !x || x.limit != null || x.collectionGroup || (x.explicitOrderBy || []).length) return null;
+    const col = x.path.canonicalString();
+    if (!col || col.includes("/")) return null;
+    return { col, key: col + JSON.stringify((x.filters || []).map((f) => [f.field.canonicalString(), f.op, f.value])) };
+  } catch { return null; }
+};
+const cols = {};   // bộ sưu tập -> { subs, stamp, stop, server }
+// Luật Firestore chặn truy vấn "u > mốc" trên cả bộ sưu tập (vd. GV chỉ được đọc TKB của mình): nhớ 24 giờ, tải đủ như cũ
+const isBad = (col) => Date.now() - (sync.bad?.[col] || 0) < DAY;
+function startDelta(col) {
+  const c = cols[col];
+  c.stop?.(); c.server = false; c.first = true;
+  c.stamp = Math.min(...[...c.subs].map((e) => e.stamp));
+  c.stop = fsSnap(query(collection(db, col), where("u", ">", Timestamp.fromMillis(c.stamp))), { includeMetadataChanges: true }, (qs) => {
+    if (!qs.metadata.fromCache && (c.first || qs.docChanges().length)) {   // máy chủ xác nhận (dù không có gì mới vẫn tính 1 lượt)
+      addRead(col + " (mới)", c.first ? Math.max(1, qs.size) : qs.docChanges().length);
+      c.first = false;
+    }
+    if (qs.docChanges().length) c.subs.forEach(redeliver);
+    if (!qs.metadata.fromCache && !c.server) { c.server = true; c.subs.forEach((e) => e.checked || checkCount(e)); }
+  }, () => { (sync.bad ||= {})[col] = Date.now(); saveSync(); c.stop = null; [...c.subs].forEach(toFull); });
+}
+const redeliver = (e) => getDocsFromCache(e.q).then((qs) => { if (e.live && !e.full) e.next(qs); }).catch(() => {});
+function checkCount(e) {
+  e.checked = Date.now();
+  if (NO_DEL.has(e.col)) return;
+  Promise.all([getCountFromServer(e.q), getDocsFromCache(e.q)]).then(([n, loc]) => {
+    addRead(e.col + " (đếm)", 1);
+    if (n.data().count !== loc.size) toFull(e);
+  }).catch(() => toFull(e));
+}
+function leave(e) {
+  const c = cols[e.col]; if (!c) return;
+  c.subs.delete(e);
+  if (!c.subs.size) { c.stop?.(); delete cols[e.col]; }
+}
+function toFull(e) {
+  if (e.full || !e.live) return;
+  leave(e);
+  e.full = fullSnap(e.q, e.next, e.err, e.mark);
+}
+function onSnapshot(q, next, err) {
+  const k = qKey(q);
+  if (!k) return fullSnap(q, next, err);
+  const mark = () => { sync.q[k.key] = Date.now(); saveSync(); };   // tải đủ xong: ghi mốc
+  const at = sync.q[k.key];
+  const e = { q, next, err, mark, col: k.col, live: true, full: null, checked: 0, stamp: (at || 0) - SKEW };
+  if (!at || Date.now() - at > DAY || isBad(k.col)) e.full = fullSnap(q, next, err, mark);
+  else {
+    getDocsFromCache(q).then((qs) => { if (qs.empty) toFull(e); else if (e.live && !e.full) next(qs); }).catch(() => toFull(e));   // trong máy trống (bị xoá / chưa có): tải đủ
+    const c = (cols[k.col] ||= { subs: new Set() });
+    c.subs.add(e);
+    if (!c.stop || e.stamp < c.stamp) startDelta(k.col);
+    else if (c.server) checkCount(e);
+  }
+  return () => { e.live = false; e.full?.(); leave(e); };
+}
+// Quay lại tab sau ít nhất 10 phút: đếm lại để bắt tài liệu người khác vừa xoá (vd. huỷ đăng ký coi thi)
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  Object.values(cols).forEach((c) => c.server && c.subs.forEach((e) => Date.now() - e.checked > RECHECK && checkCount(e)));
+});
 window.gacthiReads = () => { const t = Object.entries(READS).sort((a, b) => b[1] - a[1]); console.table(Object.fromEntries(t)); return t.reduce((n, [, v]) => n + v, 0); };
-// ---- Phiên làm việc tối đa 90 phút kể từ lúc đăng nhập: hết giờ thì xoá bộ nhớ đệm và bắt đăng nhập lại
+// ---- Phiên làm việc tối đa 90 phút kể từ lúc đăng nhập: hết giờ thì bắt đăng nhập lại. Dữ liệu Firestore trong máy chỉ xoá khi
+// bấm Thoát hoặc khi tài khoản khác đăng nhập trên máy này; hết giờ thì giữ lại để lần sau chỉ tải phần thay đổi.
 const SESSION_MS = 90 * 60 * 1000, LOGIN_AT = "gacthi.loginAt", KEEP = new Set([EMAIL_KEY, "gacthi.geminiKey"]);
 const loginAge = () => Date.now() - Number(store.get(LOGIN_AT) || 0);
-async function wipeLocal() {
-  try { for (const k of Object.keys(localStorage)) if (k.startsWith("gacthi.") && !KEEP.has(k)) localStorage.removeItem(k); } catch { /* bỏ qua */ }
+async function wipeLocal(keep) {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("gacthi.") && !KEEP.has(k) && !(keep && k === SYNC_KEY)) localStorage.removeItem(k); } catch { /* bỏ qua */ }
   try { sessionStorage.clear(); } catch { /* bỏ qua */ }
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch { /* bỏ qua */ }
 }
-async function expireSession(msg) {
-  await wipeLocal();
+async function expireSession(msg, keep) {
+  await wipeLocal(keep);
   try { await signOut(auth); } catch { /* bỏ qua */ }
-  try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* bỏ qua */ }   // xoá dữ liệu Firestore lưu trong máy (máy dùng chung)
+  if (!keep) try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* bỏ qua */ }   // Thoát: xoá dữ liệu Firestore lưu trong máy (máy dùng chung)
   try { if (msg) sessionStorage.setItem("gacthi.msg", msg); } catch { /* bỏ qua */ }
   location.reload();                                                                      // db đã đóng: tải lại trang để đăng nhập lại
 }
 try { const m = sessionStorage.getItem("gacthi.msg"); if (m) { sessionStorage.removeItem("gacthi.msg"); $("loginErr").textContent = m; } } catch { /* bỏ qua */ }
 const EXPIRED_MSG = "Phiên làm việc đã hết (90 phút). Hãy đăng nhập lại.";
-setInterval(() => { if (auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG); }, 30000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG); });
+setInterval(() => { if (auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG, true); }, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && auth.currentUser && loginAge() > SESSION_MS) expireSession(EXPIRED_MSG, true); });
 
 const authMsg = (code) => ({
   "auth/invalid-credential": "Email hoặc mật khẩu chưa đúng.",
@@ -343,9 +424,14 @@ onAuthStateChanged(auth, async (u) => {
   S.mySlots = {}; mySlotSeen.clear(); S.vdSlots = []; S.vdOn = false; S.ctdt = null; S.ctdtOn = false; S.radeAllOn = false; S.rade = []; S.radeMine = [];
   Object.assign(S, { teachersLoaded: false, dotsLoaded: false, user: u, me: null, dots: [], slotsBy: {}, regsBy: {}, roster: [], myYear: [], teachersAll: [], openGv: null, pick: null, news: null, newsOn: false });
   if (!u) return show("login");
-  if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
+  if (loginAge() > SESSION_MS) { await expireSession(EXPIRED_MSG, true); return; }   // phiên cũ (hoặc chưa có mốc đăng nhập) => bắt đăng nhập lại
   show("loading");
   const email = u.email.toLowerCase();
+  if (sync.email !== email) {                              // máy này vừa dùng tài khoản khác: xoá dữ liệu của người trước rồi tải lại trang
+    const had = !!sync.email;
+    sync = { email, q: {} }; saveSync();
+    if (had) { try { await terminate(db); await clearIndexedDbPersistence(db); } catch { /* bỏ qua */ } location.reload(); return; }
+  }
   let t, c;
   try {
     t = await getDoc(doc(db, "teachers", email));        // phải đọc hồ sơ trước: không có hồ sơ thì luật Firestore chặn đọc config
@@ -361,6 +447,7 @@ onAuthStateChanged(auth, async (u) => {
   }
   S.me = { email, ...t.data() };
   S.cfg = c.exists() ? c.data() : { minCa: 20 };
+  if (Number(S.cfg.syncAt) > (sync.reset || 0)) { sync.q = {}; sync.reset = Number(S.cfg.syncAt); saveSync(); }   // Apps Script yêu cầu tải đủ lại
   // Ghi một lượt truy cập (quản trị / thư ký khoa xem ở trang Hoạt động); lỗi thì bỏ qua, không chặn app
   const n0 = new Date(), dayIso = `${n0.getFullYear()}-${String(n0.getMonth() + 1).padStart(2, "0")}-${String(n0.getDate()).padStart(2, "0")}`;
   addDoc(collection(db, "logins"), { email, name: S.me.name || "", day: dayIso, at: serverTimestamp() }).catch(() => {});

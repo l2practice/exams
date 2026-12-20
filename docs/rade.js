@@ -1,7 +1,8 @@
 // Phân công ra đề & chấm thi. Mỗi dòng = một học phần của một khoá trong một tổ (gộp các lớp A, B, C…), lấy từ thời khoá biểu.
 // Mọi GV xem được phân công toàn khoa; tổ trưởng sửa tổ mình, quản trị / thư ký sửa cả khoa.
 // Lưu ở collection "rade"; Apps Script gửi mail khi có người mới được phân công và nhắc trước hạn nộp.
-import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { setDoc } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { db, S, $, esc, toast, todayIso, dmOf, khoaList, caInfo, setHk, ask, byTen, dualRole } from "./core.js";
 import { post } from "./manage.js";
 import { icon } from "./icons.js";

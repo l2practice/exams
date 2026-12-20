@@ -1,7 +1,8 @@
 // Phân công giảng dạy (kế hoạch năm học, mẫu "Kê khai giờ GV"). Mỗi tổ một bảng / năm học, lưu ở "pcgd/<năm>_t<tổ>".
 // Tổ trưởng lập cả năm → gửi dự kiến (có hạn góp ý) → GV đồng ý / có ý kiến ("pcgdFb") → chỉnh, gửi lại → lưu chính thức → xuất Excel in.
 // GV thấy bảng của cả tổ mình (để tự trao đổi đổi môn); các tổ không thấy nhau; quản trị / thư ký khoa thấy cả 3 tổ.
-import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { setDoc } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { db, S, $, esc, toast, khoaList, manageTos, setHk, isManager, byTen } from "./core.js";
 import { post } from "./manage.js";
 import { openDc, keepDc, dcLogHtml, dcLogLoad, dcLogInput } from "./decuong.js";

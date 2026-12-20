@@ -1,6 +1,7 @@
 // Thời khoá biểu: tổ trưởng / thư ký nhập (tay hoặc từ Excel); dùng để điền sẵn form "Đổi giờ giảng" của GV.
 // Mỗi dòng = một buổi dạy lặp hằng tuần: GV, thứ, tiết, học phần, lớp, phòng, áp dụng từ ngày – đến ngày.
-import { collection, doc, writeBatch, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { writeBatch } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { db, S, $, esc, toast, ask, TO_SHORT, isFaculty, manageTos, allScope, byTen } from "./core.js";
 
 export const THU = { 2: "Thứ 2", 3: "Thứ 3", 4: "Thứ 4", 5: "Thứ 5", 6: "Thứ 6", 7: "Thứ 7", 8: "Chủ nhật" };

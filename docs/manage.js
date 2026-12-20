@@ -1,6 +1,7 @@
 // Trang của tổ trưởng: Thống kê giảng viên trong tổ + Thêm ca thi mới.
 // Tổ trưởng (tt1/tt2/tt3) chỉ thấy và chỉ sửa được phần của tổ mình; quản trị (x) thấy cả 3 tổ. Luật Firestore cũng ép như vậy.
-import { doc, writeBatch, updateDoc, serverTimestamp, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { doc, serverTimestamp, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { writeBatch, updateDoc } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { scriptUrl } from "./firebase-config.js";
 import { exportExamXlsx } from "./xlsx-export.js";
 import { icon } from "./icons.js";

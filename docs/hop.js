@@ -1,5 +1,6 @@
 // Lịch họp: quản trị / thư ký khoa tạo họp Khoa (cả khoa), tổ trưởng tạo họp Tổ (GV trong tổ). Hiện trong "Lịch làm việc"; Apps Script gửi mail nhắc 2 tiếng trước giờ họp.
-import { collection, doc, addDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { addDoc, updateDoc } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { db, S, esc, toast, fmtLong, TO_LABEL } from "./core.js";
 
 /** Các loại họp người này được tạo: 0 = họp Khoa, 1..3 = họp Tổ. */

@@ -7,8 +7,8 @@ import { icon } from "./icons.js";
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-// Lưu dữ liệu đã tải vào máy (IndexedDB): mở lại trong khoảng 30 phút chỉ tải phần thay đổi => đỡ tốn lượt đọc (gói miễn phí 50.000 lượt/ngày).
-// Khi thoát / hết phiên thì xoá (app.js, expireSession). Trình duyệt không cho dùng IndexedDB thì Firebase tự quay về bộ nhớ tạm.
+// Lưu dữ liệu đã tải vào máy (IndexedDB): mở lại chỉ tải phần thay đổi (app.js, onSnapshot) => đỡ tốn lượt đọc (gói miễn phí 50.000 lượt/ngày).
+// Bấm Thoát hoặc tài khoản khác đăng nhập trên máy này thì xoá (app.js). Trình duyệt không cho dùng IndexedDB thì Firebase tự quay về bộ nhớ tạm.
 export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 // ---- Hằng số ----
