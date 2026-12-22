@@ -567,7 +567,7 @@ export function ctdtPageHtml() {
   return `<div id="pcPage"><section class="card rd-add"><h3 style="margin:0 0 4px">Chương trình đào tạo ${esc(ctF.replace("_", " "))}${c.phienBan ? ` <span class="small muted">· phiên bản ${esc(c.phienBan)}</span>` : ""}</h3>
     <div class="ct-intro"><p class="small muted">Chọn khoá – ngành, tìm học phần, bấm tên học phần để xem chi tiết.</p>
     <details class="rd-more pc-help"><summary>${icon("book")} Hướng dẫn</summary><div class="rd-more-m pc-help-m"><p>Gõ vào ô tìm để lọc; bấm tên cột để sắp xếp. <b>Tùy chỉnh cột</b> để ẩn / hiện cột (lưu trên máy này).</p><p>Bấm <b>Đề cương</b> để đọc đề cương chi tiết ngay trong ứng dụng.</p></div></details></div>
-    ${S.ctdt.some((x) => (x.mon || []).some((m) => m.dc)) ? `<p class="small muted ct-log">${icon("eye")} Mỗi lần mở đề cương, hệ thống ghi lại người xem, thời điểm và thời gian xem.</p>` : ""}${pick}${ctTable(true)}</section>${dcLogHtml()}</div>`;
+    ${pick}${ctTable(true)}</section>${dcLogHtml()}</div>`;
 }
 const ctView = () => `<section class="card rd-add"><div class="rd-add-h"><h3>Chương trình đào tạo</h3><button class="mini" data-pcpanel="">Đóng</button></div>${ctTable() || `<p class="muted">Khoa chưa nhập chương trình đào tạo.</p>`}</section>`;
 /** Gõ ô tìm: ẩn / hiện dòng ngay, không vẽ lại trang (giữ con trỏ trong ô). */

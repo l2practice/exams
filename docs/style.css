@@ -1337,9 +1337,9 @@ table.xl tbody tr:not(.xl-x):not(.xl-tot) td:nth-child(n+4):nth-child(-n+14){tex
 @media(max-width:860px){#pageActs .pc-st{order:-1}}
 
 /* CTĐT (trang Cá nhân): Mã HP + Tên dính trái, tùy chỉnh cột, mở chi tiết dòng */
-.ct-intro{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:0 0 10px}.ct-intro p{margin:0;flex:1 1 260px}
+.ct-intro{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:0 0 10px}.ct-intro>p{margin:0;flex:1 1 260px}
 .ct-intro .pc-help>summary{min-height:40px;padding:6px 12px}
-.ct-log{display:flex;align-items:center;gap:6px;margin:0 0 10px}.ct-log svg{width:16px;height:16px;flex:none}
+
 .ct-cols>summary{min-height:44px;padding:8px 14px}.ct-cols>summary svg{transform:none}.ct-cols[open]>summary svg{transform:none}
 .ct-cols .rd-more-m{min-width:220px}
 .ct-cb{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer}.ct-cb:hover{background:var(--p-lt)}.ct-cb input{width:18px;height:18px}
