@@ -92,10 +92,11 @@ service cloud.firestore {
         && (!('coSo' in request.resource.data) || request.resource.data.coSo in [0, 1, 2, 3])
         && (!('khoas' in request.resource.data) || (request.resource.data.khoas is list && request.resource.data.khoas.size() <= 20))
         && (!('nganhs' in request.resource.data) || (request.resource.data.nganhs is list && request.resource.data.nganhs.size() <= 30));
-      // Quản trị / thư ký khoa xoá ca tạo nhầm (số cần = 0) cả khi đợt đã đóng
+      // Quản trị / thư ký khoa sửa / xoá ca (số cần, môn…) cả khi đợt đã đóng: nhập lại file, xoá ca tạo nhầm
       allow update: if (isAdmin() || isMod())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'u'])
-        && request.resource.data.need.t1 == 0 && request.resource.data.need.t2 == 0 && request.resource.data.need.t3 == 0;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['need', 'mon', 'note', 'vanDap', 'khoas', 'nganhs', 'coSo', 'u'])
+        && (!('vanDap' in request.resource.data) || request.resource.data.vanDap is bool)
+        && needShapeOk(request.resource.data.need);
       allow delete: if false;
     }
 

@@ -374,7 +374,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   let skippedNew = [];
-  if (!canEditCa(dot)) {                                 // đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã coi thi)
+  if (!canEditCa(dot) && !isFaculty()) {                // quản trị / thư ký khoa sửa được cả đợt đã đóng. Đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã coi thi)
     if (!allowPast) skippedNew = creates.splice(0);
     const ALLOW = ["khoas", "nganhs", "coSo"];          // đợt đóng vẫn được ghi rõ khoá, ngành, địa điểm
     for (const u of updates.splice(0)) {
