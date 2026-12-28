@@ -1932,6 +1932,9 @@ function importTable(req) {
       const url = String(req.url), ss = SpreadsheetApp.openByUrl(url), gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
       const sh = (gid && ss.getSheets().find((s) => String(s.getSheetId()) === gid)) || ss.getSheets()[0];
       table = sh.getDataRange().getDisplayValues(); hint = ss.getName() + ' ' + sh.getName();
+      const w = table[0] ? table[0].length : 0, hideC = [];   // cột / dòng bị ẩn (lịch cũ còn sót): xoá trắng để không thành ca thi
+      for (let c = 0; c < w; c++) if (sh.isColumnHiddenByUser(c + 1)) hideC.push(c);
+      table.forEach((r, i) => { if (i < 2000 && (sh.isRowHiddenByUser(i + 1) || sh.isRowHiddenByFilter(i + 1))) r.fill(''); else hideC.forEach((c) => (r[c] = '')); });
     } catch (e) { return { ok: false, error: 'sheet_access', owner: Session.getEffectiveUser().getEmail() }; }
   }
   if (!Array.isArray(table) || table.length > 2000) return { ok: false, error: 'bad_table' };
