@@ -764,7 +764,7 @@ async function knDelete() {
   const dotId = $("slotDot")?.value, tos = manageTos();
   const list = [...knSel].map(findSlot).filter(Boolean);
   if (!list.length) return toast("Tick chọn các ca ở cột Ngày trước.");
-  if (!canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId))) return toast("Đợt này đã đóng, không xoá ca được.");
+  if (!isFaculty() && !canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId))) return toast("Đợt này đã đóng, không xoá ca được.");   // quản trị khoa: xoá được cả khi đã đóng
   const ids = new Set(list.map((x) => x.id));
   const regs = (S.regsBy[dotId] || []).filter((r) => ids.has(r.slotId) && tos.includes(Number(r.to)));
   const ppl = new Set(regs.map((r) => r.email)).size;
@@ -832,7 +832,7 @@ export function refreshAddList() {
       <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>
         <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>
-        ${editable ? `<button class="danger" data-kndel>Xoá ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>` : ""}</div></details>` : "")
+        ${editable || isFaculty() ? `<button class="danger" data-kndel>Xoá ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>` : ""}</div></details>` : "")
     + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
   const w = box.querySelector(".tbl-wrap"); if (w) w.scrollTop = keep;
