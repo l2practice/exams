@@ -741,7 +741,38 @@ export function manageChange(e) {
 /** Danh sách ca của tổ mình trong đợt đang chọn: sửa số lượng hoặc xoá. Không vẽ lại khi người dùng đang gõ trong bảng. */
 const isShared = (s) => !isOther(s) && (!Number(s.khoa) || s.nganh === "CHUNG");
 const knSel = new Set();   // các ca đang chọn để ghi rõ khoá / ngành hàng loạt (giữ khi vẽ lại)
-const knCount = () => { const b = document.querySelector("[data-knapply]"); if (b) b.textContent = `Áp dụng cho ${document.querySelectorAll(".kn-pick:checked").length} ca đã chọn`; };
+const knCount = () => { const n = document.querySelectorAll(".kn-pick:checked").length, b = document.querySelector("[data-knapply]"), d = document.querySelector("[data-kndel]");
+  if (b) b.textContent = `Áp dụng cho ${n} ca đã chọn`; if (d) d.textContent = `Xoá ${n} ca đã chọn`; };
+
+/** Xoá nhiều ca cùng lúc (tạo nhầm): gỡ tên mọi GV đã ghi trong các ca đó (qua Apps Script, như nút xoá tên), rồi xoá phần ca của phạm vi đang quản lý (số cần = 0, như nút Xoá). */
+async function knDelete() {
+  const dotId = $("slotDot")?.value, tos = manageTos();
+  const list = [...knSel].map(findSlot).filter(Boolean);
+  if (!list.length) return toast("Tick chọn các ca ở cột Ngày trước.");
+  if (!canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId))) return toast("Đợt này đã đóng, không xoá ca được.");
+  const ids = new Set(list.map((x) => x.id));
+  const regs = (S.regsBy[dotId] || []).filter((r) => ids.has(r.slotId) && tos.includes(Number(r.to)));
+  const ppl = new Set(regs.map((r) => r.email)).size;
+  if (!(await ask({ title: `Xoá ${list.length} ca đã chọn?`, danger: true, ok: regs.length ? "Xoá ca và gỡ tên GV" : "Xoá ca", cancel: "Giữ lại",
+    text: `Chỉ xoá phần của ${scopeLabel()}; tổ khác vẫn giữ nguyên. Không hoàn tác được.`,
+    rows: [["Số ca", String(list.length)], ["Lượt đăng ký bị gỡ", regs.length ? `${regs.length} lượt của ${ppl} giảng viên` : "Không có"]] }))) return;
+  const bad = new Set();
+  try {
+    for (let i = 0; i < regs.length; i += 400) {
+      const j = await post("assign", { mode: "remove", items: regs.slice(i, i + 400).map((r) => ({ slotId: r.slotId, email: r.email })) });
+      if (!j.ok) throw new Error(j.error || "fail");
+      (j.skipped || []).forEach((x) => { if (x.why !== "registration") bad.add(x.slotId); });   // chưa gỡ được tên: giữ ca đó lại
+    }
+    const del = list.filter((x) => !bad.has(x.id));
+    for (let i = 0; i < del.length; i += 400) {
+      const b = writeBatch(db);
+      del.slice(i, i + 400).forEach((x) => { const u = {}; tos.forEach((t) => (u["need.t" + t] = 0)); b.update(doc(db, "slots", x.id), u); });
+      await b.commit();
+    }
+    knSel.clear(); document.activeElement?.blur(); refreshAddList();
+    toast(`Đã xoá ${del.length} ca${regs.length ? `, gỡ ${regs.length} lượt đăng ký` : ""}.` + (bad.size ? ` Còn ${bad.size} ca chưa xoá được vì chưa gỡ được tên GV.` : ""));
+  } catch (er) { toast("Chưa xoá được (" + (er.code || er.message) + "). Kiểm tra mạng rồi thử lại."); }
+}
 async function knApply() {
   const { khoas, nganhs } = readPicker(document.querySelector('#knBulk [data-knp-done]'));
   const coSo = Number($("bCoSo")?.value) || 0;
@@ -780,12 +811,13 @@ export function refreshAddList() {
     <td><button data-save="${esc(s.id)}" ${editable ? "" : "disabled"}>Lưu</button> <button class="danger" data-del="${esc(s.id)}" ${editable ? "" : "disabled"}>Xoá</button></td></tr>`).join("");
   const keep = box.querySelector(".tbl-wrap")?.scrollTop || 0, keepY = window.scrollY;   // Dán / sửa xong vẫn ở nguyên chỗ trong bảng
   const bulkOpen = box.querySelector(".kn-bulk")?.open || knSel.size > 0;   // thu gọn, bấm mới bung; đang dùng thì giữ mở
-  box.innerHTML = brushBar("") + (slots.length ? `<details class="card more kn-bulk"${bulkOpen ? " open" : ""}><summary><b>✏️ Sửa nhiều ca cùng lúc: địa điểm, khoá, ngành</b></summary>
-      <p class="small">Chọn địa điểm, khoá – ngành → tick ca ở cột Ngày → Áp dụng.</p>
+  box.innerHTML = brushBar("") + (slots.length ? `<details class="card more kn-bulk"${bulkOpen ? " open" : ""}><summary><b>✏️ Sửa / xoá nhiều ca cùng lúc: địa điểm, khoá, ngành</b></summary>
+      <p class="small">Chọn địa điểm, khoá – ngành → tick ca ở cột Ngày → Áp dụng. Tạo nhầm ca: tick ca rồi bấm Xoá (gỡ luôn tên GV đã ghi trong ca).</p>
       <div class="row"><label for="bCoSo" style="margin:0"><b>Địa điểm thi</b></label><select class="sel" id="bCoSo"><option value="">Giữ nguyên</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div>
       <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>
-        <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></details>` : "")
+        <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>
+        ${editable ? `<button class="danger" data-kndel>Xoá ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>` : ""}</div></details>` : "")
     + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
   const w = box.querySelector(".tbl-wrap"); if (w) w.scrollTop = keep;
@@ -934,6 +966,7 @@ export function manageClick(e) {
   if (e.target.closest("[data-knall]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = true; knSel.add(x.dataset.knpick); }); knCount(); return true; }
   if (e.target.closest("[data-knnone]")) { document.querySelectorAll(".kn-pick").forEach((x) => { x.checked = false; }); knSel.clear(); knCount(); return true; }
   if (e.target.closest("[data-knapply]")) { knApply(); return true; }
+  if (e.target.closest("[data-kndel]")) { knDelete(); return true; }
   if ((el = e.target.closest("[data-knp-done]"))) {            // "Xong" trong ô chọn khoá – ngành
     const key = el.dataset.knpDone, kn = readPicker(el); el.closest("details").open = false;
     if (key.startsWith("s")) { Object.assign(scanRows[Number(key.slice(1))] || {}, kn); renderScan(); }
