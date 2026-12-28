@@ -628,7 +628,16 @@ function renderScan() {
 function updateScanSummary() {
   const on = scanRows.filter((r) => r.on), good = on.filter(rowOk).length, badN = on.length - good;
   if ($("scanSum")) $("scanSum").textContent = `Đã chọn ${on.length} dòng` + (badN ? ` · ${badN} dòng còn thiếu thông tin (ô đỏ), sẽ bị bỏ qua` : "");
-  if ($("btnScanAdd")) { $("btnScanAdd").textContent = fileAssign.length ? `Lưu ${good} ca và ghi tên GV` : `Lưu ${good} ca`; $("btnScanAdd").disabled = good === 0; }
+  const a = assignStats();
+  if ($("btnScanAdd")) { $("btnScanAdd").textContent = a.n ? `Lưu ${good} ca và ghi ${a.n} lượt của ${a.ppl} GV` : `Lưu ${good} ca`; $("btnScanAdd").disabled = good === 0; }
+}
+/** Số ô "x" (lượt coi thi) và số GV sẽ được ghi, chỉ tính các dòng đang chọn và đủ thông tin; unknown: tên không có trong danh sách GV. */
+function assignStats() {
+  const ok = new Set(scanRows.filter((r) => r.on && rowOk(r)).map((r) => r.src));
+  const byName = new Map(S.roster.concat(staffList()).map((r) => [nameKey(r.name), r]));
+  const list = fileAssign.filter((x) => (x.row != null ? ok.has(x.row) : scanRows.some((r) => ok.has(r.src) && r.date === x.date && Number(r.ca) === Number(x.ca))));
+  const known = list.filter((x) => byName.has(nameKey(x.name)));
+  return { n: known.length, ppl: new Set(known.map((x) => nameKey(x.name))).size, unknown: [...new Set(list.filter((x) => !byName.has(nameKey(x.name))).map((x) => x.name))] };
 }
 
 /** Sửa một ô trong bản xem trước: cập nhật tại chỗ (không vẽ lại bảng để khỏi mất con trỏ khi đang gõ). */
@@ -700,8 +709,12 @@ async function applyScan() {
   }
   if (!p.creates.length && !p.updates.length) { $("scanMsg").textContent = "Ca đã có sẵn, không cần thêm: " + summary(p); showAssign(dotId, sel); return; }
   const need = readNeed();
-  const ok = await ask({ title: `Lưu ca vào "${p.dot.name}"?`, text: fileAssign.length ? "Sau khi lưu ca, app ghi luôn tên giảng viên theo dấu \"x\" trong file." : "", ok: fileAssign.length ? "Lưu và ghi tên GV" : "Lưu", cancel: "Xem lại", ic: "calendarPlus",
-    rows: [["Ca mới", String(p.creates.length)], ["Cập nhật", String(p.updates.length)], ["Giữ nguyên", String(p.same)], ["Số GV cần mỗi ca", manageTos().map((t) => `${TO_SHORT[t]}: ${need[t]}`).join(" · ")]] });
+  const as = assignStats();
+  const ok = await ask({ title: `Lưu ca vào "${p.dot.name}"?`, text: as.n ? "Sau khi lưu ca, app ghi luôn tên giảng viên theo dấu \"x\" trong file." : "", ok: as.n ? "Lưu và ghi tên GV" : "Lưu", cancel: "Xem lại", ic: "calendarPlus",
+    rows: [["Ca mới", String(p.creates.length)], ["Cập nhật", String(p.updates.length)], ["Giữ nguyên", String(p.same)],
+      ...(fileAssign.length ? [["Lượt coi thi sẽ ghi", `${as.n} lượt của ${as.ppl} giảng viên`]] : []),
+      ...(as.unknown.length ? [["Tên không có trong danh sách (bỏ qua)", as.unknown.join(", ")]] : []),
+      ["Số GV cần mỗi ca", manageTos().map((t) => `${TO_SHORT[t]}: ${need[t]}`).join(" · ")]] });
   if (!ok) return;
   if (await commit(p, dotId, "scanErr", "scanMsg")) { scanRows = []; $("scanPreview").innerHTML = ""; showAssign(dotId, sel); }
 }
