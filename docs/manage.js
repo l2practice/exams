@@ -620,7 +620,7 @@ function renderScan() {
   }).join("");
   $("scanPreview").innerHTML = brushBar("data-paste-all") + `<div class="toolbar"><label for="bulkCoSo" style="margin:0"><b>Địa điểm thi cho tất cả dòng:</b></label>
     <select class="sel" id="bulkCoSo"><option value="">Chọn cơ sở</option>${COSO.map((c) => `<option value="${c}">Cơ sở ${c}</option>`).join("")}</select></div><p class="small">Khoá – Ngành: app tự đọc từ chữ trong file; bấm vào ô để sửa (chọn nhiều nếu thi chung). Sửa xong 1 dòng, bấm <b>🖌 Chép</b> rồi <b>Dán</b> sang các dòng giống vậy.</p>` + `<div class="tbl-wrap"><table class="list scan"><thead><tr><th><input type="checkbox" id="scanAll" aria-label="Chọn tất cả" ${scanRows.length && scanRows.every((r) => r.on) ? "checked" : ""}></th><th>Ngày</th><th>Ca</th><th>Khoá – Ngành</th><th>Số GV cần</th><th>Địa điểm</th><th>Môn</th><th>Giờ / ca gốc</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="okmsg" id="scanSum"></div>
+    <div class="okmsg" id="scanSum"></div><div id="scanWarn"></div>
     <div class="two"><button type="button" id="btnScanClear">Bỏ kết quả</button><button type="button" class="primary" id="btnScanAdd">Thêm</button></div>`;
   updateScanSummary();
 }
@@ -629,6 +629,7 @@ function updateScanSummary() {
   const on = scanRows.filter((r) => r.on), good = on.filter(rowOk).length, badN = on.length - good;
   if ($("scanSum")) $("scanSum").textContent = `Đã chọn ${on.length} dòng` + (badN ? ` · ${badN} dòng còn thiếu thông tin (ô đỏ), sẽ bị bỏ qua` : "");
   const a = assignStats();
+  if ($("scanWarn")) $("scanWarn").innerHTML = a.notes.length ? `<div class="warnbox"><b>Các ô "x" sẽ KHÔNG được ghi — dò lại trước khi lưu:</b><ul>${a.notes.map((x) => `<li>${x}</li>`).join("")}</ul></div>` : "";
   if ($("btnScanAdd")) { $("btnScanAdd").textContent = a.n ? `Lưu ${good} ca và ghi ${a.n} lượt của ${a.ppl} GV` : `Lưu ${good} ca`; $("btnScanAdd").disabled = good === 0; }
 }
 /** Số ô "x" (lượt coi thi) và số GV sẽ được ghi, chỉ tính các dòng đang chọn và đủ thông tin; unknown: tên không có trong danh sách GV. */
@@ -637,7 +638,16 @@ function assignStats() {
   const byName = new Map(S.roster.concat(staffList()).map((r) => [nameKey(r.name), r]));
   const list = fileAssign.filter((x) => (x.row != null ? ok.has(x.row) : scanRows.some((r) => ok.has(r.src) && r.date === x.date && Number(r.ca) === Number(x.ca))));
   const known = list.filter((x) => byName.has(nameKey(x.name)));
-  return { n: known.length, ppl: new Set(known.map((x) => nameKey(x.name))).size, unknown: [...new Set(list.filter((x) => !byName.has(nameKey(x.name))).map((x) => x.name))] };
+  // Ghi chú cho người nhập: tên không có trong danh sách GV; ô "x" nằm ở dòng (ca) đang bỏ tick hoặc thiếu thông tin
+  const lbl = (x) => { const r = scanRows.find((q) => (x.row != null ? q.src === x.row : q.date === x.date && Number(q.ca) === Number(x.ca))) || x;
+    return r.date ? `${dmOf(r.date)} Ca ${r.ca || "?"}` : `dòng ${(r.src ?? 0) + 1} (chưa có ngày) Ca ${r.ca || "?"}`; };
+  const notes = [], byWho = new Map();
+  fileAssign.filter((x) => !byName.has(nameKey(x.name))).forEach((x) => (byWho.get(x.name) || byWho.set(x.name, []).get(x.name)).push(lbl(x)));
+  byWho.forEach((cells, who) => notes.push(`<b>${esc(who)}</b> chưa có trong danh sách giảng viên (${cells.length} ô: ${esc(cells.join(", "))}). Thêm vào tab GiaoVien, bấm Đồng bộ lên Firebase, rồi nhập lại file.`));
+  const off = new Map();
+  fileAssign.filter((x) => byName.has(nameKey(x.name)) && !list.includes(x)).forEach((x) => { const k = lbl(x); (off.get(k) || off.set(k, []).get(k)).push(x.name); });
+  off.forEach((names, k) => notes.push(`<b>${esc(k)}</b> đang bỏ tick hoặc thiếu thông tin: ${names.length} ô "x" (${esc(names.join(", "))}) chưa được ghi.`));
+  return { notes, n: known.length, ppl: new Set(known.map((x) => nameKey(x.name))).size, unknown: [...new Set(list.filter((x) => !byName.has(nameKey(x.name))).map((x) => x.name))] };
 }
 
 /** Sửa một ô trong bản xem trước: cập nhật tại chỗ (không vẽ lại bảng để khỏi mất con trỏ khi đang gõ). */
