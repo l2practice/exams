@@ -374,14 +374,7 @@ function planCombos(dotId, combos, need, allowPast = false) {
     if (Object.keys(upd).length) updates.push({ id, upd }); else same++;
   }
   let skippedNew = [];
-  if (!canEditCa(dot) && !isFaculty()) {                // quản trị / thư ký khoa sửa được cả đợt đã đóng. Đợt đã đóng: không sửa số lượng / môn; ca mới chỉ thêm khi nhập file có sẵn dấu "x" (bổ sung ca đã coi thi)
-    if (!allowPast) skippedNew = creates.splice(0);
-    const ALLOW = ["khoas", "nganhs", "coSo"];          // đợt đóng vẫn được ghi rõ khoá, ngành, địa điểm
-    for (const u of updates.splice(0)) {
-      const keep = Object.fromEntries(Object.entries(u.upd).filter(([k]) => ALLOW.includes(k)));
-      if (Object.keys(keep).length) updates.push({ id: u.id, upd: keep }); else same++;
-    }
-  }
+  // Quản lý (khoa, tổ) sửa được cả đợt đã đóng: thêm ca, đổi số cần, nhập lại file
   return { dot, creates, updates, same, blocked, skippedNew };
 }
 
@@ -764,7 +757,6 @@ async function knDelete() {
   const dotId = $("slotDot")?.value, tos = manageTos();
   const list = [...knSel].map(findSlot).filter(Boolean);
   if (!list.length) return toast("Tick chọn các ca ở cột Ngày trước.");
-  if (!isFaculty() && !canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId))) return toast("Đợt này đã đóng, không xoá ca được.");   // quản trị khoa: xoá được cả khi đã đóng
   const ids = new Set(list.map((x) => x.id));
   const regs = (S.regsBy[dotId] || []).filter((r) => ids.has(r.slotId) && tos.includes(Number(r.to)));
   const ppl = new Set(regs.map((r) => r.email)).size;
@@ -817,7 +809,7 @@ export function refreshAddList() {
   const dotId = $("slotDot")?.value, tos = manageTos();
   const slots = (S.slotsBy[dotId] || []).filter((s) => tos.some((t) => needOf(s, t) > 0))
     .sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca || a.khoa - b.khoa || a.nganh.localeCompare(b.nganh));
-  const editable = canEditCa((S.dotsAll || S.dots).find((d) => d.id === dotId));
+  const editable = true;   // quản lý (khoa, tổ) sửa / xoá ca được cả khi đợt đã đóng
   const rows = slots.map((s) => `<tr>
     <td><input type="checkbox" class="kn-pick" data-knpick="${esc(s.id)}" ${knSel.has(s.id) ? "checked" : ""} aria-label="Chọn ca này"> ${esc(dowOf(s.date))} ${dmOf(s.date)}</td><td>Ca ${s.ca} · ${caInfo(s.ca).start}</td><td>${knCell(s)}</td><td><input class="field mon-in" data-mon="${esc(s.id)}" value="${esc(s.mon || "")}" maxlength="120" placeholder="Tên môn" aria-label="Môn thi"></td>
     <td><label class="check" style="margin:0"><input type="checkbox" data-vd="${esc(s.id)}" ${s.vanDap ? "checked" : ""}> Vấn đáp</label></td>
@@ -832,7 +824,7 @@ export function refreshAddList() {
       <div id="knBulk">${knPicker("b", { khoas: [], nganhs: [] })}</div>
       <div class="row"><button data-knall>Chọn tất cả ${slots.length} ca</button><button data-knnone>Bỏ chọn</button>
         <button class="primary" data-knapply>Áp dụng cho ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>
-        ${editable || isFaculty() ? `<button class="danger" data-kndel>Xoá ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button>` : ""}</div></details>` : "")
+        <button class="danger" data-kndel>Xoá ${slots.filter((x) => knSel.has(x.id)).length} ca đã chọn</button></div></details>` : "")
     + `<div class="tbl-wrap"><table class="list"><thead><tr><th>Ngày</th><th>Ca</th><th>Khoá – Ngành · Địa điểm</th><th>Môn</th><th>Hình thức</th>${tos.map((t) => `<th>Cần ${esc(TO_SHORT[t])}</th>`).join("")}<th>Đã đăng ký</th><th></th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${7 + tos.length}" class="muted">Chưa có ca nào của ${esc(scopeLabel())} trong đợt này.</td></tr>`}</tbody></table></div>`;
   const w = box.querySelector(".tbl-wrap"); if (w) w.scrollTop = keep;
