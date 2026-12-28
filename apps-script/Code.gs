@@ -1847,9 +1847,9 @@ function normalizeScanRows(rows, cfg) {
 }
 
 /** Bảng lịch thi (mảng 2 chiều từ Excel / Google Sheet) -> các dòng như kết quả quét AI. Hàm thuần. Trả null nếu không thấy dòng tiêu đề có cột "Ngày". */
-function tableToRows(table, cfg) {
+function tableToRows(table, cfg, hint) {
   const norm = (v) => String(v == null ? '' : v).normalize('NFC').trim();
-  const wide = wideTableToRows(table, cfg, norm);
+  const wide = wideTableToRows(table, cfg, norm, norm(hint).slice(0, 300));
   if (wide) return wide;
   const hi = table.findIndex((r) => (r || []).some((c) => /ngày/i.test(norm(c))));
   if (hi < 0) return null;
@@ -1870,16 +1870,23 @@ function tableToRows(table, cfg) {
 
 /** Bảng ngang theo mẫu phân công của trường: một hàng ngày (ô gộp; "07/12", "Thứ Hai (07/12/2026)"...), hàng dưới là ca ("1" hoặc "Ca 1");
  * năm lấy theo năm học nếu ô chỉ có ngày/tháng (tháng 8–12 là năm đầu). Cột có số CBCT = 0 thì bỏ qua. */
-function wideTableToRows(table, cfg, norm) {
+function wideTableToRows(table, cfg, norm, hint) {
   const dm = /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/;
   const di = table.findIndex((r) => (r || []).filter((c) => dm.test(norm(c))).length >= 3);
   if (di < 0) return null;
   const caOf = (v) => Number((norm(v).match(/^(?:ca\s*)?([1-4])$/i) || [])[1]) || 0;
-  const caRow = table.slice(di + 1, di + 4).find((r) => (r || []).some((c) => caOf(c))) || [];
+  // Mẫu "Thứ Hai / 04/01/2027 / Ca 3 (13h15) / Thi Nói 1": ngày, ca, môn cùng một ô tiêu đề, không có hàng ca riêng
+  const headCa = (v) => (dm.test(norm(v)) && Number((norm(v).match(/\bca\s*([1-4])\b/i) || [])[1])) || 0;
+  const inHead = (table[di] || []).some((c) => headCa(c));
+  const headMon = (v) => norm(v).split(/\n/).map((x) => x.trim()).filter((x) => x && !dm.test(x) && !/^thứ\s|^chủ nhật|^ca\s*[1-4]\b/i.test(x)).join(' ');
+  const caRow = inHead ? [] : table.slice(di + 1, di + 4).find((r) => (r || []).some((c) => caOf(c))) || [];
   const y = String(cfg.namHoc || '').split('-').map(Number);
-  const text = table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');
-  const nganh = /ngoài sư phạm/i.test(text) ? '' : /sư phạm/i.test(text) && !/ngôn ngữ/i.test(text) ? 'SPA' : /ngôn ngữ/i.test(text) && !/sư phạm/i.test(text) ? 'NNA' : '';
-  const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ|^số lượng$/i.test(norm(c))));
+  const text = (hint ? hint + ' ' : '') + table.slice(0, di).map((r) => (r || []).map(norm).join(' ')).join(' ');   // hint: tên file + tên trang tính
+  const nganh = /ngoài sư phạm/i.test(text) ? '' : (/sư phạm/i.test(text) || /\b(SPA|STA)\b/.test(text)) && !(/ngôn ngữ/i.test(text) || /\bNNA\b/.test(text)) ? 'SPA'
+    : (/ngôn ngữ/i.test(text) || /\bNNA\b/.test(text)) && !(/sư phạm/i.test(text) || /\b(SPA|STA)\b/.test(text)) ? 'NNA' : '';
+  const ks = [...new Set((text.match(/\bkh[oó]a\s*(\d{2})\b/gi) || []).map((x) => x.slice(-2)))], khoa = ks.length === 1 ? ks[0] : '';   // "KHÓA 16"
+  const cs = [...new Set((text.match(/\b(?:cơ sở|CS)\s*([1-3])\b/gi) || []).map((x) => x.slice(-1)))], coSo = cs.length === 1 ? Number(cs[0]) : 0;   // "CƠ SỞ 1", "CS1"
+  const need = table.slice(di + 1).find((r) => (r || []).some((c) => /khoa ngoại ngữ|^số lượng$|^số lượng (yêu cầu|cần)/i.test(norm(c))));
   const need2 = need ? table[table.indexOf(need) + 1] || [] : [];             // ô số lượng gộp 2 dòng: dòng trên ghi chữ ("coi nói 3, 8 phòng"), dòng dưới ghi số
   const THU = { 'hai': 1, 'ba': 2, 'tư': 3, 'năm': 4, 'sáu': 5, 'bảy': 6 };
   const ptRow = table.slice(di + 1, di + 5).find((r) => (r || []).some((c) => /^số pt$|phòng thi/i.test(norm(c))));   // số phòng thi, lưu vào ghi chú của ca
@@ -1888,7 +1895,7 @@ function wideTableToRows(table, cfg, norm) {
   table[di].forEach((c, j) => {
     const m = norm(c).match(dm);
     if (m) { cur = m; thu = (norm(c).toLowerCase().replace(/\s+/g, ' ').match(/thứ (hai|ba|tư|năm|sáu|bảy)/) || [])[1] || null; }   // ô ngày gộp: các cột sau dùng ngày của ô đầu
-    const ca = caOf(caRow[j]);
+    const ca = inHead ? headCa(c) : caOf(caRow[j]);
     let n = need ? norm(need[j]) : '', txt = '';
     if (n && !/^\d+$/.test(n)) { txt = n.replace(/\s+/g, ' '); n = norm(need2[j]); }
     if (!cur || !ca || n === '0') return;
@@ -1896,10 +1903,10 @@ function wideTableToRows(table, cfg, norm) {
     const wrong = thu && new Date(yr, mo - 1, Number(cur[1])).getDay() !== THU[thu];   // file gõ nhầm ngày (vd. "Thứ Hai 7/11" thay vì 7/12): để trống cho người nhập sửa
     cols.push(j);
     const colTxt = table.slice(Math.max(0, di - 3), table.indexOf(need) >= 0 ? table.indexOf(need) + 2 : di + 4).map((r) => norm((r || [])[j])).join(' ');   // chữ của cột này (khoá, ngành, môn…)
-    raw.push({ txt: text.slice(-400) + ' | ' + colTxt, date: wrong ? '' : `${cur[1]}/${cur[2]}/${yr}`, ca, khoa: '', nganh, mon: txt && !/coi|phòng/i.test(txt) ? txt : '', need: Number(n) || null,
+    raw.push({ txt: text.slice(-400) + ' | ' + colTxt, date: wrong ? '' : `${cur[1]}/${cur[2]}/${yr}`, ca, khoa, nganh, coSo, mon: txt && !/coi|phòng/i.test(txt) ? txt : inHead ? headMon(c) : '', need: Number(n) || null,
       note: wrong ? `File ghi "${(norm(table[di][j]) || cur[0]).replace(/\s+/g, " ")}" – sai thứ, kiểm tra lại ngày` : txt && /coi|phòng/i.test(txt) ? txt : ptRow && /^\d+$/.test(norm(ptRow[j])) ? norm(ptRow[j]) : '' });
   });
-  const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need, txt: raw[i].txt }));
+  const rows = normalizeScanRows(raw.slice(0, 300), cfg).map((n, i) => Object.assign(n, { ca: raw[i].ca, time: 'Ca ' + raw[i].ca, need: raw[i].need, txt: raw[i].txt }, raw[i].coSo ? { coSo: raw[i].coSo } : {}));
   const first = cols[0] || 3;
   // Phân công có sẵn trong file: các dòng tên GV, ô "x" ở cột ngày-ca nào thì GV đó coi thi ca đó
   const start = table.indexOf(need) >= 0 ? table.indexOf(need) + 1 : di + 2;
@@ -1919,15 +1926,16 @@ function importTable(req) {
   const cfg = getCfg(), email = verifyIdToken(req.idToken, cfg);
   if (!email) return { ok: false, error: 'auth' };
   if (!readTeachers().some((t) => t.email === email && (t.admin || t.mod || t.leadTo > 0))) return { ok: false, error: 'forbidden' };
-  let table = req.table;
+  let table = req.table, hint = String(req.name || '');
   if (req.url) {
     try {
       const url = String(req.url), ss = SpreadsheetApp.openByUrl(url), gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
-      table = ((gid && ss.getSheets().find((s) => String(s.getSheetId()) === gid)) || ss.getSheets()[0]).getDataRange().getDisplayValues();
+      const sh = (gid && ss.getSheets().find((s) => String(s.getSheetId()) === gid)) || ss.getSheets()[0];
+      table = sh.getDataRange().getDisplayValues(); hint = ss.getName() + ' ' + sh.getName();
     } catch (e) { return { ok: false, error: 'sheet_access', owner: Session.getEffectiveUser().getEmail() }; }
   }
   if (!Array.isArray(table) || table.length > 2000) return { ok: false, error: 'bad_table' };
-  const rows = tableToRows(table, cfg);
+  const rows = tableToRows(table, cfg, hint);
   return rows ? { ok: true, rows, assign: rows.assign || [] } : { ok: false, error: 'no_header' };
 }
 

@@ -478,6 +478,7 @@ async function compress(file) {
 
 async function runScan(file) {
   $("scanErr").textContent = ""; $("scanMsg").textContent = "Đang xử lý ảnh…"; $("scanPreview").innerHTML = ""; scanRows = [];
+  fileAssign = []; $("assignBox").innerHTML = "";   // ảnh không có dấu "x": bỏ phân công của file đọc trước đó (số dòng khác nhau → ghi nhầm ca)
   const dot = (S.dotsAll || S.dots).find((d) => d.id === $("addDot").value);
   try {
     if (!scriptUrl) throw new Error("no_url");
@@ -521,7 +522,7 @@ async function runImport(src) {
       const XLSX = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs");
       // CSV: tự giải mã UTF-8 và giữ nguyên chữ (raw), nếu không tiếng Việt vỡ và 05/12 bị hiểu thành ngày 12 tháng 5
       const wb = /\.csv$/i.test(src.name) ? XLSX.read(await src.text(), { type: "string", raw: true }) : XLSX.read(await src.arrayBuffer(), { dateNF: "dd/mm/yyyy" });   // ô ngày kiểu mặc định của Excel (m/d/yy) -> dd/mm/yyyy
-      payload = { table: XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" }).slice(0, 2000) };
+      payload = { table: XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" }).slice(0, 2000), name: `${src.name} ${wb.SheetNames[0]}` };   // tên file / trang tính thường ghi ngành, khoá, cơ sở
     }
     const j = await post("importTable", payload);
     if (!j.ok) throw Object.assign(new Error(j.error || "fail"), { owner: j.owner });
