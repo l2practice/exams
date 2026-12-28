@@ -119,7 +119,7 @@ export function mineHtml(tab) {
   if (past) list.reverse();                                                        // đã coi thi: mới nhất lên đầu
   const nUp = regs.filter((r) => r.date >= today).length, nDone = regs.length - nUp + prior;
   const kpi = (cls, ic, v, l) => `<div class="kpi"><span class="kicon ${cls}">${icon(ic)}</span><div><div class="kv">${v}</div><div class="kl">${l}</div></div></div>`;
-  const kpis = `<div class="kpis3">${kpi("green", "checkCircle", nDone, "Ca đã coi thi")}${kpi("blue", "calendarCheck", nUp, "Ca sắp tới")}${kpi("orange", "hourglass", Math.max(0, min - regs.length - prior), "Ca còn thiếu")}</div>`;
+  const kpis = `<div class="kpis3">${kpi("green", "checkCircle", nDone, "Ca đã coi thi")}${kpi("blue", "calendarCheck", nUp, "Ca sắp tới")}${S.me.to ? kpi("orange", "hourglass", Math.max(0, min - regs.length - prior), "Ca còn thiếu") : ""}</div>`;   // văn phòng khoa: không có định mức
   const tabSeg = `<div class="seg"><button class="${past ? "" : "on"}" data-go="me:mine">Sắp tới (${nUp})</button><button class="${past ? "on" : ""}" data-go="me:history">Đã coi thi (${nDone})</button></div>`;
   const bar = `<div class="card-bar">${tabSeg}<span class="grow"></span>${!past && list.length > 1 ? `<button data-calall>${icon("calendarPlus")} Thêm tất cả vào lịch</button>` : ""}</div>`;
   const notes = (past && prior ? `<div class="card-note"><b>${prior} ca</b> đã coi thi trước khi dùng app.</div>` : "")
@@ -127,7 +127,7 @@ export function mineHtml(tab) {
   const rows = list.map((r) => {
     const s = findSlot(r.slotId);
     const warn = past ? "" : w.clash(r) ? ` <span class="pill bad">Trùng giờ</span>` : w.multi(r) ? ` <span class="pill warn">${w.perDay[r.date]} ca/ngày</span>` : "";
-    const act = past ? `<span class="pill ok">Đã coi thi</span>` : `${s ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người coi thi" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
+    const act = past ? `<span class="pill ok">Đã coi thi</span>` : `${s && S.me.to ? `<button data-exchange="${esc(s.id)}">${s.vanDap ? "Đổi người coi thi" : "Đổi / Huỷ"}</button>` : ""} <button data-cal="${esc(r.id)}">${icon("calendarPlus")} Thêm vào lịch</button>`;
     return `<tr class="${w.clash(r) && !past ? "is-clash" : ""}"><td class="rl-date"><b>${dmOf(r.date)}</b><div class="small">${esc(dowOf(r.date))}</div></td>
       <td class="rl-ca"><b>Ca ${r.ca}</b> <span class="small">${caInfo(r.ca).start}</span>${s?.vanDap ? ` <span class="vd-tag">Vấn đáp</span>` : ""}${warn}</td>
       <td class="rl-mon"><b>${esc(s ? khoaTxt(s) : "")} · ${esc(s ? nganhTxt(s) : "")}</b><div class="small">${esc(s ? coSoTxt(s) : "")}</div></td>

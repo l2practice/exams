@@ -57,6 +57,8 @@ export const dualRole = () => !!((S.me?.admin || S.me?.mod) && S.me?.leadTo);   
 export const manageTos = () => (dualRole() && S.scope !== "all" ? [S.me.leadTo] : isFaculty() ? [1, 2, 3] : S.me?.leadTo ? [S.me.leadTo] : []);
 export const allScope = () => manageTos().length === 3;            // trang quản lý đang xem cả 3 tổ
 export const isManager = () => manageTos().length > 0;
+/** Thư ký / văn phòng khoa (không thuộc tổ) vẫn coi thi: chỉ quản trị, thư ký khoa thấy và ghi tên họ vào ca (teachersAll chỉ đủ khi là quản trị khoa). */
+export const staffList = () => (isFaculty() ? (S.teachersAll || []).filter((t) => !Number(t.to) && (t.admin || t.mod)) : []);
 
 // ---- Đợt thi ----
 export const statusOf = (d) => d?.status || (d?.open ? "MO" : "DONG");

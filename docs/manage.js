@@ -11,7 +11,7 @@ import { detectKN, slotKeys, knOf, knText, knPicker, readPicker, brush, setBrush
 import {
   auth, db, S, $, esc, toast, ask, NGANH, TO_LABEL, TO_SHORT, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, parseDates, manageTos,
   statusOf, canEditCa, notOpenYet, isFaculty, allScope, COSO, coSoTxt, STATUS_LABEL, needOf, slotId, slotWho, khoaTxt, nganhTxt, isOther, otherCode, visibleSlots, findSlot, khoaList, khoaNam,
-  byTen,
+  byTen, staffList,
 } from "./core.js";
 import { tkbInHk } from "./tkb.js";
 
@@ -48,12 +48,12 @@ function detailHtml(p, cols) {
 /** Ô "Đã đăng ký": số người; bấm để xem tên. Tổ trưởng / thư ký / quản trị: xoá tên người không đi coi thi,
  *  ghi thêm người coi thay (cả khi ca đã qua, đợt đã đóng). Tổ trưởng chỉ sửa GV tổ mình (máy chủ cũng kiểm tra). */
 const regOpen = new Set(), regBusy = new Set(), regSel = new Map();   // ô tên đang mở / đang gửi / GV đã chọn (giữ khi bảng vẽ lại)
-const canFix = (r) => isFaculty() || Number(r.homeTo || r.to) === Number(S.me.leadTo) || r.addedBy === S.me.email;
+const canFix = (r) => isFaculty() || Number(r.homeTo ?? r.to) === Number(S.me.leadTo) || r.addedBy === S.me.email;
 function regCell(dotId, id) {
   const rs = (S.regsBy[dotId] || []).filter((r) => r.slotId === id);
-  const nm = (e) => S.roster.find((x) => x.email === e)?.name || e;
+  const nm = (e) => S.roster.find((x) => x.email === e)?.name;
   const has = new Set(rs.map((r) => r.email));
-  const pool = S.roster.filter((g) => !has.has(g.email) && (isFaculty() || Number(g.to) === Number(S.me.leadTo))).sort((a, b) => byTen(a.name, b.name));
+  const pool = S.roster.concat(staffList()).filter((g) => !has.has(g.email) && (isFaculty() || Number(g.to) === Number(S.me.leadTo))).sort((a, b) => byTen(a.name, b.name));
   const li = (r) => { const k = id + "|" + r.email;
     return `<li><span>${esc(nm(r.email) || r.name)}</span>${regBusy.has(k) ? `<span class="small muted">…</span>` : canFix(r) ? `<button class="linkbtn bad-t" data-regrm="${esc(id)}" data-email="${esc(r.email)}" data-name="${esc(nm(r.email) || r.name)}" aria-label="Xoá ${esc(nm(r.email) || r.name)} khỏi ca này">Xoá</button>` : ""}</li>`; };
   const add = pool.length ? `<div class="reg-add"><select class="field" data-regaddsel="${esc(id)}" aria-label="Chọn giảng viên để ghi thêm"><option value="">+ Ghi thêm người coi thi…</option>${pool.map((g) => `<option value="${esc(g.email)}" ${regSel.get(id) === g.email ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select><button class="mini" data-regadd="${esc(id)}">Ghi</button></div>` : "";
@@ -142,7 +142,20 @@ export function statsHtml() {
       <button class="primary nowrap" id="btnCsv">${icon("list")} Tải CSV</button></div>
     <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th class="m-hide">#</th>${th("name", "Giảng viên")}${allScope() ? th("to", "Tổ", "m-hide") : ""}${th("total", "Tổng ca")}${th("done", "Đã coi thi", "m-hide")}${th("upcoming", "Sắp tới", "m-hide")}${th("short", "Còn thiếu")}<th>Tình trạng</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="${cols + 1}" class="muted">Không có giảng viên nào.</td></tr>`}</tbody></table></div>
-    ${missingHtml()}`;
+    ${staffStatsHtml()}${missingHtml()}`;
+}
+
+/** Văn phòng khoa (thư ký không thuộc tổ): không có định mức, không tính vào số liệu của tổ. Chỉ quản trị / thư ký khoa thấy. */
+function staffStatsHtml() {
+  if (!allScope() || !staffList().length) return "";
+  const ppl = peopleStats([0]).filter((p) => staffList().some((t) => t.email === p.email)).sort((a, b) => byTen(a.name, b.name));
+  const rows = ppl.map((p) => `
+    <tr class="gv-row ${S.openGv === p.email ? "open" : ""}" data-gv="${esc(p.email)}">
+      <td><button class="link">${S.openGv === p.email ? "▾" : "▸"} ${esc(p.name)}</button></td>
+      <td><b>${p.total}</b></td><td>${p.done}</td><td>${p.upcoming}</td></tr>
+    ${S.openGv === p.email ? detailHtml(p, 4) : ""}`).join("");
+  return `<div class="card staff-stats"><h2>Văn phòng khoa</h2><p class="small muted">Thư ký khoa coi thi khi cần; không có định mức và không tính vào số liệu của tổ. Chỉ quản trị khoa thấy phần này.</p>
+    <div class="tbl-wrap"><table class="list stats-tbl"><thead><tr><th>Họ tên</th><th>Tổng ca</th><th>Đã coi thi</th><th>Sắp tới</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 
 // =====================================================================  Hoạt động: ai đăng ký / huỷ / đổi ca (Apps Script ghi, mới nhất trước)
@@ -189,7 +202,7 @@ export function newsHtml() {
     const what = f.byMgr ? `<b>${esc(f.actor)}</b> <span class="pill ${cls}">${f.type === "register" ? "ghi tên" : v}</span> ${list.length === 1 ? `<b>${esc(f.who)}</b>` : `${gv} GV · ${list.length} lượt`}`
       : `<b>${esc(f.actor)}</b> <span class="pill ${cls}">${v}</span>${f.type === "exchange" ? ` <b>${esc(f.toName)}</b>` : ""}${list.length > 1 ? ` ${list.length} ca` : ""}`;
     html += `<details class="news"><summary><span class="small">${hm(f.at)}</span><div>${what} <span class="small">· ${days.slice(0, 4).join(", ")}${days.length > 4 ? "…" : ""}</span></div></summary>
-      <div class="news-d">${list.map((n) => `<div class="small">${f.byMgr || list.length > 1 ? `<b>${esc(n.who)}</b> · ` : ""}${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · GV tổ ${esc(TO_SHORT[n.homeTo] || "")}</div>`).join("")}</div></details>`;
+      <div class="news-d">${list.map((n) => `<div class="small">${f.byMgr || list.length > 1 ? `<b>${esc(n.who)}</b> · ` : ""}${esc(dowOf(n.date))} ${dmOf(n.date)} · Ca ${n.ca} (${caInfo(n.ca).start}) · ${esc(n.what || "")} · ${n.homeTo ? `GV tổ ${esc(TO_SHORT[n.homeTo] || "")}` : "Văn phòng khoa"}</div>`).join("")}</div></details>`;
   }
   return visitsHtml() + html;
 }
@@ -197,7 +210,8 @@ export function newsHtml() {
 function downloadCsv() {
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [["Họ tên", "Email", "Tổ", "Số ca trước đó", "Số ca đăng ký", "Tổng", "Đã coi thi", "Sắp tới", "Còn thiếu"].map(q).join(",")]
-    .concat(peopleStats().map((p) => [p.name, p.email, TO_LABEL[p.to] || p.to, p.prior, p.list.length, p.total, p.done, p.upcoming, p.short].map(q).join(",")));
+    .concat(peopleStats().map((p) => [p.name, p.email, TO_LABEL[p.to] || p.to, p.prior, p.list.length, p.total, p.done, p.upcoming, p.short].map(q).join(",")))
+    .concat(allScope() ? peopleStats([0]).filter((p) => staffList().some((t) => t.email === p.email)).map((p) => [p.name, p.email, "Văn phòng khoa", p.prior, p.list.length, p.total, p.done, p.upcoming, ""].map(q).join(",")) : []);
   const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = `thong-ke-gac-thi-${S.cfg.namHoc || ""}.csv`;
@@ -635,7 +649,7 @@ let fileAssign = [];
 const nameKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 function showAssign(dotId, rows) {
   if (!fileAssign.length) return;
-  const byName = new Map(S.roster.map((r) => [nameKey(r.name), r]));
+  const byName = new Map(S.roster.concat(staffList()).map((r) => [nameKey(r.name), r]));
   const items = [], unknown = new Set();
   for (const a of fileAssign) {
     const who = byName.get(nameKey(a.name)), r = rows.find((x) => (a.row != null ? x.src === a.row : x.date === a.date && Number(x.ca) === Number(a.ca)));

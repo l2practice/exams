@@ -582,6 +582,7 @@ function endAcademicYear(req) {
     const min = cfg.toiThieu || 20;
     const summary = teachers.map((t) => {
       const own = byEmail.get(t.email) || [], total = Number(t.prior || 0) + own.length;
+      if (!t.to) return [t.name, t.email, 'Văn phòng khoa', Number(t.prior || 0), own.length, total, '', ''];   // không có định mức
       return [t.name, t.email, TO_LABEL[t.to] || t.to, Number(t.prior || 0), own.length, total, min,
         total < min ? `Thiếu ${min - total}` : total === min ? 'Đủ' : `Dư ${total - min}`];
     }).sort((a, b) => String(a[0]).localeCompare(String(b[0]), 'vi'));
@@ -906,8 +907,9 @@ function assignShifts(req) {
       const slot = slots.get(String(it.slotId || '')), who = byEmail.get(String(it.email || '').trim().toLowerCase());
       const skip = (why) => skipped.push({ slotId: it.slotId, email: it.email, why });
       if (!slot) return skip('slot');
-      if (!who || ![1, 2, 3].includes(who.to)) return skip('teacher');
       const faculty = me.admin || me.mod;                                         // ca tính cho từng GV, không có chỉ tiêu tổ: ghi vào bất kỳ chỗ trống nào
+      const staff = who && !who.to && (who.admin || who.mod);                     // thư ký / văn phòng khoa (không thuộc tổ): chỉ quản trị, thư ký khoa ghi được; ngồi chỗ trống của tổ bất kỳ
+      if (!who || !([1, 2, 3].includes(who.to) || (staff && faculty))) return skip('teacher');
       const cur = regs.find((r) => r.slotId === slot._id && r.email === who.email);
       if (mode === 'remove') {
         if (!cur) return skip('registration');
@@ -1298,7 +1300,7 @@ function buildReminder(cfg, name, items, stat, sender) {
     </td></tr>`).join('');
 
   const short = Math.max(0, stat.min - stat.total);
-  const progress = short > 0
+  const progress = !stat.min ? `Đến nay thầy/cô có <b>${stat.total}</b> ca coi thi trong năm học ${esc(cfg.namHoc)}.` : short > 0
     ? `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}, còn thiếu <b>${short}</b> ca.`
     : `Đến nay thầy/cô đã đăng ký <b>${stat.total}/${stat.min}</b> ca trong năm học ${esc(cfg.namHoc)}: đã đủ định mức.`;
   const button = cfg.webUrl
@@ -1377,7 +1379,7 @@ function sendReminders_() {
     const lead = t && leadBy[t.to];
     const sender = { name: cfg.tenNguoiGui || 'Khoa Ngoại ngữ - ĐH Đồng Nai' };   // tên người gửi luôn là khoa
     if (lead && lead.email !== email) sender.replyTo = lead.email;                  // GV trả lời thư thì tới tổ trưởng tổ mình
-    const mail = buildReminder(cfg, u.name, u.items, { total: (t ? t.prior : 0) + (yearCount[email] || 0), min: cfg.toiThieu }, sender);
+    const mail = buildReminder(cfg, u.name, u.items, { total: (t ? t.prior : 0) + (yearCount[email] || 0), min: t.to ? cfg.toiThieu : 0 }, sender);   // văn phòng khoa: không có định mức
     const opt = { to: email, subject: mail.subject, body: mail.text, htmlBody: mail.html, name: sender.name };
     if (sender.replyTo) opt.replyTo = sender.replyTo;
     sendMail(opt);

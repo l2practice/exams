@@ -289,7 +289,7 @@ function navHtml() {
   const ALL_LBL = { "mg:tkb": "Tạo TKB", "mg:team": "Lịch dạy cả khoa" };   // vùng cả khoa
   const mg = (keys, sc, khoa) => keys.map((k) => { const h1 = full(k, "nav-in", sc); return khoa && ALL_LBL[k] ? h1.replace(`<span>${esc(ROUTES[k].label)}</span>`, `<span>${esc(ALL_LBL[k])}</span>`) : h1; }).join("");
   const personal = full("me:overview", "nav-in") + full("me:ctdt", "nav-in") + (S.me.to ? sub("Giảng dạy") + full("me:pcgd", "nav-in") + full("me:tkb", "nav-in") : "") + full("me:changes", "nav-in")
-    + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") + full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không coi thi
+    + sub("Coi thi") + (S.me.to ? full("me:register", "nav-in") : "") + (S.me.to || isFaculty() ? full("me:mine", "nav-in") + full("me:history", "nav-in") : "") + full("me:rade", "nav-in");   // thư ký không thuộc tổ: không tự đăng ký, chỉ xem ca quản trị ghi cho mình
   // Mỗi vùng là một nhóm thu gọn; nhóm đang xem tự mở
   const areas = [];
   if (isFaculty()) areas.push(["khoa", "Quản trị khoa", "overview", full("ad:home", "nav-in") + mg(MG_LIST, dualRole() ? "all" : "", true)]);
@@ -319,7 +319,7 @@ function render() {
   if (!S.me || !S.cfg || $("app").hidden) return;
   const mgr = isManager();
   if (!ROUTES[S.route] || (S.route.startsWith("mg:") && !mgr) || (S.route === "ad:home" && !isFaculty())) S.route = defaultRoute();
-  if (!S.me.to && ["me:register", "me:mine", "me:history", "me:pcgd"].includes(S.route)) S.route = defaultRoute();
+  if (!S.me.to && ["me:register", "me:pcgd", ...(isFaculty() ? [] : ["me:mine", "me:history"])].includes(S.route)) S.route = defaultRoute();
   const r = ROUTES[S.route];
 
   $("awNav").innerHTML = navHtml();
