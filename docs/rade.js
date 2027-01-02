@@ -33,6 +33,8 @@ function parseLop(lop) {
   m = t.match(/^([a-z]*)\s*k\s*(\d{2})\s*[-_.]?\s*([a-z]{1,2}\d?)?$/i);
   return m ? { k: Number(m[2]), ng: m[1].toUpperCase(), l: (m[3] || "").toUpperCase() } : null;
 }
+/** Ô lớp có thể ghi nhiều lớp: "DH14NNAA DH14NNAB", "DH15STA-A, DH15STA-B". */
+export const splitLops = (s) => String(s || "").split(/\s*[,;\/]\s*|\s+(?=(?:dh|cd|tc)\s*\d{2})/i).map((x) => x.trim()).filter(Boolean);
 const khoaOf = (lop) => parseLop(lop)?.k || Number(String(lop).match(/(?:k|dh)\s*(\d{2})/i)?.[1] || 0);
 const khOpts = (h = hk) => (h === 3 ? ["HE"] : [...khoaList().map((n) => "K" + Number(n)), "MT"]);
 const khLabel = (k) => (k === "HE" ? "Cải thiện hè" : k === "MT" ? "Lớp mở thêm" : k);
@@ -107,26 +109,29 @@ const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
 function subjects() {
   const m = new Map();
   const savedIds = new Set((S.rade || []).map((r) => r.id));
-  // 1) Nguồn chính: Phân công giảng dạy (có cả GV khoa khác, lưu "ext:Họ tên"). Tổ phụ trách = tổ lập bảng phân công.
-  //    Môn đã lưu phân công ra đề ở tổ khác (trước khi lấy từ Phân công giảng dạy) thì giữ chỗ cũ, không tách đôi.
-  const savedBy = new Map((S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).map((r) => [`${r.khoa}|${slug(r.hocPhan)}`, r.id]));
-  const byHp = new Map();                                 // khoá|học phần → id (để TKB cùng môn gộp vào)
+  // 1) Nguồn chính: Phân công giảng dạy (có cả GV khoa khác, lưu "ext:Họ tên").
+  //    Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, ngành khác → NNCB); bảng của tổ Cơ bản giữ tổ mình.
+  //    Một học phần dạy cả lớp STA và NNA tách thành 2 dòng, mỗi tổ một dòng. Môn đã lưu ở tổ lập phân công thì giữ chỗ cũ.
+  const pcTo = new Set();                                  // tổ đã có Phân công giảng dạy cho học kỳ này: TKB của GV tổ đó không thêm môn nữa
   if (hk !== 3) pcgdRows().filter((r) => r.hp && r.lop && (Number(r.hk) === hk || !Number(r.hk))).forEach((r) => {
-    const kh = khoaKey(r.lop, hk), hp = String(r.hp).trim(), k = `${kh}|${slug(hp)}`;
-    const id = byHp.get(k) || savedBy.get(k) || `${S.cfg.namHoc}_hk${hk}_t${Number(r.to)}_${kh.toLowerCase()}_${slug(hp)}`;
-    byHp.set(k, id);
-    if (!m.has(id)) m.set(id, { id, to: Number(r.to), khoa: kh, hocPhan: hp, lops: new Set(), day: new Set(), em: new Set() });
-    m.get(id).lops.add(String(r.lop).trim());
-    if (r.gv) { m.get(id).em.add(r.gv); m.get(id).day.add(nameOf(r.gv)); }
+    const toG = Number(r.to), hp = String(r.hp).trim();
+    pcTo.add(toG);
+    splitLops(r.lop).forEach((lop) => {
+      const kh = khoaKey(lop, hk), ng = parseLop(lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
+      const idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(hp)}`;
+      const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
+      if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: hp, lops: new Set(), day: new Set(), em: new Set() });
+      m.get(id).lops.add(lop);
+      if (r.gv) { m.get(id).em.add(r.gv); m.get(id).day.add(nameOf(r.gv)); }
+    });
   });
   // 2) TKB: bổ sung môn chưa có trong Phân công giảng dạy (trang TKB sẽ báo "thiếu phân công")
-  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
+  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && !pcTo.has(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
     // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, lớp ngành khác = tiếng Anh không chuyên → NNCB), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
     // Môn đã lưu phân công theo tổ GV (trước khi đổi cách xếp) thì giữ nguyên chỗ cũ, không tách đôi.
     const kh = khoaKey(t.lop, hk), idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
     const toG = Number(t.to), ng = parseLop(t.lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
-    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = byHp.get(`${kh}|${slug(t.hocPhan)}`) || idOf(to);
-    if (byHp.has(`${kh}|${slug(t.hocPhan)}`)) return;     // đã có từ Phân công giảng dạy: GV, lớp lấy theo phân công
+    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
     if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
     m.get(id).lops.add(t.lop.trim());
     if (t.email) m.get(id).em.add(t.email);
@@ -172,6 +177,7 @@ const colSorted = (rs) => {
 };
 /** Môn do GV khoa khác dạy (GV "ngoài khoa" trong Phân công giảng dạy): chỉ để xem lớp học đủ bao nhiêu môn, không phân công ra đề / chấm. */
 function ngoaiOf(list) {
+  if (hk !== 3) return [];                                   // đã có đủ trong subjects() (lấy từ Phân công giảng dạy, cả GV khoa khác)
   const have = new Set(list.map((r) => `${r.to}|${r.khoa}|${norm(r.hocPhan)}`)), m = new Map();
   pcgdRows().filter((r) => isExt(r.gv) && Number(r.hk) === hk && r.hp && r.lop).forEach((r) => {
     const ng = parseLop(r.lop)?.ng || "", to = { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || (ng ? 3 : Number(r.to) || 3);

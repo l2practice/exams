@@ -3,6 +3,7 @@
 import { S, esc, manageTos } from "./core.js";
 import { pcgdRows, normLop } from "./pcgd.js";
 import { tkbHk } from "./tkb.js";
+import { splitLops } from "./rade.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const lopC = (l) => normLop(l).replace(/[^a-z0-9]/gi, "").toUpperCase();
@@ -12,8 +13,9 @@ const nameOf = (e) => (String(e).startsWith("ext:") ? String(e).slice(4) : S.ros
 
 /** tos: các tổ cần đối chiếu (mặc định tổ mình quản lý). */
 export function pcTkbGaps(tos = manageTos()) {
-  const pc = pcgdRows().filter((r) => tos.includes(Number(r.to)) && r.hp && r.lop && r.gv);
-  const tk = (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)) && t.hocPhan && t.lop && [1, 2].includes(tkbHk(t)));
+  // Ô lớp ghi nhiều lớp ("DH14NNAA DH14NNAB"): tách từng lớp để so
+  const pc = pcgdRows().filter((r) => tos.includes(Number(r.to)) && r.hp && r.lop && r.gv).flatMap((r) => splitLops(r.lop).map((lop) => ({ ...r, lop })));
+  const tk = (S.tkbAll || []).filter((t) => tos.includes(Number(t.to)) && t.hocPhan && t.lop && [1, 2].includes(tkbHk(t))).flatMap((t) => splitLops(t.lop).map((lop) => ({ ...t, lop })));
   const hkOk = (h, th) => !Number(h) || Number(h) === th;
   const hasTkb = {}; tk.forEach((t) => (hasTkb[`${t.to}|${tkbHk(t)}`] = true));
   const noTkb = [], noPc = [], hkEmpty = new Set(), seen = new Set();
