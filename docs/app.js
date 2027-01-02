@@ -489,7 +489,7 @@ onAuthStateChanged(auth, async (u) => {
   // Ghi nhận đổi giờ giảng: của tôi; thư ký / quản trị thấy cả khoa trong năm học
   S.unsub.push(onSnapshot(query(collection(db, "changes"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.changesMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbMine = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
-  if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
+  if (isManager()) S.unsub.push(onSnapshot(query(collection(db, "tkb"), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => { S.tkbRaw = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   if (isManager()) S.unsub.push(onSnapshot(isFaculty() ? query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || ""))
     : query(collection(db, "changes"), where("namHoc", "==", S.cfg.namHoc || ""), where("to", "==", S.me.leadTo)), (qs) => { S.changesAll = qs.docs.map((d) => ({ id: d.id, ...d.data() })); S.render(); }));
   S.unsub.push(onSnapshot(query(collection(db, "regs"), where("email", "==", email), where("namHoc", "==", S.cfg.namHoc || "")), (qs) => {

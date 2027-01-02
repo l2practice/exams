@@ -58,6 +58,18 @@ export const manageTos = () => (dualRole() && S.scope !== "all" ? [S.me.leadTo] 
 export const allScope = () => manageTos().length === 3;            // trang quản lý đang xem cả 3 tổ
 export const isManager = () => manageTos().length > 0;
 /** Thư ký / văn phòng khoa (không thuộc tổ) vẫn coi thi: chỉ quản trị, thư ký khoa thấy và ghi tên họ vào ca (teachersAll chỉ đủ khi là quản trị khoa). */
+// TKB của GV đã xoá khỏi danh sách (nghỉ việc): ẩn khỏi mọi trang, tra cứu. Dữ liệu vẫn giữ nguyên trên Firestore.
+let tkbMemo = {};
+Object.defineProperty(S, "tkbAll", { configurable: true, get() {
+  const raw = S.tkbRaw, ros = S.roster, all = S.teachersAll;
+  if (!raw) return undefined;
+  if (!ros?.length) return raw;                          // danh sách GV chưa tải xong: chưa lọc
+  if (tkbMemo.raw !== raw || tkbMemo.ros !== ros || tkbMemo.all !== all) {
+    const ok = new Set([...ros, ...(all || [])].map((t) => String(t.email || t.id || "").toLowerCase()));
+    tkbMemo = { raw, ros, all, out: raw.filter((t) => ok.has(String(t.email || "").toLowerCase())) };
+  }
+  return tkbMemo.out;
+} });
 export const staffList = () => (isFaculty() ? (S.teachersAll || []).filter((t) => !Number(t.to) && (t.admin || t.mod)) : []);
 
 // ---- Đợt thi ----

@@ -112,6 +112,21 @@ async function setDates(ids, d) {
     toast(ids.length > 1 ? `Đã đặt ngày cho ${ids.length} buổi dạy.` : "Đã lưu ngày.");
   } catch (er) { toast("Chưa lưu được (" + (er.code || er.message) + "). Kiểm tra đã Publish luật Firestore mới chưa."); }
 }
+/** GV khác đã dạy cùng học phần + cùng lớp trong cùng học kỳ (buổi còn hiệu lực): tên các GV đó. */
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function clashOf(r, extra = []) {
+  const all = S.tkbAll || [], start = r.tuNgay || todayIso(), hk = tkbHk({ tuNgay: start });
+  const names = new Set();
+  all.concat(extra).forEach((x) => {
+    if (x === r || x.email === r.email || norm(x.hocPhan) !== norm(r.hocPhan) || norm(x.lop) !== norm(r.lop)) return;
+    if (tkbHk(x) !== hk) return;
+    const end = x.id ? tkbEnd(x, all) : x.denNgay;
+    if (end && end < start) return;                       // buổi cũ đã kết thúc trước ngày bắt đầu
+    if (r.denNgay && x.tuNgay && x.tuNgay > r.denNgay) return;
+    names.add(x.name || x.email);
+  });
+  return [...names];
+}
 const gvRow = (email) => S.roster.find((r) => r.email === email) || {};
 
 async function addOne() {
@@ -120,6 +135,10 @@ async function addOne() {
   if (!r.tiet || !r.hocPhan || !r.lop) { $("tErr").textContent = "Nhập tiết, học phần và lớp."; return; }
   if (r.tuNgay && r.denNgay && r.denNgay < r.tuNgay) { $("tErr").textContent = "\"Đến ngày\" phải sau \"Từ ngày\"."; return; }
   if (!r.tuNgay && !(await ask({ title: "Chưa nhập \"Từ ngày\"", text: "Buổi dạy sẽ áp dụng ngay từ tuần này (cả học kỳ). Nếu là TKB học kỳ sau, bấm \"Nhập ngày\" rồi chọn ngày bắt đầu.", ok: "Vẫn thêm", cancel: "Nhập ngày" }))) { $("tTu").focus(); return; }
+  const who = clashOf(r);
+  if (who.length && !(await ask({ title: "Học phần này đã có GV khác dạy", danger: true,
+    text: `"${r.hocPhan}" lớp "${r.lop}" trong học kỳ này đã có trong thời khoá biểu của: ${who.join(", ")}. Nếu đổi GV dạy thay, hãy xoá (hoặc đặt "Đến ngày") buổi dạy của GV cũ trước. Chỉ bấm "Vẫn thêm" khi hai GV cùng dạy lớp này.`,
+    ok: "Vẫn thêm", cancel: "Xem lại" }))) return;
   try { await addRows([r]); toast("Đã thêm buổi dạy."); $("tTiet").value = ""; $("tPhong").value = ""; }
   catch (e) { $("tErr").textContent = "Không lưu được (" + (e.code || e.message) + ")."; }
 }
@@ -162,17 +181,19 @@ async function importFile(f) {
     const key = (r) => [r.email, r.thu, String(r.tiet).replace(/\s/g, ""), norm(r.lop), r.tuNgay || ""].join("|");
     const have = new Set((S.tkbAll || []).map(key));
     rows.forEach((r) => { r.dup = have.has(key(r)); r.lech = r.tuNgay && thuOf(r.tuNgay) !== r.thu; });
+    rows.forEach((r) => { r.trung = r.dup ? [] : clashOf(r, rows.filter((x) => !x.dup)); });   // cùng học phần + lớp đã có GV khác (trong TKB hoặc trong file)
     importRows = rows;
     const nNew = rows.filter((r) => !r.dup).length, nDup = rows.length - nNew, nLech = rows.filter((r) => r.lech).length;
     $("tkbImp").innerHTML = `<p><b>Đọc được ${rows.length} buổi dạy</b> của ${new Set(rows.map((r) => r.email)).size} giảng viên. Xem lại bảng dưới rồi bấm <b>Lưu</b>; chưa bấm thì chưa lưu gì.</p>
       ${bad.length ? `<div class="warnbox">Bỏ qua ${bad.length} dòng:<br>${bad.slice(0, 8).map(esc).join("<br>")}${bad.length > 8 ? "<br>…" : ""}</div>` : ""}
       ${nDup ? `<div class="warnbox">${nDup} buổi <b>đã có</b> trong thời khoá biểu (dòng mờ): sẽ không thêm lại.</div>` : ""}
+      ${rows.some((r) => r.trung?.length) ? `<div class="warnbox"><b>${rows.filter((r) => r.trung?.length).length} buổi trùng học phần + lớp với GV khác</b> (đánh dấu "Trùng"):<br>${[...new Set(rows.filter((r) => r.trung?.length).map((r) => `${r.hocPhan} · ${r.lop}: ${r.name} và ${r.trung.join(", ")}`))].slice(0, 8).map(esc).join("<br>")}<br>Nếu đổi GV dạy thay, xoá buổi của GV cũ trước rồi nhập lại. Hai GV cùng dạy một lớp thì cứ lưu.</div>` : ""}
       ${nLech ? `<div class="warnbox">${nLech} buổi có <b>Thứ không khớp ngày bắt đầu</b> (đánh dấu ⚠): buổi dạy tính từ thứ đó đầu tiên sau ngày bắt đầu. Kiểm tra lại file nếu ghi nhầm.</div>` : ""}
       ${rows.some((r) => !r.tuNgay && !r.dup) ? `<div class="warnbox"><b>${rows.filter((r) => !r.tuNgay && !r.dup).length} buổi chưa có ngày bắt đầu</b> (sẽ áp dụng ngay tuần này).
         <label class="tkb-impday">Ngày bắt đầu cho các buổi này <input class="field" type="date" id="tkbImpTu"></label></div>` : ""}
       ${rows.length ? `<div class="tbl-wrap tkb-prev"><table class="list"><thead><tr><th>#</th><th>Giảng viên</th><th>Thứ</th><th>Tiết</th><th>Học phần</th><th>Lớp</th><th>Phòng</th><th>Từ ngày</th><th>Đến ngày</th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr class="${r.dup ? "muted" : ""}"><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(THU[r.thu])}</td><td>${esc(r.tiet)}</td><td>${esc(r.hocPhan)}</td><td>${esc(r.lop)}</td><td>${esc(r.phong)}</td>
-          <td>${r.tuNgay ? dmy(r.tuNgay) : "—"}${r.lech ? ` <span class="pill warn" title="${esc(dmy(r.tuNgay))} là ${esc(THU[thuOf(r.tuNgay)])}">⚠ ${esc(THU[thuOf(r.tuNgay)])}</span>` : ""}${r.dup ? ` <span class="pill">Đã có</span>` : ""}</td><td>${r.denNgay ? dmy(r.denNgay) : "—"}</td></tr>`).join("")}</tbody></table></div>
+          <td>${r.tuNgay ? dmy(r.tuNgay) : "—"}${r.lech ? ` <span class="pill warn" title="${esc(dmy(r.tuNgay))} là ${esc(THU[thuOf(r.tuNgay)])}">⚠ ${esc(THU[thuOf(r.tuNgay)])}</span>` : ""}${r.dup ? ` <span class="pill">Đã có</span>` : ""}${r.trung?.length ? ` <span class="pill warn" title="${esc(r.trung.join(", "))}">Trùng</span>` : ""}</td><td>${r.denNgay ? dmy(r.denNgay) : "—"}</td></tr>`).join("")}</tbody></table></div>
         <div class="row">${nNew ? `<button class="primary" id="tkbImpGo">Lưu ${nNew} buổi dạy</button>` : `<span class="muted">Không có buổi mới để thêm.</span>`}<button id="tkbImpNo">Huỷ</button></div>` : ""}`;
   } catch { $("tkbImp").innerHTML = `<p class="err">Không đọc được file. Kiểm tra định dạng rồi thử lại.</p>`; }
 }
@@ -209,7 +230,7 @@ export function tkbClick(e) {
     return true;
   }
   if (e.target.closest("#tkbImpGo")) {
-    const tu = $("tkbImpTu")?.value || "", list = importRows.filter((r) => !r.dup).map(({ dup, lech, ...r }) => (tu && !r.tuNgay ? { ...r, tuNgay: tu } : r)), n = list.length;
+    const tu = $("tkbImpTu")?.value || "", list = importRows.filter((r) => !r.dup).map(({ dup, lech, trung, ...r }) => (tu && !r.tuNgay ? { ...r, tuNgay: tu } : r)), n = list.length;
     el = e.target.closest("#tkbImpGo"); el.disabled = true; el.textContent = "Đang lưu…";
     addRows(list).then(() => { importRows = []; $("tkbImp").innerHTML = ""; toast(`Đã thêm ${n} buổi dạy.`); }).catch((er) => { el.disabled = false; el.textContent = `Lưu ${n} buổi dạy`; toast("Không lưu được (" + (er.code || er.message) + ")."); });
     return true;
