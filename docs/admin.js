@@ -2,9 +2,9 @@
 // lời chào · thẻ module · so sánh 3 tổ · 7 ngày tới · việc cần làm (to-do riêng của quản trị, lưu ở collection "tasks").
 import { collection, doc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { addDoc, updateDoc } from "./fsw.js";   // ghi kèm dấu thời gian "u"
-import { db, S, $, esc, toast, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf, byTen } from "./core.js";
+import { db, S, $, esc, toast, ask, TO_LABEL, caInfo, dowOf, dmOf, fmtLong, todayIso, isoOf, statusOf, totalNeed, slotWho, visibleSlots, manageTos, needOf, byTen } from "./core.js";
 import { teachOf, fmtT } from "./pcgd.js";
-import { peopleStats } from "./manage.js";
+import { peopleStats, post } from "./manage.js";
 import { tkbOn } from "./tkb.js";
 import { icon } from "./icons.js";
 import { agendaHtml } from "./agenda.js";
@@ -17,6 +17,31 @@ const card = (go, tone, ic, title, sub, main, foot, pct, sc = "all") => `<button
   <span class="mod-h">${icon(ic)}${title}</span><span class="small">${sub}</span><b>${main}</b>
   ${pct === undefined ? "" : `<span class="bar"><i style="width:${Math.min(100, pct)}%"></i></span>`}<span class="small">${foot}</span></button>`;
 
+/** Ca coi thi sắp tới của GV đã xoá khỏi tab GiaoVien (nghỉ việc): chỗ vẫn bị giữ, cần gỡ để tổ khác đăng ký. */
+function goneRegs() {
+  if (!S.teachersLoaded || !S.roster?.length) return [];
+  const known = new Set([...S.roster, ...(S.teachersAll || [])].map((t) => String(t.email || "").toLowerCase())), today = todayIso();
+  return (S.dotsAll || S.dots).flatMap((d) => S.regsBy[d.id] || []).filter((r) => r.date >= today && !known.has(String(r.email || "").toLowerCase()));
+}
+function goneHtml() {
+  const rs = goneRegs(); if (!rs.length) return "";
+  const by = {}; rs.forEach((r) => (by[r.email] ||= { name: r.name || r.email, list: [] }).list.push(r));
+  return `<div class="warnbox gone-box"><b>GV đã xoá khỏi danh sách nhưng còn ${rs.length} ca coi thi sắp tới</b> — chỗ vẫn bị giữ, ca sẽ thiếu người. Gỡ để GV khác đăng ký thay:
+    <ul>${Object.entries(by).map(([e, p]) => `<li><b>${esc(p.name)}</b>: ${p.list.sort((a, b) => a.date.localeCompare(b.date) || a.ca - b.ca).map((r) => `${dmOf(r.date)} Ca ${r.ca}`).join(", ")}
+      <button class="danger" data-gone="${esc(e)}">Gỡ ${p.list.length} ca</button></li>`).join("")}</ul></div>`;
+}
+async function goneRemove(email) {
+  const list = goneRegs().filter((r) => r.email === email); if (!list.length) return;
+  const ok = await ask({ title: `Gỡ ${list.length} ca coi thi của ${list[0].name || email}?`, danger: true, ok: "Gỡ ca", cancel: "Giữ lại",
+    text: "GV này đã bị xoá khỏi danh sách giảng viên. Sau khi gỡ, các ca này trống chỗ để GV khác đăng ký. Không gửi email cho ai." });
+  if (!ok) return;
+  try {
+    const res = await post("assign", { mode: "remove", items: list.map((r) => ({ slotId: r.slotId, email: r.email })) });
+    if (!res?.ok) throw new Error(res?.error || "lỗi");
+    const bad = (res.skipped || []).length;
+    toast(bad ? `Đã gỡ ${res.done} ca; ${bad} ca chưa gỡ được. Kiểm tra đã triển khai Code.gs mới chưa.` : `Đã gỡ ${res.done} ca coi thi.`);
+  } catch (e) { toast("Chưa gỡ được (" + e.message + ")."); }
+}
 export function adminHtml() {
   const today = todayIso(), wk = addDays(today, 7), min = S.cfg.minCa || 20;
   day ||= today;
@@ -53,7 +78,7 @@ export function adminHtml() {
   const tRow = (t) => `<li><label class="check"><input type="checkbox" data-tdone="${esc(t.id)}" ${t.done ? "checked" : ""}><span class="${t.done ? "muted strike" : ""}">${esc(t.title)}</span></label>
     <button class="link" data-tdel="${esc(t.id)}" aria-label="Xoá việc">✕</button></li>`;
 
-  return `${agendaHtml(S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : "")}
+  return `${agendaHtml(S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : "")}${goneHtml()}
   <div class="mods">
     ${card("mg:slots", "pink", "calendarCheck", "Coi thi", "Ca thi & phân công", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt coi thi`)}
     ${card("mg:slots", "blue", "hourglass", "Đợt đăng ký", "Mở / đóng, hạn chót", `${openDots.length} đợt đang mở`, dl ? `Hạn gần nhất ${dl.toLocaleDateString("vi-VN")}` : "Không có hạn chót")}
@@ -77,6 +102,7 @@ export function adminHtml() {
 
 export function adminClick(e) {
   let el;
+  if ((el = e.target.closest("[data-gone]"))) { el.disabled = true; goneRemove(el.dataset.gone).finally(() => (el.disabled = false)); return true; }
   if ((el = e.target.closest("[data-tday]"))) { const n = Number(el.dataset.tday); day = n ? addDays(day || todayIso(), n) : todayIso(); S.render(); return true; }
   if ((el = e.target.closest("[data-tdel]"))) { deleteDoc(doc(db, "tasks", el.dataset.tdel)).catch((er) => toast("Không xoá được (" + er.code + ").")); return true; }
   return false;

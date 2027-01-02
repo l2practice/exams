@@ -909,6 +909,13 @@ function assignShifts(req) {
       if (!slot) return skip('slot');
       const faculty = me.admin || me.mod;                                         // ca tính cho từng GV, không có chỉ tiêu tổ: ghi vào bất kỳ chỗ trống nào
       const staff = who && !who.to && (who.admin || who.mod);                     // thư ký / văn phòng khoa (không thuộc tổ): chỉ quản trị, thư ký khoa ghi được; ngồi chỗ trống của tổ bất kỳ
+      if (mode === 'remove' && !who && faculty) {                                  // GV đã xoá khỏi tab GiaoVien (nghỉ việc): quản trị / thư ký khoa gỡ ca còn lại
+        const em = String(it.email || '').trim().toLowerCase(), old = regs.find((r) => r.slotId === slot._id && r.email === em);
+        if (!old) return skip('registration');
+        ops.push({ delete: true, path: 'regs/' + old._id }, { delete: true, path: 'claims/' + (old.claimId || `${slot._id}_t${old.to}_${old.k}`) },
+          newsOp('cancel', slot, { email: em, name: (old.name || em) + ` (đã nghỉ, do ${me.name} gỡ)`, to: old.homeTo || old.to }, old.to));
+        regs.splice(regs.indexOf(old), 1); done++; return;
+      }
       if (!who || !([1, 2, 3].includes(who.to) || (staff && faculty))) return skip('teacher');
       const cur = regs.find((r) => r.slotId === slot._id && r.email === who.email);
       if (mode === 'remove') {
