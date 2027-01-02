@@ -107,12 +107,26 @@ const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
 function subjects() {
   const m = new Map();
   const savedIds = new Set((S.rade || []).map((r) => r.id));
+  // 1) Nguồn chính: Phân công giảng dạy (có cả GV khoa khác, lưu "ext:Họ tên"). Tổ phụ trách = tổ lập bảng phân công.
+  //    Môn đã lưu phân công ra đề ở tổ khác (trước khi lấy từ Phân công giảng dạy) thì giữ chỗ cũ, không tách đôi.
+  const savedBy = new Map((S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).map((r) => [`${r.khoa}|${slug(r.hocPhan)}`, r.id]));
+  const byHp = new Map();                                 // khoá|học phần → id (để TKB cùng môn gộp vào)
+  if (hk !== 3) pcgdRows().filter((r) => r.hp && r.lop && (Number(r.hk) === hk || !Number(r.hk))).forEach((r) => {
+    const kh = khoaKey(r.lop, hk), hp = String(r.hp).trim(), k = `${kh}|${slug(hp)}`;
+    const id = byHp.get(k) || savedBy.get(k) || `${S.cfg.namHoc}_hk${hk}_t${Number(r.to)}_${kh.toLowerCase()}_${slug(hp)}`;
+    byHp.set(k, id);
+    if (!m.has(id)) m.set(id, { id, to: Number(r.to), khoa: kh, hocPhan: hp, lops: new Set(), day: new Set(), em: new Set() });
+    m.get(id).lops.add(String(r.lop).trim());
+    if (r.gv) { m.get(id).em.add(r.gv); m.get(id).day.add(nameOf(r.gv)); }
+  });
+  // 2) TKB: bổ sung môn chưa có trong Phân công giảng dạy (trang TKB sẽ báo "thiếu phân công")
   (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
     // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, lớp ngành khác = tiếng Anh không chuyên → NNCB), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
     // Môn đã lưu phân công theo tổ GV (trước khi đổi cách xếp) thì giữ nguyên chỗ cũ, không tách đôi.
     const kh = khoaKey(t.lop, hk), idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
     const toG = Number(t.to), ng = parseLop(t.lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
-    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
+    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = byHp.get(`${kh}|${slug(t.hocPhan)}`) || idOf(to);
+    if (byHp.has(`${kh}|${slug(t.hocPhan)}`)) return;     // đã có từ Phân công giảng dạy: GV, lớp lấy theo phân công
     if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
     m.get(id).lops.add(t.lop.trim());
     if (t.email) m.get(id).em.add(t.email);

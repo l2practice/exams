@@ -8,6 +8,7 @@ import { peopleStats, post } from "./manage.js";
 import { tkbOn } from "./tkb.js";
 import { icon } from "./icons.js";
 import { agendaHtml } from "./agenda.js";
+import { pcGapLine } from "./pccheck.js";
 
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return isoOf(d); };
 const changeDate = (c) => c.createdAt?.toDate ? c.createdAt.toDate() : new Date();
@@ -78,7 +79,7 @@ export function adminHtml() {
   const tRow = (t) => `<li><label class="check"><input type="checkbox" data-tdone="${esc(t.id)}" ${t.done ? "checked" : ""}><span class="${t.done ? "muted strike" : ""}">${esc(t.title)}</span></label>
     <button class="link" data-tdel="${esc(t.id)}" aria-label="Xoá việc">✕</button></li>`;
 
-  return `${agendaHtml(S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : "")}${goneHtml()}
+  return `${agendaHtml(S.cfg.namHoc ? ` · Năm học ${esc(S.cfg.namHoc)}` : "")}${goneHtml()}${pcGapLine([1, 2, 3])}
   <div class="mods">
     ${card("mg:slots", "pink", "calendarCheck", "Coi thi", "Ca thi & phân công", `${soon.length} ca thi (14 ngày tới)`, `Còn trống ${open} lượt coi thi`)}
     ${card("mg:slots", "blue", "hourglass", "Đợt đăng ký", "Mở / đóng, hạn chót", `${openDots.length} đợt đang mở`, dl ? `Hạn gần nhất ${dl.toLocaleDateString("vi-VN")}` : "Không có hạn chót")}
@@ -147,7 +148,7 @@ export function teamHomeHtml() {
   const rows = ppl.slice().sort((a, b) => byTen(a.name, b.name)).map((p) => { const pc = pcOf(p);
     return `<tr><td>${esc(p.name)}</td><td><b>${p.total}</b> / ${min}</td><td>${p.short ? `<span class="pill warn">thiếu ${p.short}</span>` : `<span class="pill ok">Đủ</span>`}</td>
       <td>${pc ? `<b>${fmtT(pc.tiet)}</b> / ${fmtT(pc.chuan)}` : `<span class="muted">Chưa có phân công</span>`}</td><td>${pc && pc.over > 0 ? `<span class="pill ok">+${fmtT(pc.over)}</span>` : pc && pc.thieu ? `<span class="pill warn">thiếu ${fmtT(pc.thieu)}</span>` : ""}</td></tr>`; }).join("");
-  return `${agendaHtml(` · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}`)}
+  return `${agendaHtml(` · Tổ ${esc(tos.map((t) => TO_LABEL[t]).join(", "))}`)}${pcGapLine(tos)}
   <div class="mods">
     ${card("mg:stats", "violet", "users", "Giảng viên", `Chỉ tiêu ${min} ca/năm`, `${ppl.length} giảng viên`, `${short} GV chưa đủ ca coi thi`, ppl.length ? ((ppl.length - short) / ppl.length) * 100 : 0, sc)}
     ${card("mg:team", "cream", "calendar", "Lịch dạy", "Định mức theo Phân công giảng dạy", `${teachToday.length} buổi dạy hôm nay`, `${thua} GV vượt định mức · ${tkb.length} buổi/tuần`, undefined, sc)}

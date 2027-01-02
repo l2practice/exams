@@ -3,6 +3,7 @@
 import { collection, doc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { writeBatch } from "./fsw.js";   // ghi kèm dấu thời gian "u"
 import { db, S, $, esc, toast, ask, TO_SHORT, isFaculty, manageTos, allScope, byTen } from "./core.js";
+import { pcGapHtml } from "./pccheck.js";
 
 export const THU = { 2: "Thứ 2", 3: "Thứ 3", 4: "Thứ 4", 5: "Thứ 5", 6: "Thứ 6", 7: "Thứ 7", 8: "Chủ nhật" };
 export const thuOf = (iso) => { const d = new Date(iso + "T00:00:00").getDay(); return d === 0 ? 8 : d + 1; };
@@ -42,7 +43,7 @@ export function tkbHtml() {
   if (!gvs.some((g) => g.email === pickGv)) pickGv = gvs[0]?.email || "";
   const rows = (S.tkbAll || []).filter((t) => t.email === pickGv && tkbInHk(t)).sort((a, b) => a.thu - b.thu || parseInt(a.tiet) - parseInt(b.tiet));
   const last = rows.at(-1) || {};
-  return `<div class="card"><h2>Thời khoá biểu của giảng viên</h2>
+  return `${pcGapHtml()}<div class="card"><h2>Thời khoá biểu của giảng viên</h2>
       <p class="small">Khi GV ghi nhận đổi giờ giảng, app dựa vào thời khoá biểu này để điền sẵn học phần, lớp, tiết, phòng theo ngày họ chọn.</p>
       <label for="tkbGv">Giảng viên</label>
       <select class="sel field" id="tkbGv">${gvs.map((g) => `<option value="${esc(g.email)}" ${g.email === pickGv ? "selected" : ""}>${esc(g.name)} (${esc(TO_SHORT[g.to] || "")})</option>`).join("")}</select>
