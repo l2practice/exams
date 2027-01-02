@@ -106,51 +106,80 @@ const gkLists = (r) => {   // dữ liệu cũ: gks / gk1 / gk2
 };
 
 /** Môn tự sinh từ TKB (quản lý mới tải TKB toàn khoa) + các phân công đã lưu. */
+// ---- Tên học phần: gộp tên viết tắt / ghi chú trong ngoặc về một tên (KNTT = Kỹ năng thuyết trình, "Nói 4 (Anh-Trung)" = Nói 4)
+export const baseHp = (hp) => String(hp || "").replace(/\s*[-–]?\s*\([^)]*\)\s*$/, "").replace(/\s+/g, " ").trim();
+const hpWords = (s) => norm(baseHp(s)).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean);
+/** short là cách viết tắt của long: mỗi chữ của short = đúng một từ của long, hoặc chữ cái đầu của ≥ 2 từ liền nhau ("TA" = Tiếng Anh);
+ *  phải có ít nhất một chữ viết tắt; long được dài thêm ở cuối ("TH dạy học" = Thực hành dạy học tại trường sư phạm). */
+export function isAbbr(short, long) {
+  const a = hpWords(short), b = hpWords(long);
+  if (!a.length || a.join(" ") === b.join(" ")) return false;
+  const go = (i, j, ac) => {
+    if (i === a.length) return ac;
+    const t = a[i];
+    if (j < b.length && b[j] === t && go(i + 1, j + 1, ac)) return true;
+    if (/^[a-z]{2,}$/.test(t)) for (let k = 2; k <= t.length && j + k <= b.length; k++)
+      if (b.slice(j, j + k).map((w) => w[0]).join("") === t && go(i + 1, j + k, true)) return true;
+    return false;
+  };
+  return go(0, 0, false);
+}
+export const sameHp = (x, y) => { const a = hpWords(x).join(" "), b = hpWords(y).join(" "); return a === b || isAbbr(x, y) || isAbbr(y, x); };
+const NG_TO = { STA: 1, SPA: 1, NNA: 2 };
+let hiddenRows = [];                                       // môn tổ trưởng đã xoá khỏi bảng (ẩn), để hiện lại được
+
+/** Lập bảng phân công ra đề (theo đề xuất của khoa):
+ *  1–2) Khoá, lớp: từ Phân công giảng dạy + TKB. 3) Môn của từng lớp: Phân công giảng dạy, TKB; tên chuẩn theo CTĐT.
+ *  4) Chia theo tổ (theo NGÀNH của lớp: STA → SPA, NNA → NNA, ngành khác → NNCB) → khoá → môn; mọi GV dạy môn đó ở các lớp của khoá vào chung một dòng. */
 function subjects() {
-  const m = new Map();
-  const savedIds = new Set((S.rade || []).map((r) => r.id));
-  // 1) Nguồn chính: Phân công giảng dạy (có cả GV khoa khác, lưu "ext:Họ tên").
-  //    Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, ngành khác → NNCB); bảng của tổ Cơ bản giữ tổ mình.
-  //    Một học phần dạy cả lớp STA và NNA tách thành 2 dòng, mỗi tổ một dòng. Môn đã lưu ở tổ lập phân công thì giữ chỗ cũ.
-  const pcTo = new Set();                                  // tổ đã có Phân công giảng dạy cho học kỳ này: TKB của GV tổ đó không thêm môn nữa
-  if (hk !== 3) pcgdRows().filter((r) => r.hp && r.lop && (Number(r.hk) === hk || !Number(r.hk))).forEach((r) => {
-    const toG = Number(r.to), hp = String(r.hp).trim();
-    pcTo.add(toG);
-    splitLops(r.lop).forEach((lop) => {
-      const kh = khoaKey(lop, hk), ng = parseLop(lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
-      const idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(hp)}`;
-      const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
-      if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: hp, lops: new Set(), day: new Set(), em: new Set() });
-      m.get(id).lops.add(lop);
-      if (r.gv) { m.get(id).em.add(r.gv); m.get(id).day.add(nameOf(r.gv)); }
-    });
+  const ns = S.cfg.namHoc, items = [];                      // { to, khoa, hp, lop, gv, name }
+  const toOf = (lop, toG) => { const ng = (parseLop(lop)?.ng || "").slice(0, 3); return !ng ? toG : NG_TO[ng] || 3; };
+  if (hk !== 3) pcgdRows().filter((r) => r.hp && r.lop && (Number(r.hk) === hk || !Number(r.hk))).forEach((r) =>
+    splitLops(r.lop).forEach((lop) => items.push({ to: toOf(lop, Number(r.to)), khoa: khoaKey(lop, hk), hp: baseHp(r.hp), lop, gv: r.gv || "", name: r.gv ? nameOf(r.gv) : "" })));
+  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) =>
+    splitLops(t.lop).forEach((lop) => items.push({ to: toOf(lop, Number(t.to)), khoa: khoaKey(lop, hk), hp: baseHp(t.hocPhan), lop, gv: t.email || "", name: t.name || nameOf(t.email) })));
+  const saved = (S.rade || []).filter((r) => r.namHoc === ns && r.hk === hk);
+
+  // Tên chuẩn: trong cùng tổ + khoá, tên viết tắt gộp về tên đầy đủ (ưu tiên tên trong CTĐT của khoá đó)
+  const ctNames = (to, kh) => { const n = kh.replace(/\D/g, ""); return (S.ctdt || []).filter((c) => c.id.startsWith(`K${n}_`) && (to === 3 || c.id.endsWith(to === 1 ? "_STA" : "_NNA"))).flatMap((c) => (c.mon || []).map((m) => m.ten)); };
+  const canonCache = new Map();
+  const canon = (to, kh, hp) => {
+    const k = `${to}|${kh}|${hp}`; if (canonCache.has(k)) return canonCache.get(k);
+    const ct = ctNames(to, kh), pool = [...new Set([...items.filter((x) => x.to === to && x.khoa === kh).map((x) => x.hp), ...saved.filter((r) => Number(r.to) === to && r.khoa === kh).map((r) => baseHp(r.hocPhan))])];
+    const exact = ct.find((n) => hpWords(n).join(" ") === hpWords(hp).join(" "));
+    let out = exact || hp;
+    if (!exact) { const c1 = ct.filter((n) => isAbbr(hp, n)), c2 = pool.filter((n) => isAbbr(hp, n));
+      if (c1.length === 1) out = c1[0]; else if (!c1.length && [...new Set(c2.map((n) => cmpKey(n)))].length === 1) out = c2.sort((a, b) => b.length - a.length)[0]; }
+    canonCache.set(k, out); return out;
+  };
+  const m = new Map();                                       // to|khoa|tên → dòng
+  const rowOf = (to, kh, hp) => { const name = canon(to, kh, hp), k = `${to}|${kh}|${cmpKey(name)}`;
+    if (!m.has(k)) m.set(k, { key: k, to, khoa: kh, hocPhan: name, lops: new Set(), day: new Set(), em: new Set(), sv: [] }); return m.get(k); };
+  items.forEach((x) => { const r = rowOf(x.to, x.khoa, x.hp); r.lops.add(x.lop); if (x.gv) r.em.add(x.gv); if (x.name) r.day.add(x.name); });
+  // Phân công ra đề đã lưu: gắn vào đúng dòng; bản lưu ở tổ khác (cách xếp cũ) mà tổ đó không còn môn này thì chuyển về dòng đang có
+  saved.forEach((sv) => {
+    const to = Number(sv.to), hp = baseHp(sv.hocPhan), k = `${to}|${sv.khoa}|${cmpKey(canon(to, sv.khoa, hp))}`;
+    if (m.has(k)) return m.get(k).sv.push(sv);
+    const other = [...m.values()].filter((r) => r.khoa === sv.khoa && cmpKey(r.hocPhan) === cmpKey(canon(r.to, r.khoa, hp)));
+    if (other.length === 1) return other[0].sv.push(sv);
+    rowOf(to, sv.khoa, hp).sv.push(sv);                      // môn tự thêm bằng tay
   });
-  // 2) TKB: bổ sung môn chưa có trong Phân công giảng dạy (trang TKB sẽ báo "thiếu phân công")
-  (S.tkbAll || []).filter((t) => [1, 2, 3].includes(Number(t.to)) && !pcTo.has(Number(t.to)) && t.hocPhan && t.lop && tkbHk(t) === hk).forEach((t) => {
-    // Tổ phụ trách = ngành của LỚP (STA → SPA, NNA → NNA, lớp ngành khác = tiếng Anh không chuyên → NNCB), không theo tổ của GV dạy; GV tổ Cơ bản giữ tổ mình.
-    // Môn đã lưu phân công theo tổ GV (trước khi đổi cách xếp) thì giữ nguyên chỗ cũ, không tách đôi.
-    const kh = khoaKey(t.lop, hk), idOf = (to) => `${S.cfg.namHoc}_hk${hk}_t${to}_${kh.toLowerCase()}_${slug(t.hocPhan)}`;
-    const toG = Number(t.to), ng = parseLop(t.lop)?.ng || "", toN = toG === 3 ? 3 : !ng ? toG : { STA: 1, SPA: 1, NNA: 2 }[ng.slice(0, 3)] || 3;
-    const to = toN !== toG && savedIds.has(idOf(toG)) ? toG : toN, id = idOf(to);
-    if (!m.has(id)) m.set(id, { id, to, khoa: kh, hocPhan: t.hocPhan.trim(), lops: new Set(), day: new Set(), em: new Set() });
-    m.get(id).lops.add(t.lop.trim());
-    if (t.email) m.get(id).em.add(t.email);
-    if (t.name || t.email) m.get(id).day.add(t.name || nameOf(t.email));
-  });
-  const saved = new Map((S.rade || []).filter((r) => r.namHoc === S.cfg.namHoc && r.hk === hk).map((r) => [r.id, r]));
-  saved.forEach((r, id) => { if (!m.has(id)) m.set(id, { id, to: Number(r.to), khoa: r.khoa || khoaKey(r.lop || "", hk), hocPhan: r.hocPhan, lops: new Set(), day: new Set(), em: new Set() }); });
-  return sortSubj([...m.values()].map((s) => {
-    const sv = saved.get(s.id) || {}, r = { ...sv, ...s };
-    r.lop = s.lops.size ? lopTxt([...s.lops], s.khoa) : sv.lop || "";
-    r.gvDay = s.day.size ? [...s.day].join(", ") : sv.gvDay || "";
+  const rank = (x) => (x.an ? 0 : 1) * 100 + (x.daNop ? 10 : 0) + ((x.raDes || []).length || x.raDe ? 5 : 0) + (x.gk1s?.length || x.gk1 ? 1 : 0);
+  const rows = [...m.values()].map((g) => {
+    const sv = g.sv.sort((a, b) => rank(b) - rank(a))[0] || {};
+    const id = sv.id || `${ns}_hk${hk}_t${g.to}_${g.khoa.toLowerCase()}_${slug(g.hocPhan)}`;
+    const r = { ...sv, id, to: g.to, khoa: g.khoa, hocPhan: g.hocPhan };
+    r.lop = g.lops.size ? lopTxt([...g.lops], g.khoa) : sv.lop || "";
+    r.gvDay = g.day.size ? [...g.day].join(", ") : sv.gvDay || "";
     [r.gk1s, r.gk2s] = gkLists(sv);
-    // GV ra đề: mặc định = (các) GV dạy học phần theo TKB, tổ trưởng bỏ bớt sau; đã lưu thì theo bản lưu
+    // GV ra đề: mặc định = (các) GV dạy môn đó ở các lớp của khoá; tổ trưởng bỏ bớt, chọn người ra đề. Đã lưu thì theo bản lưu
     r.raDes = sv.raDes || (sv.raDe ? [sv.raDe] : null);
-    r.raDefault = !r.raDes; if (!r.raDes) r.raDes = [...s.em];
-    delete r.em;
+    r.raDefault = !r.raDes; if (!r.raDes) r.raDes = [...g.em];
     if (sv.vanDap === undefined) r.vanDap = isVanDap(r.hocPhan);
     return r;
-  }));
+  });
+  hiddenRows = rows.filter((r) => r.an);
+  return sortSubj(rows.filter((r) => !r.an));
 }
 /** Thứ tự môn trong bảng: bộ kỹ năng Nghe – Nói – Đọc – Viết đứng đầu, liền nhau; rồi các môn khác theo tên; môn khoa khác dạy cuối bảng. */
 const SKILL = ["nghe", "noi", "doc", "viet"];
@@ -334,7 +363,7 @@ function tableHtml(g, rs, ro = false) {
       <td>${chips(r, "raDe", r.raDes)}
         <label class="rd-vd"><input type="checkbox" data-rade="${esc(r.id)}" data-k="daNop" ${r.daNop ? "checked" : ""}> Đã nộp đề</label></td>
       <td>${chips(r, "gk1", r.gk1s)}</td><td>${chips(r, "gk2", r.gk2s)}</td>
-      <td>${phoneLines(r).map((x) => `<div class="small rd-ph">${esc(x)}</div>`).join("")}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"></td></tr>`
+      <td>${phoneLines(r).map((x) => `<div class="small rd-ph">${esc(x)}</div>`).join("")}<input class="field" type="text" maxlength="200" data-rade="${esc(r.id)}" data-k="ghiChu" value="${esc(r.ghiChu || "")}" placeholder="Ghi chú thêm" aria-label="Ghi chú"><button type="button" class="rd-del" data-rdhide="${esc(r.id)}" title="Xoá dòng" aria-label="Xoá dòng ${esc(r.hocPhan)}">${icon("x")}</button></td></tr>`
     : `<tr>
       <td class="c">${i + 1}</td>
       <td class="rd-hp"><b>${esc(r.hocPhan)}</b>${r.vanDap ? ` <span class="pill warn">Vấn đáp</span>` : ""}<div class="small muted">${esc(r.lop)}</div></td>
@@ -351,7 +380,8 @@ function tableHtml(g, rs, ro = false) {
     <div class="rd-tb-h"><h3>${esc(TO_CHIP[to])} ${esc(khLabel(kh))}</h3>${tails ? `<span class="small muted">Lớp ${esc(tails)}</span>` : ""}${dl && !ed ? `<span class="small muted">· Hạn nộp đề ${dmy(dl)}</span>` : ""}<span class="grow"></span><span class="small muted">${rs.length} học phần${rs.length > nNop.length ? ` (${rs.length - nNop.length} do khoa khác)` : ""}</span>${can && nNop.length ? `<span class="pill ${dNop === nNop.length ? "ok" : "warn"}">Đã nộp đề ${dNop}/${nNop.length}</span>` : ""}${act}</div>
     ${ed ? `<div class="rd-tb-bar"><label>Hạn nộp đề cho cả bảng <input class="field" type="date" data-rdgdl="${esc(g)}" value="${esc(dl)}"></label><span class="small muted">Gõ vài chữ tên GV rồi chọn trong danh sách. Tự lưu.</span></div>` : ""}
     <div class="tbl-wrap"><table class="rd-t"><thead><tr><th rowspan="2">TT</th>${sth("hp", "Tên học phần / lớp", ' rowspan="2" class="l"')}${sth("ngay", "Ngày thi", ' rowspan="2"')}${sth("ra", "Họ tên GV ra đề", ' rowspan="2"')}<th colspan="2">Họ tên giám khảo</th>${sth("nop", "Ghi chú", ' rowspan="2"')}</tr><tr>${sth("gk1", "GK1")}${sth("gk2", "GK2")}</tr></thead>
-    <tbody>${body}</tbody></table></div></section>`;
+    <tbody>${body}</tbody></table></div>
+    ${ed && hiddenRows.some((r) => `${r.to}|${r.khoa}` === g) ? `<div class="rd-hidden small">Đã xoá khỏi bảng: ${hiddenRows.filter((r) => `${r.to}|${r.khoa}` === g).map((r) => `${esc(r.hocPhan)} <button type="button" class="link" data-rdshow="${esc(r.id)}">Hiện lại</button>`).join(" · ")}</div>` : ""}</section>`;
 }
 
 const FMT = "Khoá | Học phần | Lớp | Ngày thi | GV ra đề | GK1 | GK2 | Ghi chú";
@@ -526,7 +556,7 @@ async function save(id, patch, row) {
     vanDap: !!r.vanDap, ngayThi: r.ngayThi || "", thiNote: r.thiNote || "", hanNop: r.hanNop || "", ghiChu: r.ghiChu || "", daNop: !!r.daNop };
   const sv = (S.rade || []).find((x) => x.id === id), exists = !!sv, gk = { gk1s, gk2s, gks: uniq([...gk1s, ...gk2s]), gk1: gk1s[0] || "", gk2: gk2s[0] || "" };
   // Đã có tài liệu: chỉ ghi trường vừa sửa (không đè thay đổi của người khác); tài liệu mới: ghi đủ
-  const data = exists ? { lop: base.lop, gvDay: base.gvDay, khoa: base.khoa, ...patch, ...(patch.gk1s || patch.gk2s || !sv.gk1s ? gk : {}) } : { ...base, ...patch, ...gk };
+  const data = exists ? { lop: base.lop, gvDay: base.gvDay, khoa: base.khoa, ...(Number(sv.to) !== base.to ? { to: base.to } : {}), ...(sv.hocPhan !== base.hocPhan ? { hocPhan: base.hocPhan } : {}), ...patch, ...(patch.gk1s || patch.gk2s || !sv.gk1s ? gk : {}) } : { ...base, ...patch, ...gk };
   if (data.raDes) data.raDe = data.raDes[0] || "";
   await setDoc(doc(db, "rade", id), { ...data, by: S.me.email, at: serverTimestamp() }, { merge: true });
 }
@@ -592,6 +622,17 @@ export function radeClick(e) {
     const rs = subjects().filter((r) => `${r.to}|${r.khoa}` === g && (r.raDefault || !(S.rade || []).some((x) => x.id === r.id)));
     editing.delete(g); S.render();
     Promise.all(rs.map((r) => save(r.id, { raDes: r.raDes }, r))).then(() => toast(rs.length ? `Đã lưu bảng (${rs.length} học phần xác nhận GV ra đề).` : "Đã lưu.")).catch(fail);
+    return true;
+  }
+  if (t.dataset.rdhide) {
+    const r = subjects().find((x) => x.id === t.dataset.rdhide); if (!r) return true;
+    ask({ title: `Xoá "${r.hocPhan}" khỏi bảng?`, text: "Dùng khi môn bị trùng hoặc không thi. Môn được ẩn đi, có thể bấm Hiện lại ở cuối bảng khi đang sửa.", ok: "Xoá dòng", cancel: "Giữ lại", danger: true })
+      .then((ok) => ok && save(r.id, { an: true }, r).then(() => toast(`Đã xoá "${r.hocPhan}" khỏi bảng.`)).catch(fail));
+    return true;
+  }
+  if (t.dataset.rdshow) {
+    const r = hiddenRows.find((x) => x.id === t.dataset.rdshow);
+    if (r) save(r.id, { an: false }, r).then(() => toast(`Đã hiện lại "${r.hocPhan}".`)).catch(fail);
     return true;
   }
   if (t.dataset.rdnop) {

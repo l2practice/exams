@@ -1368,3 +1368,9 @@ tr.ct-det dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1f
 .reg-who li{display:flex;align-items:center;gap:10px;justify-content:space-between}.reg-who li .linkbtn{min-height:32px;padding:2px 6px}
 .reg-add{display:flex;gap:6px;margin-top:8px}.reg-add select{min-width:0;flex:1;min-height:38px;padding:4px 8px}
 .reg-who[open]{display:block;min-width:260px}.reg-who[open] ol{padding-left:22px}
+
+/* Nút X xoá dòng (môn trùng) trong bảng ra đề đang sửa */
+.rd-t td:last-child{position:relative}
+.rd-del{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-height:36px;padding:0;margin-top:6px;background:none;border:1px solid var(--line,#ddd);border-radius:8px;color:#b42318}
+.rd-del:hover{background:#fef3f2;border-color:#b42318}
+.rd-del svg{width:18px;height:18px}

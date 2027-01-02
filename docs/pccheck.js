@@ -3,7 +3,7 @@
 import { S, esc, manageTos } from "./core.js";
 import { pcgdRows, normLop } from "./pcgd.js";
 import { tkbHk } from "./tkb.js";
-import { splitLops } from "./rade.js";
+import { splitLops, sameHp } from "./rade.js";
 
 const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s+/g, " ").trim();
 const lopC = (l) => normLop(l).replace(/[^a-z0-9]/gi, "").toUpperCase();
@@ -20,7 +20,7 @@ export function pcTkbGaps(tos = manageTos()) {
   const hasTkb = {}; tk.forEach((t) => (hasTkb[`${t.to}|${tkbHk(t)}`] = true));
   const noTkb = [], noPc = [], hkEmpty = new Set(), seen = new Set();
   pc.filter((r) => !String(r.gv).startsWith("ext:")).forEach((r) => {             // GV khoa khác không có TKB trong app
-    const ok = tk.some((t) => t.email === r.gv && norm(t.hocPhan) === norm(r.hp) && lopC(t.lop) === lopC(r.lop) && hkOk(r.hk, tkbHk(t)));
+    const ok = tk.some((t) => t.email === r.gv && sameHp(t.hocPhan, r.hp) && lopC(t.lop) === lopC(r.lop) && hkOk(r.hk, tkbHk(t)));
     if (ok) return;
     const hs = Number(r.hk) ? [Number(r.hk)] : [1, 2];
     if (hs.every((h) => !hasTkb[`${r.to}|${h}`])) { hs.forEach((h) => hkEmpty.add(`${r.to}|${h}`)); return; }   // cả học kỳ chưa nhập TKB: báo gộp 1 dòng
@@ -29,7 +29,7 @@ export function pcTkbGaps(tos = manageTos()) {
   tk.forEach((t) => {
     const h = tkbHk(t), k = `${t.email}|${norm(t.hocPhan)}|${lopC(t.lop)}|${h}`;
     if (seen.has(k)) return; seen.add(k);
-    const same = pc.filter((r) => norm(r.hp) === norm(t.hocPhan) && lopC(r.lop) === lopC(t.lop) && hkOk(r.hk, h));
+    const same = pc.filter((r) => sameHp(r.hp, t.hocPhan) && lopC(r.lop) === lopC(t.lop) && hkOk(r.hk, h));
     if (same.some((r) => r.gv === t.email)) return;
     noPc.push({ to: Number(t.to), hk: h, hp: t.hocPhan, lop: t.lop, gv: t.email, pcGv: same.map((r) => r.gv) });
   });
